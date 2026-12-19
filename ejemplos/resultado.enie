@@ -1,0 +1,42 @@
+// Genéricos: una misma definición para cualquier tipo, sin perder la comprobación.
+
+// Algo que puede salir bien, con un valor, o mal, con un motivo.
+enumeración Resultado<T> {
+    Bien(valor: T)
+    Mal(motivo: Texto)
+}
+
+función leer_precio(texto: Texto): Resultado<Decimal> {
+    intentar {
+        devolver Resultado.Bien(Decimal(texto))
+    } capturar e {
+        devolver Resultado.Mal(e.mensaje)
+    }
+}
+
+para texto en ["12.50", "doce"] {
+    según leer_precio(texto) {
+        Bien(precio) => mostrar("Con IVA: {(precio * 1.21).redondear(2)} €")
+        Mal(motivo) => mostrar("Error: {motivo}")
+    }
+}
+
+// Una pila que sirve para lo que sea, pero no mezcla tipos.
+estructura Pila<T> {
+    elementos: Lista<T> = []
+
+    función poner(x: T) { este.elementos.agregar(x) }
+    función sacar(): T? {
+        si este.elementos.está_vacía() { devolver nulo }
+        devolver este.elementos.quitar(este.elementos.longitud() - 1)
+    }
+    función convertir<U>(f: (T) => U): Pila<U> {
+        devolver Pila(este.elementos.mapear(f))
+    }
+}
+
+constante notas: Pila<Número> = Pila()
+notas.poner(60)
+notas.poner(67)
+constante nombres = notas.convertir(n => "nota {n}")
+mostrar(nombres.sacar() ?? "vacía", notas.sacar() ?? 0, notas)

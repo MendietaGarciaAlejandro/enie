@@ -193,7 +193,7 @@ class Analizador {
   estructura(raiz: boolean): Sent {
     const pos = this.tomar().pos;
     if (!raiz) throw new ErrorEnie("Las estructuras van en el nivel principal del archivo", pos);
-    const n = this.nombre("un nombre de estructura");
+    const n = this.nombre("un nombre de estructura"), genericos = this.genericos();
     const cumple: TipoEscrito[] = [];
     if (this.si(":")) do cumple.push(this.tipo()); while (this.si(","));
     const abre = this.pedir("{", "para empezar la estructura");
@@ -213,13 +213,13 @@ class Analizador {
         if (!this.si(",")) this.finSentencia();
       }
     });
-    return { k: "estructura", ...n, campos, metodos, cumple, exportar: this.nativo };
+    return { k: "estructura", ...n, genericos, campos, metodos, cumple, exportar: this.nativo };
   }
   /** Lo que una estructura promete tener. Los métodos con cuerpo se heredan si no se escriben. */
   interfaz(raiz: boolean): Sent {
     const pos = this.tomar().pos;
     if (!raiz) throw new ErrorEnie("Las interfaces van en el nivel principal del archivo", pos);
-    const n = this.nombre("un nombre de interfaz");
+    const n = this.nombre("un nombre de interfaz"), genericos = this.genericos();
     const abre = this.pedir("{", "para empezar la interfaz");
     const campos: Parametro[] = [], metodos: Funcion[] = [];
     this.aislado(0, () => {
@@ -235,13 +235,13 @@ class Analizador {
         if (!this.si(",")) this.finSentencia();
       }
     });
-    return { k: "interfaz", ...n, campos, metodos, exportar: false };
+    return { k: "interfaz", ...n, genericos, campos, metodos, exportar: false };
   }
 
   enumeracion(raiz: boolean): Sent {
     const pos = this.tomar().pos;
     if (!raiz) throw new ErrorEnie("Las enumeraciones van en el nivel principal del archivo", pos);
-    const n = this.nombre("un nombre de enumeración");
+    const n = this.nombre("un nombre de enumeración"), genericos = this.genericos();
     const abre = this.pedir("{", "para empezar la enumeración");
     const casos: Caso[] = [];
     this.aislado(0, () => {
@@ -252,7 +252,7 @@ class Analizador {
         if (!this.si(",")) this.finSentencia();
       }
     });
-    return { k: "enumeracion", ...n, casos, exportar: false };
+    return { k: "enumeracion", ...n, genericos, casos, exportar: false };
   }
 
   /** Como instrucción, cada rama ejecuta algo; como valor, cada rama da un valor. */
@@ -353,15 +353,23 @@ class Analizador {
   funcion(conNombre: boolean, cuerpoOpcional = false): Funcion {
     const pos = this.pedir("funcion", "aquí").pos;
     const n = conNombre ? this.nombre("un nombre de función") : undefined;
-    const genericos: string[] = [];
-    if (this.si("<")) {
-      do genericos.push(this.nombre("un tipo genérico").nombre); while (this.si(","));
-      this.pedir(">", "después de los tipos genéricos");
-    }
+    const genericos = this.genericos();
     const params = this.parametros();
     const retorno = this.si(":") ? this.tipo() : undefined;
     const cuerpo = this.nativo || (cuerpoOpcional && !this.es("{")) ? undefined : this.bloque("la función");
     return { k: "funcion", pos: n?.pos ?? pos, nombre: n?.nombre, original: n?.original, genericos, params, retorno, cuerpo };
+  }
+  /** `<T, U>`: tipos que se deciden al usar lo que se está definiendo. */
+  genericos(): string[] {
+    const r: string[] = [];
+    if (!this.si("<")) return r;
+    do {
+      const n = this.nombre("un tipo genérico");
+      if (r.includes(n.nombre)) throw new ErrorEnie(`«${n.original}» está repetido`, n.pos);
+      r.push(n.nombre);
+    } while (this.si(","));
+    this.pedir(">", "después de los tipos genéricos");
+    return r;
   }
   parametros(): Parametro[] {
     this.pedir("(", "para los parámetros");

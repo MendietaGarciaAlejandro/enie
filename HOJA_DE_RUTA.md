@@ -46,7 +46,7 @@ Es la prioridad actual. Las bibliotecas se apoyan en él, así que va primero.
 ### Tipos
 - [x] Enumeraciones con datos y `según` para elegir entre casos
 - [x] Interfaces: lo que comparten varias estructuras
-- [ ] Genéricos también en las estructuras
+- [x] Genéricos en estructuras, interfaces y enumeraciones
 
 ### Expresividad
 - [ ] Añadir métodos a tipos que ya existen, para encadenar: `patrón.rápido(2).al_revés()`

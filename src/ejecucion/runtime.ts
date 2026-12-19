@@ -5,8 +5,18 @@ import { esEspera, Hilo, pulso, type Gen } from "./hilos.ts";
 type F = (...a: any[]) => any;
 type Clase = { new (...a: any[]): any; $nombre: string; $campos: [string, string, Forma, boolean][]; $interfaces?: Set<string> };
 interface Interfaz { id: string; nombre: string; metodos: object }
-/** Tipo con el que se comprueba un valor: "numero", ["lista", "texto"], "#modulo#Factura"… */
-type Forma = null | string | [string, Forma];
+/**
+ * Tipo con el que se comprueba un valor: "numero", ["lista", "texto"], "#modulo#Factura"…
+ * `Caja<Numero>` es ["tipo", "#modulo#Caja", ["numero"]], y dentro de Caja, T es ["generico", 0].
+ */
+type Forma = null | string | ["lista" | "mapa" | "nulable", Forma] | ["tipo", string, Forma[]] | ["generico", number];
+
+/** Pone los tipos de `args` donde una definición usa sus genéricos. */
+function completar(f: Forma, args: Forma[]): Forma {
+  if (!Array.isArray(f)) return f;
+  if (f[0] === "generico") return args[f[1]] ?? null;
+  return f[0] === "tipo" ? ["tipo", f[1], f[2].map((x) => completar(x, args))] : [f[0], completar(f[1], args)];
+}
 
 /** Una consulta con los valores aparte, para que nunca se confundan con el SQL. */
 export class SQL {
@@ -232,7 +242,10 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
   /** Comprueba que un valor de tipo Cualquiera es lo que se espera, y lo adapta si se puede. */
   function a(v: any, forma: Forma, deFila = false): any {
     if (forma === null) return v;
+    let args: Forma[] = [];
+    if (Array.isArray(forma) && forma[0] === "tipo") [, forma, args] = forma;
     if (Array.isArray(forma)) {
+      if (forma[0] === "generico") return v;
       const [c, de] = forma;
       if (c === "nulable") return v == null ? null : a(v, de, deFila);
       if (c === "lista" ? !Array.isArray(v) : !esMapa(v)) return fallo(`Esperaba ${c === "lista" ? "una Lista" : "un Mapa"}, pero el valor es ${nombreTipo(v)}`);
@@ -245,7 +258,8 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
       if (v instanceof clase) return v;
       if (!esMapa(v)) return fallo(`Esperaba ${clase.$nombre}, pero el valor es ${nombreTipo(v)}`);
       const fila = filas.has(v);
-      return new clase(...clase.$campos.map(([n, original, de, opcional]) => {
+      return new clase(...clase.$campos.map(([n, original, f, opcional]) => {
+        const de = completar(f, args);
         const k = [original, n].find((k) => Object.hasOwn(v, k));
         if (k === undefined) return opcional || (Array.isArray(de) && de[0] === "nulable") ? undefined : fallo(`Para crear ${clase.$nombre} falta «${original}»`);
         try { return a(v[k], de, fila); } catch (e) { return fallo(`En «${original}» de ${clase.$nombre}: ${traducir(e).mensaje}`); }
@@ -263,7 +277,8 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
       const caso = [...en.casos].find(([n, c]) => n === nombre || c.original === nombre);
       if (!caso) return fallo(`Esperaba ${en.nombre}, pero el valor es ${nombreTipo(v)}${typeof nombre === "string" ? ` ("${nombre}")` : ""}`);
       const [n, { original, campos }] = caso;
-      return new Caso(en, n, campos.map(([c, o, de]) => {
+      return new Caso(en, n, campos.map(([c, o, f]) => {
+        const de = completar(f, args);
         const k = [o, c].find((k) => esMapa(v) && Object.hasOwn(v, k));
         if (k === undefined) return Array.isArray(de) && de[0] === "nulable" ? null : fallo(`Para crear ${original} falta «${o}»`);
         return a(v[k], de);

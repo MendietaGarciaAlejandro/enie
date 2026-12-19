@@ -72,9 +72,9 @@ export type Sent =
   | { k: "asignar"; pos: Posicion; op: string; destino: Expr; valor: Expr; suma?: Expr }
   | { k: "expresion"; pos: Posicion; expr: Expr }
   | { k: "definir"; pos: Posicion; fn: Funcion; exportar: boolean; sim?: Simbolo }
-  | { k: "estructura"; pos: Posicion; nombre: string; original: string; campos: Parametro[]; metodos: Funcion[]; cumple: TipoEscrito[]; exportar: boolean; def?: DefEstructura; sim?: Simbolo; interfaces?: Simbolo[] }
-  | { k: "interfaz"; pos: Posicion; nombre: string; original: string; campos: Parametro[]; metodos: Funcion[]; exportar: boolean; def?: DefEstructura; sim?: Simbolo }
-  | { k: "enumeracion"; pos: Posicion; nombre: string; original: string; casos: Caso[]; exportar: boolean; enumeracion?: DefEnumeracion; sim?: Simbolo }
+  | { k: "estructura"; pos: Posicion; nombre: string; original: string; campos: Parametro[]; metodos: Funcion[]; cumple: TipoEscrito[]; genericos: string[]; exportar: boolean; def?: DefEstructura; sim?: Simbolo; interfaces?: Simbolo[] }
+  | { k: "interfaz"; pos: Posicion; nombre: string; original: string; genericos: string[]; campos: Parametro[]; metodos: Funcion[]; exportar: boolean; def?: DefEstructura; sim?: Simbolo }
+  | { k: "enumeracion"; pos: Posicion; nombre: string; original: string; genericos: string[]; casos: Caso[]; exportar: boolean; enumeracion?: DefEnumeracion; sim?: Simbolo }
   | (Segun & { k: "segun" })
   | { k: "usar"; pos: Posicion; modulo: string; alias?: Nombre; nombres?: Nombre[]; id?: string; js?: string }
   | { k: "si"; pos: Posicion; cond: Expr; siSi: Sent[]; siNo?: Sent[] }

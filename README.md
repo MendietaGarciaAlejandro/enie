@@ -111,6 +111,14 @@ enumeración Pago {
 }
 constante pago = Pago.Tarjeta("1234")
 
+// Genéricos: la misma definición para cualquier tipo. También en funciones e interfaces.
+estructura Caja<T> {
+    valor: T
+    función cambiar<U>(f: (T) => U): Caja<U> { devolver Caja(f(este.valor)) }
+}
+constante caja = Caja(20)                       // Caja<Numero>
+mostrar(caja.cambiar(n => "{n} €").valor)
+
 // Según: elige por el caso, y el compilador avisa si falta alguno.
 mostrar(según pago {
     Efectivo => "en efectivo"

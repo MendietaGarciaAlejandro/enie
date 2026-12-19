@@ -62,7 +62,7 @@ class Generador {
       case "estructura": return this.estructura(s);
       case "interfaz": return `const ${s.sim!.js} = $.interfaz(${txt(s.def!.id)}, ${txt(s.original)}, class {\n${this.metodos(s.metodos.filter((m) => m.cuerpo))}});`;
       case "enumeracion": {
-        const casos = [...s.enumeracion!.casos].map(([n, c]) => `[${txt(n)}, ${txt(c.original)}, [${c.campos.map((p) => `[${txt(p.nombre)}, ${txt(p.original)}, ${this.forma(p.tipo)}]`).join(", ")}]]`);
+        const casos = [...s.enumeracion!.casos].map(([n, c]) => `[${txt(n)}, ${txt(c.original)}, [${c.campos.map((p) => `[${txt(p.nombre)}, ${txt(p.original)}, ${this.forma(p.tipo, s.enumeracion!.genericos)}]`).join(", ")}]]`);
         return `const ${s.sim!.js} = $.enumeracion(${txt(s.enumeracion!.id)}, ${txt(s.original)}, [${casos.join(", ")}]);`;
       }
       case "segun": return this.segun(s, (r) => this.sentencias(r.cuerpo!));
@@ -131,7 +131,7 @@ class Generador {
 
   estructura(s: Extract<Sent, { k: "estructura" }>): string {
     const def = s.def!;
-    const campos = def.campos.map((c) => `[${txt(c.nombre)}, ${txt(c.original)}, ${this.forma(c.tipo)}, ${c.opcional}]`);
+    const campos = def.campos.map((c) => `[${txt(c.nombre)}, ${txt(c.original)}, ${this.forma(c.tipo, def.genericos)}, ${c.opcional}]`);
     const params = s.campos.map((c, i) => `$${i}${c.defecto ? ` = ${this.expr(c.defecto)}` : ""}`);
     return `class ${s.sim!.js} {
 static $nombre = ${txt(s.original)};
@@ -152,14 +152,19 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
     return nombre ? `function${pausa ? "*" : ""} ${nombre}(${params}) ${this.bloque(f.cuerpo!)}` : `(function* (${params}) ${this.bloque(f.cuerpo!)})`;
   }
 
-  /** Descripción de un tipo para comprobar valores al ejecutar. */
-  forma(t: Tipo): string {
+  /** Descripción de un tipo para comprobar valores al ejecutar. `propios`: los genéricos de lo que se define. */
+  forma(t: Tipo, propios: string[] = []): string {
+    const con = (marca: string) => {
+      const { def, args } = t as Extract<Tipo, { args: Tipo[] }>;
+      return args.length ? `["tipo", ${txt(marca + def.id)}, [${args.map((x) => this.forma(x, propios)).join(", ")}]]` : txt(marca + def.id);
+    };
     switch (t.c) {
+      case "generico": { const i = propios.indexOf(t.nombre); return i < 0 ? "null" : `["generico", ${i}]`; }
       case "numero": case "texto": case "logico": case "decimal": case "nulo": return txt(t.c);
-      case "lista": case "mapa": case "nulable": return `[${txt(t.c)}, ${this.forma(t.de)}]`;
-      case "estructura": return t.def.nativa ? "null" : txt(`#${t.def.id}`);
-      case "interfaz": return txt(`&${t.def.id}`);
-      case "enumeracion": return txt(`@${t.def.id}`);
+      case "lista": case "mapa": case "nulable": return `[${txt(t.c)}, ${this.forma(t.de, propios)}]`;
+      case "estructura": return t.def.nativa ? "null" : con("#");
+      case "interfaz": return con("&");
+      case "enumeracion": return con("@");
       default: return "null";
     }
   }
