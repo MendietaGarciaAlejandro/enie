@@ -85,6 +85,8 @@ async function abrir(...args: string[]) {
   const [p1, p2] = await puertosLibres(2);
   const { proceso, fin } = lanzar(`--remote-debugging-port=${p1}`, `--inspect=${p2}`, ...opciones, ...base, ...args);
   const [pagina, principal] = await Promise.all([conectar(p1, "page"), conectar(p2)]);
+  // La página se comporta como si tuviera el foco, aunque haya otra ventana delante.
+  await pagina.enviar("Emulation.setFocusEmulationEnabled", { enabled: true });
   const app = {
     fin, pagina, principal,
     // Con la señal normal, en Mac y Linux la app preguntaría si guardar en vez de cerrarse.
