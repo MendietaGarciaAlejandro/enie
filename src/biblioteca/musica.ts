@@ -78,7 +78,7 @@ interface Pendiente { pulso: number; hilo: Hilo; seguir: () => void }
 interface Tramo { pulso: number; seg: number; bpm: number }
 
 const PULSO = Symbol("pulso"), VERSION = Symbol("version"), VUELTA = Symbol("vuelta"), EFECTOS = Symbol("efectos");
-const SEMILLA = Symbol("semilla"), CUENTAS = Symbol("cuentas"), RECIBIDOS = Symbol("recibidos"), SINCRONIZADO = Symbol("sincronizado"), LUGAR = Symbol("lugar"), SOLTAR = Symbol("soltar");
+const SEMILLA = Symbol("semilla"), CUENTAS = Symbol("cuentas"), RECIBIDOS = Symbol("recibidos"), SINCRONIZADO = Symbol("sincronizado"), LUGAR = Symbol("lugar"), SOLTAR = Symbol("soltar"), AHORA_MISMO = Symbol("ahora mismo");
 interface Aviso { id: number; pulso: number; valor: unknown }
 const COMPAS = 4;
 
@@ -183,7 +183,7 @@ export class MotorMusical {
   /** Lo que haga alguien ahora, como pulsar un botón, suena ya, sin esperar al pulso. */
   datosDeAhora(): Record<symbol, unknown> {
     // Puede ser antes del pulso 0: la música empieza con un margen, y el primer clic no tiene que esperarlo.
-    return { [PULSO]: this.pulsoEn(this.salida.ahora() + 0.005), [VERSION]: this.version, [LUGAR]: { bucle: "" } };
+    return { [PULSO]: this.pulsoEn(this.salida.ahora() + 0.005), [VERSION]: this.version, [LUGAR]: { bucle: "" }, [AHORA_MISMO]: true };
   }
   /** Para los bucles y calla, pero el programa sigue. */
   callar(): void {
@@ -341,7 +341,9 @@ export class MotorMusical {
     else if (b) { Object.assign(b, { siguiente, version, termina: false }); return; }
     const nuevo: Bucle = { nombre, siguiente, version, termina: false, vuelta: b?.vuelta ?? 0 };
     this.bucles.set(nombre, nuevo);
-    const hilo = nuevo.hilo = new Hilo(this.girar(nuevo), { [PULSO]: this.pulso(), [VERSION]: version });
+    // Una nota que toca alguien suena ya, pero un bucle necesita su margen, o el primer golpe llegaría tarde.
+    const empieza = Hilo.actual?.datos[AHORA_MISMO] ? Math.max(this.pulso(), this.pulsoEn(this.salida.ahora() + this.anticipo)) : this.pulso();
+    const hilo = nuevo.hilo = new Hilo(this.girar(nuevo), { [PULSO]: empieza, [VERSION]: version });
     hilo.iniciar();
     const fuera = () => { if (this.bucles.get(nombre) === nuevo) this.bucles.delete(nombre); };
     hilo.fin.then(fuera, (e) => { fuera(); this.alFallar(nombre, e, false); });

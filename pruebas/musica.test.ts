@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Hilo } from "../src/ejecucion/hilos.ts";
+import { llamar } from "../src/ejecucion/runtime.ts";
 import { EJEMPLOS } from "../web/ejemplos.ts";
 import { escenario } from "./ayuda.ts";
 
@@ -369,5 +371,18 @@ nota(60 + visto)`);
   assert.deepEqual(await e.hasta(2.4), ["1.2 70", "2.2 63"]);
   assert.equal(calla, 1);
   assert.equal(e.motor.bucles.size, 0);
+  assert.deepEqual(e.fallos, []);
+});
+
+test("lo que se toca con un botón suena ya, y un bucle empieza con su margen", async () => {
+  const e = escenario();
+  let pulsar: () => void = () => {};
+  // Como el botón de una página: guarda el bloque y lo ejecuta cuando alguien lo pulsa.
+  Object.assign(globalThis, { alPulsarEnLaPrueba: (f: unknown) => { pulsar = () => { new Hilo(llamar(f), e.motor.datosDeAhora()).iniciar(); }; } });
+  e.evaluar('usar "js" como js\njs.alPulsarEnLaPrueba(() => { nota(60)\n en_vivo "a" { nota(40)\n esperar(1) } })');
+  await e.hasta(1);
+  pulsar();
+  // El escenario resta los 0.1 s de margen: la nota va en el 1.005, y el bucle, en el 1.1.
+  assert.deepEqual(await e.hasta(1.6), ["0.905 60", "1 40", "1.5 40"]);
   assert.deepEqual(e.fallos, []);
 });

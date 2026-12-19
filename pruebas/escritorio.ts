@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { createSocket } from "node:dgram";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -51,6 +52,15 @@ async function puertosLibres(n: number): Promise<number[]> {
   const ps = ss.map((s) => (s.address() as AddressInfo).port);
   await Promise.all(ss.map((s) => new Promise((r) => s.close(r))));
   return ps;
+}
+
+/** Uno libre en TCP puede estar ocupado en UDP, que es lo que usa OSC. */
+async function puertoUdpLibre(): Promise<number> {
+  const s = createSocket("udp4");
+  await new Promise<void>((r) => s.bind(0, "127.0.0.1", r));
+  const { port } = s.address();
+  await new Promise<void>((r) => s.close(r));
+  return port;
 }
 
 /** Conexión con el protocolo de depuración de Chromium o de Node. */
@@ -126,7 +136,12 @@ let roto = false;
 const paso = (nombre: string, f: () => Promise<void>) => test(nombre, { timeout: 120_000 }, async (t) => {
   if (roto) return t.skip("ha fallado un paso anterior");
   roto = true;
-  await f();
+  try { await f(); } catch (e) {
+    // En GitHub no se puede mirar la ventana: lo que decía ayuda a saber qué ha pasado.
+    const salida = await Promise.race([app?.salida().catch(String), new Promise((r) => setTimeout(r, 5000, "(la página no contesta)"))]);
+    t.diagnostic(`En la salida de la app: ${salida || "(nada)"}`);
+    throw e;
+  }
   roto = false;
 });
 
@@ -233,7 +248,7 @@ paso("carga un SoundFont, lo toca y lo recuerda", async () => {
 });
 
 paso("habla consigo misma por OSC", async () => {
-  const antes = await app.texto(), [puerto] = await puertosLibres(1);
+  const antes = await app.texto(), puerto = await puertoUdpLibre();
   await app.poner(`usar "ñ/osc"\nescuchar_osc(${puerto}) { ruta, valores => mostrar(ruta, valores) }\nen_vivo "a" { osc("/hola", [1, 0.7], puerto: ${puerto})\n esperar(0.5) }`);
   await app.ejecutar();
   await hasta(async () => (await app.salida()).includes("/hola [1, 0.7]"), "que llegue el mensaje");

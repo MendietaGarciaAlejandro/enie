@@ -84,7 +84,7 @@ export function escenario() {
     evaluar(fuente: string) {
       const $ = crearRuntime({ escribir: () => {}, fallar: (e) => fallos.push(String(e)) });
       const entera = `usar "ñ/musica"\n${fuente}`;
-      motor.evaluar(ejecutarModulos($, cargar(preparar(entera, libs, {}, true)), libs, {}), entera).catch((e) => fallos.push(e.message));
+      motor.evaluar(ejecutarModulos($, cargar(preparar(entera, libs, {}, true)), libs, { js: globalThis }), entera).catch((e) => fallos.push(e.message));
     },
     /** Avanza hasta el segundo indicado y devuelve lo que ha sonado. */
     async hasta(fin: number): Promise<string[]> {

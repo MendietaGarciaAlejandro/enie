@@ -70,8 +70,21 @@ export function leerOsc(datos: Uint8Array): [ruta: string, valores: Valor[]][] {
 type Emisor = import("node:dgram").Socket;
 
 export function crearOsc(motor: () => MotorMusical): Biblioteca {
-  let emisor: Emisor | undefined;
+  const emisores = new Map<boolean, Emisor>();
   const dgram = () => process.getBuiltinModule("node:dgram");
+  /** Para hablar con este equipo, el socket se abre solo en él: abierto a la red, Windows pondría en marcha su cortafuegos. */
+  const emisor = (equipo: string): Emisor => {
+    const local = /^(localhost$|127\.)/i.test(equipo);
+    let s = emisores.get(local);
+    if (!s) {
+      emisores.set(local, s = dgram().createSocket("udp4"));
+      // Si nadie escucha no pasa nada: en UDP es lo normal.
+      s.on("error", () => {});
+      s.bind(0, local ? "127.0.0.1" : undefined);
+      s.unref();
+    }
+    return s;
+  };
   const puertoValido = (n: number) => { if (!(Number.isInteger(n) && n >= 1 && n <= 65535)) throw new ErrorEjecucion("El puerto tiene que ser un número entero entre 1 y 65535"); };
   return {
     firmas: `
@@ -89,14 +102,8 @@ función escuchar_osc(puerto: Número, red: Lógico = falso, bloque: (Texto, Lis
           puertoValido(puerto);
           const raro = valores.find((x) => x !== null && !["number", "string", "boolean"].includes(typeof x));
           if (raro !== undefined) throw new ErrorEjecucion("Por OSC solo se pueden mandar números, textos, lógicos y nulos");
-          if (!emisor) {
-            emisor = dgram().createSocket("udp4");
-            // Si nadie escucha no pasa nada: en UDP es lo normal.
-            emisor.on("error", () => {});
-            emisor.unref();
-          }
           const datos = escribirOsc(ruta, valores as Valor[]), espera = (m.segundos(m.pulso()) - m.salida.ahora()) * 1000;
-          setTimeout(() => emisor!.send(datos, puerto, equipo, () => {}), Math.max(0, espera));
+          setTimeout(() => emisor(equipo).send(datos, puerto, equipo, () => {}), Math.max(0, espera));
           return null;
         },
         escuchar_osc(puerto: number, red = false, bloque: unknown) {
