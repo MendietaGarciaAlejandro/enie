@@ -4,6 +4,12 @@ const MINUTOS = 60;
 
 const enteros = (x: Float32Array): Int16Array<ArrayBuffer> => Int16Array.from(x, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767));
 
+/** "Ñ 2026-12-19 18.30.05.wav" */
+export function nombreDeGrabacion(d = new Date()): string {
+  const dos = (n: number) => String(n).padStart(2, "0");
+  return `Ñ ${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}.${dos(d.getMinutes())}.${dos(d.getSeconds())}.wav`;
+}
+
 /** Un WAV estéreo a partir de trozos con las muestras de los dos canales alternadas. */
 export function wav(trozos: Int16Array<ArrayBuffer>[], hz: number): Blob {
   const bytes = trozos.reduce((n, t) => n + t.byteLength, 0), c = new DataView(new ArrayBuffer(44));

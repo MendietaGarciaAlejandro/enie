@@ -19,6 +19,22 @@ estructura Sonado {
   muestra: Texto?
   bucle: Texto
 }
+/* Un sonido añadido por quien usa la página. Un banco tiene muchos instrumentos dentro. */
+estructura SonidoPropio {
+  nombre: Texto
+  es_banco: Lógico
+  instrumentos: Lista<Texto>
+}
+función sonidos_propios(): Lista<SonidoPropio>
+/* Añade archivos de audio o bancos .sf2, y los recuerda para la próxima vez. Dice cómo se usa cada uno. */
+suspende función añadir_sonidos(archivos: Lista<Cualquiera>, al_mostrar: (Texto) => Nada, al_fallar: (Fallo) => Nada)
+función quitar_sonido(sonido: SonidoPropio)
+función oir_sonido(sonido: SonidoPropio, instrumento: Texto? = nulo)
+/* Graba lo que suena hasta terminar_grabación(), y lo guarda en un WAV. Devuelve su nombre, o nulo si no ha sonado nada. */
+suspende función grabar(): Texto?
+función terminar_grabacion()
+/* Los segundos que lleva la grabación; nulo si no se está grabando. */
+función grabando(): Número?
 /* Ejecuta un programa. Si ya sonaba otro, lo cambia sin parar la música. */
 suspende función ejecutar(codigo: Texto, al_mostrar: (Texto) => Nada, al_fallar: (Fallo) => Nada)
 función detener_programa()

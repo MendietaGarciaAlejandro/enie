@@ -1083,6 +1083,11 @@ Páginas escritas en Ñ. Se abren con `enie web programa.enie`; se explica en el
 | `estilos(selector, propiedades, pantalla = "")` | CSS: `estilos(".aviso", { color: "red", font_weight: 600 })` |
 | `ruta()` | Lo que va tras `#` en la dirección, para tener varias pantallas |
 | `guardar(nombre, valor)`, `guardado(nombre)` | Recuerda algo en ese navegador; si no está, `nulo` |
+| `pedir_archivos(tipos = "")` | Deja elegir archivos y espera: `pedir_archivos(".txt,image/*")`. Si se cancela, la lista está vacía |
+| `al_soltar { archivos => … }`, `soltando()` | Qué hacer con los archivos que se sueltan en la página, y si hay alguno encima |
+| `descargar(nombre, contenido)` | Guarda un archivo de texto en el equipo |
+
+Un `Archivo` tiene `nombre`, `tamaño` en bytes y `texto()`, que espera a leerlo.
 
 Todo lo que se pone en la página es un `Elemento`, con estos métodos, que se encadenan:
 
@@ -1116,11 +1121,15 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `detener_programa()` | |
 | `dar_formato(código, al_fallar)` | El código ordenado |
 | `ejemplos()`, `ejemplo(nombre)` | Los programas de ejemplo |
+| `añadir_sonidos(archivos, al_mostrar, al_fallar)` | Añade archivos de audio o bancos `.sf2`, y los recuerda |
+| `sonidos_propios()`, `quitar_sonido(sonido)`, `oír_sonido(sonido, instrumento = nulo)` | Los añadidos, como lista de `SonidoPropio` |
+| `grabar()`, `terminar_grabación()` | `grabar` espera hasta que se termina, guarda un WAV y devuelve su nombre |
+| `grabando()` | Los segundos que lleva, o `nulo` |
 | `bucles()`, `pulso_que_suena()` | Los `en_vivo` que suenan y el pulso que se oye |
 | `sonados()`, `onda(puntos = 256)` | Lo que ha sonado hace poco, como lista de `Sonado`, y la onda de los altavoces |
 | `segundo()`, `pulso_en(segundo)`, `segundo_de(pulso)` | El reloj de lo que se oye |
 
-Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`.
+Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`.
 
 ### ñ/red
 

@@ -106,7 +106,8 @@ De los dos proyectos se toman ideas, no código: Strudel usa la licencia AGPL, q
 - [ ] Compilarlo como app
 - [ ] Reescribir la interfaz de Ñ en vivo con el propio lenguaje
   - [x] Escribir, ejecutar, ver las notas, la salida y los ejemplos
-  - [ ] Tus sonidos, grabar y la app de escritorio
+  - [x] Tus sonidos y grabar
+  - [ ] La app de escritorio
   - [ ] Que sustituya a la actual
 - [ ] Un pequeño programa de gestión de ejemplo: clientes, facturas y PDF
 

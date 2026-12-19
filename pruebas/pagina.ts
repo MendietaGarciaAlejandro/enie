@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, test } from "node:test";
+import { fabricarBanco } from "./banco.ts";
 
 /** Abre páginas hechas con ñ/web en una ventana oculta y las usa como una persona. */
 
@@ -168,6 +169,12 @@ test("los errores se ven en la página con su línea, y al guardar se recarga", 
   assert.match(await ev(`await hasta(() => boton("Sin fin"), "que se arregle"); boton("Sin fin").click(); ${error}`), /línea 5: Este bucle lleva demasiado tiempo/);
   pon('enlace("x", "javascript:alert(1)")');
   assert.match(await ev(`await hasta(() => !boton("Sin fin"), "que se recargue"); ${error}`), /línea 5: Un enlace no puede ejecutar código/);
+  // Si el programa desaparece, no se cae: lo dice, y cuando vuelve se recarga.
+  renameSync(join(dir, "errores.enie"), join(dir, "otro.txt"));
+  await ir(s.url);
+  assert.match(await ev(error), /No encuentro el archivo/);
+  pon('párrafo("de vuelta")');
+  assert.equal(await ev(`await hasta(() => $$("p").length, "que vuelva"); return $$("p")[0].textContent;`), "de vuelta");
   await s.parar();
 });
 
@@ -328,6 +335,81 @@ test("la interfaz de Ñ en vivo, escrita en Ñ", { timeout: 120_000 }, async () 
   // Recuerda el código y si se ven las notas.
   await ir(s.url);
   assert.deepEqual(await ev(`await hasta(() => document.getElementById("codigo"), "que se vea"); const r = [document.getElementById("codigo").value.includes("Producto"), $$("#notas").length]; localStorage.clear(); return r;`), [true, 0]);
+  await s.parar();
+});
+
+test("elegir, soltar y descargar archivos", { timeout: 60_000 }, async () => {
+  writeFileSync(join(dir, "archivos.enie"), `usar "ñ/web"
+variable visto = ""
+al_soltar { a => visto = "{a[0].nombre} {a[0].tamaño} {a[0].texto()}" }
+página("A") {
+    párrafo(visto)
+    si soltando() { texto("encima").clase("encima") }
+    botón("Elegir") {
+        constante a = pedir_archivos(".txt")
+        visto = si a.está_vacía() entonces "ninguno" sino a.mapear(x => x.nombre).unir("+")
+    }
+    botón("Guardar") { descargar("notas.txt", "piñas") }
+}
+`);
+  const s = await servir("archivos.enie");
+  await ir(s.url);
+  assert.deepEqual(await ev(`
+    await hasta(() => boton("Elegir"), "que se vea"); const r = {}, p = () => $$("p")[0].textContent;
+    const suelta = (tipo, d) => dispatchEvent(new DragEvent(tipo, { dataTransfer: d, cancelable: true }));
+    const d = new DataTransfer(); d.items.add(new File(["¡hola!"], "a.txt")); d.items.add(new File(["b"], "b.txt"));
+    suelta("dragover", d); await ya(); r.encima = $$(".encima").length; suelta("dragleave", d); await ya(); r.fuera = $$(".encima").length;
+    suelta("dragover", d); suelta("drop", d); await hasta(() => p(), "que lea lo soltado"); r.soltado = [p(), $$(".encima").length];
+    // El diálogo del sistema no se puede manejar: se contesta en su lugar.
+    let tipos; const antes = HTMLInputElement.prototype.click; let contesta = (i) => { tipos = i.accept; i.files = d.files; i.onchange(); };
+    HTMLInputElement.prototype.click = function () { contesta(this); };
+    boton("Elegir").click(); await hasta(() => p() === "a.txt+b.txt", "que lleguen los elegidos"); r.tipos = tipos;
+    contesta = (i) => i.oncancel(); boton("Elegir").click(); await hasta(() => p() === "ninguno", "que se cancele"); HTMLInputElement.prototype.click = antes;
+    let bajado; HTMLAnchorElement.prototype.click = function () { bajado = [this.download, fetch(this.href).then((x) => x.text())]; };
+    boton("Guardar").click(); await ya(); r.bajado = [bajado[0], await bajado[1]];
+    return r;`), { encima: 1, fuera: 0, soltado: ["a.txt 7 ¡hola!", 0], tipos: ".txt", bajado: ["notas.txt", "piñas"] });
+  await s.parar();
+});
+
+test("la interfaz en Ñ: tus sonidos y la grabación", { timeout: 120_000 }, async () => {
+  const s = await servir(join(raiz, "interfaz/principal.enie")), banco = Buffer.from(fabricarBanco()).toString("base64");
+  await ir(s.url);
+  const r = await ev(`
+    localStorage.clear(); const salida = () => document.getElementById("salida").innerText, lista = () => document.getElementById("sonidos").innerText, r = {};
+    await hasta(() => lista().includes("Arrastra aquí"), "que se vea");
+    const pulsar = (id) => { const b = document.getElementById(id); b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); b.click(); };
+    const pon = async (t) => { const c = document.getElementById("codigo"); c.focus(); c.value = t; c.dispatchEvent(new Event("input", { bubbles: true })); await ya(); };
+    // Medio segundo de tono, en WAV.
+    const n = 4000, w = new DataView(new ArrayBuffer(44 + n * 2)), t = (p, s) => [...s].forEach((c, i) => w.setUint8(p + i, c.charCodeAt(0)));
+    t(0, "RIFF"); w.setUint32(4, 36 + n * 2, true); t(8, "WAVEfmt "); w.setUint32(16, 16, true); w.setUint16(20, 1, true); w.setUint16(22, 1, true); w.setUint32(24, 8000, true); w.setUint32(28, 16000, true); w.setUint16(32, 2, true); w.setUint16(34, 16, true); t(36, "data"); w.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) w.setInt16(44 + i * 2, 12000 * Math.sin(i / 3), true);
+    const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob("${banco}"), (c) => c.charCodeAt(0))], "Mi Banco.sf2")); d.items.add(new File([w.buffer], "Mi Tono.wav")); d.items.add(new File(["nada"], "roto.wav"));
+    dispatchEvent(new DragEvent("dragover", { dataTransfer: d, cancelable: true })); await ya(); r.aviso = $$(".soltar").length;
+    dispatchEvent(new DragEvent("drop", { dataTransfer: d, cancelable: true })); await hasta(() => salida().includes("roto.wav"), "que los añada");
+    r.dice = salida().split("\\n").map((x) => x.trim()).filter(Boolean); r.lista = lista().split("\\n").map((x) => x.trim()).filter(Boolean);
+    const nodos = []; const antes = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { nodos.push(this.buffer.duration); return antes.apply(this, a); };
+    boton("Escuchar mi_tono").click(); await hasta(() => nodos.includes(0.5), "que se oiga el tuyo"); $$("details")[0].open = true; nodos.length = 0; boton("Escuchar dos_fuerzas").click(); await hasta(() => nodos.length, "que se oiga el del banco");
+    // Grabar, con un programa que usa los dos.
+    let bajado; HTMLAnchorElement.prototype.click = function () { bajado = [this.download, fetch(this.href).then((x) => x.arrayBuffer())]; };
+    pulsar("grabar"); await hasta(() => document.getElementById("grabar").getAttribute("aria-pressed") === "true", "que empiece a grabar");
+    await pon('usar "ñ/música"\\nen_vivo "a" { tocar("mi_tono")\\n nota(Do4, sinte: "cuerda_facil")\\n esperar(1) }'); pulsar("tocar");
+    await hasta(() => document.getElementById("tiempo").textContent === "0:01", "que pase un segundo"); pulsar("grabar"); await hasta(() => bajado && salida().includes("Grabación guardada"), "que la guarde");
+    const b = new DataView(await bajado[1]); r.grabado = [/^Ñ \\d{4}-\\d\\d-\\d\\d .*\\.wav$/.test(bajado[0]), salida().includes(bajado[0]), b.byteLength > 44 + 4 * b.getUint32(24, true), document.getElementById("tiempo").textContent];
+    let alto = 0; for (let i = 44; i < b.byteLength - 1; i += 2) alto = Math.max(alto, Math.abs(b.getInt16(i, true))); r.suena = alto > 1000;
+    document.getElementById("parar").click(); await hasta(() => document.getElementById("bucles").innerText.includes("Nada"), "que pare");
+    return r;`);
+  assert.deepEqual(r, {
+    aviso: 1, dice: ["Banco nuevo, con 4 instrumentos. Por ejemplo: nota(Do4, sinte: \"cuerda_facil\")", "Sonido nuevo: tocar(\"mi_tono\")", "No se puede leer roto.wav", "Usa un archivo de audio, como WAV, MP3 u OGG, o un SoundFont .sf2"],
+    lista: ["mi_banco: 4 instrumentos", "Quitar", "\"mi_tono\"", "Quitar"], grabado: [true, true, true, ""], suena: true,
+  });
+  // Siguen ahí al volver, y se pueden quitar.
+  await ir(s.url);
+  assert.deepEqual(await ev(`
+    const lista = () => document.getElementById("sonidos")?.innerText ?? ""; await hasta(() => lista().includes("mi_banco") && lista().includes("mi_tono"), "que los recuerde");
+    for (const n of ["mi_banco", "mi_tono"]) { document.querySelector('[aria-label="Quitar ' + n + '"]').click(); await ya(); }
+    const vacia = lista(); await new Promise((r) => setTimeout(r, 100)); localStorage.clear(); return vacia;`), "Arrastra aquí un archivo de audio");
+  await ir(s.url);
+  assert.equal(await ev(`await hasta(() => document.getElementById("sonidos"), "que se vea"); await new Promise((r) => setTimeout(r, 200)); return document.getElementById("sonidos").innerText;`), "Arrastra aquí un archivo de audio");
   await s.parar();
 });
 

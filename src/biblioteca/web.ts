@@ -35,6 +35,16 @@ interface Nodo {
 /** Prepara la pieza y devuelve cómo darle los datos cada vez que se dibuja la página. */
 type Montar = (dom: HTMLElement) => (datos: any) => void;
 /** Para otras bibliotecas que ponen cosas en la página. */
+const deArchivo = new WeakMap<object, File>();
+/** El archivo de verdad que hay detrás de un `Archivo` de Ñ. */
+export const archivoReal = (a: unknown): File | undefined => (a && typeof a === "object" ? deArchivo.get(a) : undefined);
+export function descargar(nombre: string, contenido: Blob): void {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(contenido);
+  a.download = nombre;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}
 export const piezas: { poner?(etiqueta: string, montar: Montar, datos: unknown): void; reaccionar?(bloque: unknown, ...valores: unknown[]): void } = {};
 const nuevo = (etiqueta: string, texto?: string): Nodo => ({ etiqueta, texto, atributos: {}, clases: [], estilos: {}, sucesos: {}, hijos: [] });
 
@@ -136,7 +146,7 @@ function pincel(d: CanvasRenderingContext2D, ancho: number, alto: number, escrib
     rectangulo(x: number, y: number, w: number, h: number, redondeo = 0) { d.beginPath(); d.roundRect(x, y, w, h, Math.max(0, redondeo)); d.fill(); return null; },
     circulo(x: number, y: number, radio: number) { d.beginPath(); d.arc(x, y, Math.max(0, radio), 0, 2 * Math.PI); d.fill(); return null; },
     linea(puntos: [number, number][], grosor = 1) { d.beginPath(); for (const [x, y] of puntos) d.lineTo(x, y); d.lineWidth = grosor; d.lineCap = d.lineJoin = "round"; d.stroke(); return null; },
-    escribir(contenido: unknown, x: number, y: number, tamano = 14) { d.font = `${tamano}px ${getComputedStyle(d.canvas).fontFamily}`; d.fillText(escribir(contenido), x, y); return null; },
+    escribir(contenido: unknown, x: number, y: number, tamaño = 14) { d.font = `${tamaño}px ${getComputedStyle(d.canvas).fontFamily}`; d.fillText(escribir(contenido), x, y); return null; },
   };
 }
 
@@ -165,7 +175,7 @@ estructura Pincel {
   función rectangulo(x: Número, y: Número, ancho: Número, alto: Número, redondeo: Número = 0)
   función circulo(x: Número, y: Número, radio: Número)
   función linea(puntos: Lista<(Número, Número)>, grosor: Número = 1)
-  función escribir(contenido: Cualquiera, x: Número, y: Número, tamano: Número = 14)
+  función escribir(contenido: Cualquiera, x: Número, y: Número, tamaño: Número = 14)
 }
 /* Lo que ha pasado: la tecla, dónde está el ratón dentro del elemento y el valor del campo. */
 estructura Suceso {
@@ -173,6 +183,12 @@ estructura Suceso {
   x: Número
   y: Número
   valor: Texto
+}
+/* Un archivo que ha elegido quien usa la página. */
+estructura Archivo {
+  nombre: Texto
+  tamaño: Número
+  suspende función texto(): Texto
 }
 /* El bloque dice qué se ve. Se repite cada vez que algo cambia. */
 función pagina(titulo: Texto, bloque: () => Nada)
@@ -202,6 +218,14 @@ función estilos(selector: Texto, propiedades: Mapa<Cualquiera>, pantalla: Texto
 función hoja_de_estilo(direccion: Texto)
 /* Qué hacer al pulsar unas teclas a la vez: atajo("ctrl+intro") { … }. En Mac, «ctrl» es también la tecla Comando. */
 función atajo(teclas: Texto, bloque: () => Nada)
+/* Deja elegir archivos, y espera a que se elijan. «tipos» son extensiones o tipos: ".txt,image/*". Si se cancela, no hay ninguno. */
+suspende función pedir_archivos(tipos: Texto = ""): Lista<Archivo>
+/* Qué hacer con los archivos que se sueltan en la página. */
+función al_soltar(bloque: (Lista<Archivo>) => Nada)
+/* Si hay archivos encima de la página, a punto de soltarse. */
+función soltando(): Lógico
+/* Guarda un archivo de texto en el equipo de quien usa la página. */
+función descargar(nombre: Texto, contenido: Texto)
 /* Lo que va tras «#» en la dirección: enlace("Ayuda", "#ayuda"). */
 función ruta(): Texto
 /* Guarda algo en este navegador. Con nulo, lo borra. */
@@ -281,6 +305,9 @@ función guardado(nombre: Texto): Cualquiera
         };
         return e;
       };
+      const archivo = (f: File) => { const a = { nombre: f.name, tamaño: f.size, texto: () => f.text() }; deArchivo.set(a, f); return a; };
+      let encima = false;
+      const traeArchivos = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files"), estaEncima = (si: boolean) => { if (encima !== si) { encima = si; pedir(); } };
       piezas.poner = (etiqueta, montar, datos) => { Object.assign(poner(nuevo(etiqueta)), { montar, datos }); };
       piezas.reaccionar = reaccionar;
       const conTexto = (etiqueta: string, contenido: unknown) => nuevo(etiqueta, $.aTexto(contenido));
@@ -378,6 +405,26 @@ función guardado(nombre: Texto): Cualquiera
           });
           return null;
         },
+        pedir_archivos: (tipos = "") => new Promise((bien) => {
+          const i = document.createElement("input");
+          Object.assign(i, { type: "file", accept: tipos, multiple: true });
+          i.onchange = () => bien([...i.files!].map(archivo));
+          i.oncancel = () => bien([]);
+          i.click();
+        }),
+        al_soltar(b: unknown) {
+          addEventListener("dragover", (e) => { if (traeArchivos(e)) { e.preventDefault(); estaEncima(true); } });
+          addEventListener("dragleave", (e) => { if (!e.relatedTarget) estaEncima(false); });
+          addEventListener("drop", (e) => {
+            if (!traeArchivos(e)) return;
+            e.preventDefault();
+            estaEncima(false);
+            reaccionar(b, [...e.dataTransfer!.files].map(archivo));
+          });
+          return null;
+        },
+        soltando: () => encima,
+        descargar: (nombre: string, contenido: string) => { descargar(nombre, new Blob([contenido], { type: "text/plain;charset=utf-8" })); return null; },
         ruta: () => decodeURIComponent(location.hash.slice(1)),
         guardar(nombre: string, valor: unknown) {
           try {

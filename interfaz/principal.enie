@@ -49,6 +49,24 @@ función líneas_mal(): Lista<Número> {
     devolver r
 }
 
+función nuevos_sonidos(archivos: Lista<Archivo>) {
+    añadir_sonidos(archivos, x => anotar(Línea.Mensaje(x)), f => anotar(Línea.Error(f)))
+}
+función grabar_o_terminar() {
+    si grabando() != nulo {
+        terminar_grabación()
+        devolver
+    }
+    constante nombre = grabar()
+    anotar(Línea.Mensaje(si nombre == nulo entonces "No se ha grabado nada, porque no ha sonado nada" sino "Grabación guardada: {nombre}"))
+}
+// 75 segundos son 1:15.
+función en_minutos(segundos: Número): Texto {
+    constante sueltos = segundos % 60
+    devolver "{(segundos / 60).piso()}:{si sueltos < 10 entonces "0" sino ""}{sueltos}"
+}
+
+al_soltar(nuevos_sonidos)
 atajo("ctrl+intro") { tocar_programa() }
 atajo("ctrl+.") { detener_programa() }
 atajo("alt+mayús+f") { ordenar() }
@@ -84,6 +102,25 @@ función un_error(f: Fallo) {
     }.clase("error")
 }
 
+función un_sonido(s: SonidoPropio) {
+    elemento("li") {
+        si s.es_banco {
+            elemento("details") {
+                constante n = s.instrumentos.longitud()
+                elemento("summary", "{s.nombre}: {si n == 1 entonces "1 instrumento" sino "{n} instrumentos"}")
+                elemento("ul") {
+                    para i en s.instrumentos {
+                        elemento("li") { botón("\"{i}\"") { oír_sonido(s, i) }.clase("oir").ayuda("Escuchar {i}") }
+                    }
+                }
+            }
+        } sino {
+            botón("\"{s.nombre}\"") { oír_sonido(s) }.clase("oir").ayuda("Escuchar {s.nombre}")
+        }
+        botón("Quitar") { quitar_sonido(s) }.clase("quitar").atributo("aria-label", "Quitar {s.nombre}")
+    }.clave("{s.es_banco} {s.nombre}")
+}
+
 función panel() {
     elemento("aside") {
         elemento("section") {
@@ -93,6 +130,15 @@ función panel() {
                 si suenan.está_vacía() { elemento("li", "Nada todavía").clase("nada") }
                 para b en suenan { elemento("li", b).estilo("--color", color_de(b)).clave(b) }
             }.atributo("id", "bucles")
+        }
+        elemento("section") {
+            título("Tus sonidos", 2)
+            elemento("ul") {
+                constante suyos = sonidos_propios()
+                si suyos.está_vacía() { elemento("li", "Arrastra aquí un archivo de audio").clase("nada") }
+                para s en suyos { un_sonido(s) }
+            }.atributo("id", "sonidos")
+            botón("Añadir sonidos…") { nuevos_sonidos(pedir_archivos("audio/*,.sf2")) }.atributo("id", "anadir")
         }
         elemento("section") {
             título("Salida", 2)
@@ -119,10 +165,15 @@ función mandos() {
                 constante pulso = pulso_que_suena()
                 para i en 0..3 { elemento("li").clase("ya", pulso != nulo y pulso % 4 == i) }
             }.atributo("id", "pulsos")
+            constante van = grabando()
+            texto(si van == nulo entonces "" sino en_minutos(van)).atributo("id", "tiempo")
         }.clase("pantalla").atributo("aria-hidden", "true")
         grupo {
             mando("parar", "Parar", "Parar (Ctrl + punto)", "M6 6h12v12H6z") { detener_programa() }
             mando("tocar", "Ejecutar", "Ejecutar (Ctrl + Intro)", "M7.5 3.5v17l13.5-8.5z") { tocar_programa() }
+            constante graba = grabando() != nulo
+            mando("grabar", "Grabar", si graba entonces "Terminar la grabación y guardarla" sino "Grabar lo que suena", "M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12z") { grabar_o_terminar() }
+                .atributo("aria-pressed", "{si graba entonces "true" sino "false"}")
         }.clase("transporte")
         elemento("p") {
             atajo_visto("Intro", "Ejecutar")
@@ -130,8 +181,8 @@ función mandos() {
         }.clase("atajos")
     }.clase("mandos")
 }
-función mando(id: Texto, nombre: Texto, ayuda: Texto, dibujo: Texto, al_pulsar: () => Nada) {
-    elemento("button") {
+función mando(id: Texto, nombre: Texto, ayuda: Texto, dibujo: Texto, al_pulsar: () => Nada): Elemento {
+    devolver elemento("button") {
         elemento("svg") { elemento("path").atributo("d", dibujo) }.atributo("viewBox", "0 0 24 24").atributo("aria-hidden", "true")
     }
         .atributo("id", id)
@@ -164,4 +215,5 @@ página("Ñ en vivo") {
             mandos()
         }.clase("contenido")
     }.clase("ventana")
+    si soltando() { elemento("div").clase("soltar") }
 }

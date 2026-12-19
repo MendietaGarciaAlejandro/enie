@@ -1,7 +1,9 @@
 import { Audio } from "../web/audio.ts";
 import { ayudarAEscribir, colorear, irA, numerar, reemplazar } from "../web/campo.ts";
 import { EJEMPLOS } from "../web/ejemplos.ts";
+import { Grabadora, nombreDeGrabacion } from "../web/grabar.ts";
 import { PuertoWeb } from "../web/midi.ts";
+import { SonidosPropios, type Propio } from "../web/propios.ts";
 import { arrancarReloj } from "../web/reloj.ts";
 import { Luces, tramosDe, type ConTramos } from "../web/vista.ts";
 import { matematicas, tiempo } from "./biblioteca/comun.ts";
@@ -10,7 +12,7 @@ import { crearMidi } from "./biblioteca/midi.ts";
 import { crearMusica, MotorMusical } from "./biblioteca/musica.ts";
 import { correrPruebas, crearPruebas, type Prueba } from "./biblioteca/pruebas.ts";
 import { red } from "./biblioteca/red.ts";
-import { piezas } from "./biblioteca/web.ts";
+import { archivoReal, descargar, piezas } from "./biblioteca/web.ts";
 import { cargar, ejecutarModulos, localizar, type Biblioteca } from "./ejecucion/ejecutor.ts";
 import { ErrorEjecucion } from "./ejecucion/errores.ts";
 import { Hilo } from "./ejecucion/hilos.ts";
@@ -32,7 +34,9 @@ export function crearEnie(): Biblioteca {
   return {
     firmas: FIRMAS_ENIE,
     crear: () => {
-      const audio = new Audio(new AudioContext({ latencyHint: "interactive" })), puerto = new PuertoWeb(audio.ctx);
+      const audio = new Audio(new AudioContext({ latencyHint: "interactive" })), puerto = new PuertoWeb(audio.ctx), propios = new SonidosPropios(audio), grabadora = new Grabadora(audio.ctx, audio.analizador);
+      void propios.listos.then(() => Hilo.alAvanzar?.());
+      const segundosGrabados = () => (grabadora.grabando ? Math.floor(grabadora.segundos) : null), propio = (s: { nombre: string; es_banco: boolean; instrumentos: string[] }): Propio => (s.es_banco ? s : { nombre: s.nombre });
       let sonados: ConTramos[] = [], programa: Programa | undefined, suelto: Hilo | undefined, pruebas: Prueba[] = [], alFallar: unknown, ultimo: HTMLTextAreaElement | undefined;
       const decir = (b: unknown, x: unknown) => { if (b) piezas.reaccionar!(b, x); };
       const contar = (e: unknown, antes = "", pista: string | null = null) => {
@@ -54,7 +58,7 @@ export function crearEnie(): Biblioteca {
       let visto = "";
       arrancarReloj(() => {
         motor.tic();
-        const ahora = `${pulsoOido()} ${[...motor.bucles.keys()].join("\n")}`;
+        const ahora = `${pulsoOido()} ${segundosGrabados()} ${[...motor.bucles.keys()].join("\n")}`;
         // Si ha cambiado lo que se ve de la música, hay que volver a dibujar la página.
         if (ahora !== visto) { visto = ahora; Hilo.alAvanzar?.(); }
       });
@@ -122,7 +126,7 @@ export function crearEnie(): Biblioteca {
           try {
             if (p.bibliotecas.includes("ñ/motor")) {
               await audio.ctx.resume();
-              await audio.listo;
+              await Promise.all([audio.listo, propios.listos]);
               await motor.evaluar(gen, codigo);
             } else {
               callar();
@@ -132,6 +136,28 @@ export function crearEnie(): Biblioteca {
           } catch (e) { contar(e); }
           return null;
         },
+        sonidos_propios: () => propios.lista().map((p) => ({ nombre: p.nombre, es_banco: !!p.instrumentos, instrumentos: p.instrumentos ?? [] })),
+        async añadir_sonidos(archivos: unknown[], alMostrar: unknown, fallar: unknown) {
+          const suyos = archivos.map((a) => { const f = archivoReal(a); if (!f) throw new ErrorEjecucion("Solo se pueden añadir archivos elegidos en la página"); return f; });
+          await propios.agregar(suyos, (s) => decir(alMostrar, s), (e) => decir(fallar, { mensaje: e.message, linea: null, columna: null, pista: e.pista ?? null } satisfies Fallo));
+          return null;
+        },
+        quitar_sonido(s: Parameters<typeof propio>[0]) { void propios.quitar(propio(s)); return null; },
+        oir_sonido(s: Parameters<typeof propio>[0], instrumento: string | null = null) { void propios.oir(propio(s), instrumento ?? undefined); return null; },
+        async grabar() {
+          if (grabadora.grabando) throw new ErrorEjecucion("Ya se está grabando");
+          await audio.ctx.resume();
+          const { archivo } = await grabadora.empezar();
+          // Que se vea en cuanto empieza, sin esperar al siguiente segundo.
+          Hilo.alAvanzar?.();
+          const b = await archivo;
+          if (!b) return null;
+          const nombre = nombreDeGrabacion();
+          descargar(nombre, b);
+          return nombre;
+        },
+        terminar_grabacion: () => { grabadora.terminar(); return null; },
+        grabando: segundosGrabados,
         detener_programa: () => { callar(); return null; },
         dar_formato(codigo: string, fallar: unknown) {
           try { return formatear(codigo); } catch (e) {

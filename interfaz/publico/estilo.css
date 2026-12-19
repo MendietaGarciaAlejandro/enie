@@ -177,7 +177,7 @@ h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg
 .atajos { display: flex; flex-direction: column; gap: .15rem; margin: 0; justify-self: end; font-size: .8125rem; }
 kbd { font: inherit; padding: 0 .35rem; border: 1px solid #7d93a5; border-radius: 3px; background: linear-gradient(#ffffff40, #ffffff0d); }
 
-body.soltar::after { content: "Suelta aquí tus sonidos"; position: fixed; inset: 0; display: grid; place-items: center; font-size: 1.6rem; color: #fff; text-shadow: 0 1px 4px #000; background: #0f5f9ecc; box-shadow: inset 0 0 0 4px #bfe9ff; z-index: 9; }
+.soltar::after { content: "Suelta aquí tus sonidos"; position: fixed; inset: 0; display: grid; place-items: center; font-size: 1.6rem; color: #fff; text-shadow: 0 1px 4px #000; background: #0f5f9ecc; box-shadow: inset 0 0 0 4px #bfe9ff; z-index: 9; }
 
 /* ── Barras de desplazamiento ── */
 ::-webkit-scrollbar { width: 17px; height: 17px; }

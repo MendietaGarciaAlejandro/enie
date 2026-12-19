@@ -70,9 +70,12 @@ export type Compilar = () => { programa?: Programa; errores?: string };
 /** La página lista para enseñarla, o una que cuenta los errores que tiene. */
 export async function prepararPagina(compilar: Compilar, app: string, recargar: boolean): Promise<{ html: string; js: string }> {
   const fallo = (s: string) => ({ html: html(`<pre id="enie-error" role="alert" style="white-space:pre-wrap;font:1rem/1.5 ui-monospace,monospace">${escapar(s)}</pre>${recargar ? `<script>${RECARGAR}</script>` : ""}`), js: "" });
-  const { programa, errores } = compilar();
-  if (!programa) return fallo(errores!);
-  try { return { html: pagina(app), js: await empaquetar(programa, true, recargar) }; } catch (e) { return fallo(`No se ha podido crear la página: ${(e as Error).message}`); }
+  try {
+    const { programa, errores } = compilar();
+    if (!programa) return fallo(errores!);
+    return { html: pagina(app), js: await empaquetar(programa, true, recargar) };
+    // El programa puede faltar un momento, por ejemplo al cambiar de rama: se dice, y al volver se recarga.
+  } catch (e) { return fallo(`No se ha podido crear la página: ${(e as Error).message}`); }
 }
 
 /** Sirve la página en este equipo y la recarga al guardar. `errores` son los de compilación, ya escritos para leer. */
