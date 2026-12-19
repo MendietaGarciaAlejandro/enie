@@ -204,7 +204,11 @@ paso("graba lo que suena en un WAV", async () => {
   await app.pagina.ev(`${$("grabar")}.click()`);
   await hasta(async () => (await pulsado()) === "true", "que empiece a grabar");
   await app.ejecutar();
-  await hasta(() => app.pagina.ev(`${$("tiempo")}.textContent === "0:02"`), "que pasen dos segundos");
+  // Si la ventana se para un momento, el contador puede saltarse un segundo: no vale esperar a uno exacto.
+  let marca = "";
+  const segundosVistos = () => { const [m, s] = marca.split(":").map(Number); return m * 60 + s; };
+  await hasta(async () => { marca = await app.pagina.ev(`${$("tiempo")}.textContent`); return segundosVistos() >= 2; }, "que pasen dos segundos")
+    .catch((e) => { throw new Error(`${e.message}. El contador marca «${marca}»`); });
   await app.pagina.ev(`${$("grabar")}.click()`);
   await hasta(async () => (await app.salida()).includes("Grabación guardada"), "que la guarde");
   await app.parar();
@@ -214,7 +218,7 @@ paso("graba lo que suena en un WAV", async () => {
   assert.equal(b.toString("latin1", 0, 4) + b.toString("latin1", 8, 12), "RIFFWAVE");
   assert.equal(b.readUInt32LE(40), b.length - 44);
   const segundos = muestras.length / 2 / b.readUInt32LE(24);
-  assert.ok(segundos > 1.9 && segundos < 4, `dura ${segundos}`);
+  assert.ok(segundos > 1.9 && segundos < segundosVistos() + 4, `dura ${segundos}, y el contador marcaba ${marca}`);
   // Suena desde el principio, sin el silencio de antes, y no está callado.
   assert.ok(muestras.subarray(0, 4000).some((v) => Math.abs(v) > 500));
 });

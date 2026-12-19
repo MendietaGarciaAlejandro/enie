@@ -424,7 +424,7 @@ test("la interfaz en Ñ: tus sonidos y la grabación", { timeout: 120_000 }, asy
     let bajado; HTMLAnchorElement.prototype.click = function () { bajado = [this.download, fetch(this.href).then((x) => x.arrayBuffer())]; };
     pulsar("grabar"); await hasta(() => document.getElementById("grabar").getAttribute("aria-pressed") === "true", "que empiece a grabar");
     await pon('usar "ñ/música"\\nen_vivo "a" { tocar("mi_tono")\\n nota(Do4, sinte: "cuerda_facil")\\n esperar(1) }'); pulsar("tocar");
-    await hasta(() => document.getElementById("tiempo").textContent === "0:01", "que pase un segundo"); pulsar("grabar"); await hasta(() => bajado && salida().includes("Grabación guardada"), "que la guarde");
+    await hasta(() => !["", "0:00"].includes(document.getElementById("tiempo").textContent), "que pase un segundo"); pulsar("grabar"); await hasta(() => bajado && salida().includes("Grabación guardada"), "que la guarde");
     const b = new DataView(await bajado[1]); r.grabado = [/^Ñ \\d{4}-\\d\\d-\\d\\d .*\\.wav$/.test(bajado[0]), salida().includes(bajado[0]), b.byteLength > 44 + 4 * b.getUint32(24, true), document.getElementById("tiempo").textContent];
     let alto = 0; for (let i = 44; i < b.byteLength - 1; i += 2) alto = Math.max(alto, Math.abs(b.getInt16(i, true))); r.suena = alto > 1000;
     document.getElementById("parar").click(); await hasta(() => document.getElementById("bucles").innerText.includes("Nada"), "que pare");
