@@ -1,0 +1,45 @@
+// Un carrito con sus pruebas. Para pasarlas: enie probar ejemplos/carrito.enie
+usar "ñ/pruebas"
+
+estructura Línea {
+    producto: Texto
+    precio: Decimal
+    unidades: Número = 1
+}
+
+estructura Carrito {
+    líneas: Lista<Línea> = []
+
+    función poner(producto: Texto, precio: Decimal, unidades: Número = 1) {
+        si unidades < 1 { lanzar "Hay que poner al menos una unidad" }
+        este.líneas.agregar(Línea(producto, precio, unidades))
+    }
+    función total(): Decimal {
+        devolver este.líneas.mapear(l => l.precio * Decimal(l.unidades)).sumar()
+    }
+    // A partir de 50 €, el envío es gratis.
+    función envío(): Decimal { devolver si este.total() >= 50 entonces 0 sino 4.95 }
+}
+
+prueba "un carrito vacío no cuesta nada" {
+    comprobar(Carrito().total() == 0)
+}
+
+prueba "suma precios por unidades, sin perder céntimos" {
+    constante c = Carrito()
+    c.poner("Piña", 0.10, 3)
+    c.poner("Pan", 1.20)
+    comprobar(c.total() == 1.50)
+}
+
+prueba "el envío es gratis justo a partir de 50" {
+    constante c = Carrito()
+    c.poner("Libro", 49.99)
+    comprobar(c.envío() == 4.95)
+    c.poner("Chicle", 0.01)
+    comprobar(c.envío() == 0, "con 50 € exactos")
+}
+
+prueba "no admite cantidades imposibles" {
+    comprobar_error("al menos una unidad") { Carrito().poner("Nada", 1, 0) }
+}

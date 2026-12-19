@@ -23,6 +23,8 @@ export interface InfoFuncion {
   espera?: boolean;
   /** Contiene `producir`: devuelve una secuencia, y su cuerpo se ejecuta al recorrerla. */
   produce?: boolean;
+  /** Es `comprobar`, de ñ/pruebas: al fallar enseña los dos valores que compara. */
+  comprueba?: boolean;
   /** A quién llama el cuerpo de una secuencia. No pausa a quien la crea. */
   dentro?: Set<InfoFuncion>;
   /** Escrita en JavaScript. */

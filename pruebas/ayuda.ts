@@ -1,5 +1,6 @@
 import { matematicas, tiempo } from "../src/biblioteca/comun.ts";
 import { crearMusica, MotorMusical, MUESTRAS, type Efecto } from "../src/biblioteca/musica.ts";
+import { correrPruebas, crearPruebas, type Prueba } from "../src/biblioteca/pruebas.ts";
 import { datos } from "../src/biblioteca/servidor.ts";
 import { cargar, ejecutarModulos, localizar, type Biblioteca } from "../src/ejecucion/ejecutor.ts";
 import { Hilo } from "../src/ejecucion/hilos.ts";
@@ -7,7 +8,8 @@ import { crearRuntime } from "../src/ejecucion/runtime.ts";
 import { compilar, type Programa } from "../src/nucleo/compilador.ts";
 import { ErroresCompilacion } from "../src/nucleo/errores.ts";
 
-const base: Record<string, Biblioteca> = { "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/datos": datos };
+let pruebas: Prueba[] = [];
+const base: Record<string, Biblioteca> = { "ñ/pruebas": crearPruebas((p) => pruebas.push(p)), "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/datos": datos };
 
 export function preparar(fuente: string, libs = base, otros: Record<string, string> = {}, vigilar = false): Programa {
   const archivos: Record<string, string> = { principal: fuente, ...otros };
@@ -23,6 +25,15 @@ export async function correr(fuente: string, otros?: Record<string, string>, vig
   const anotar = (e: unknown) => { const l = localizar(e, p); sale.push(`! ${l.linea}: ${l.mensaje}`); };
   const $ = crearRuntime({ escribir: (l) => sale.push(l), fallar: anotar });
   try { await new Hilo(ejecutarModulos($, cargar(p), base, { js: globalThis })).iniciar().fin; } catch (e) { anotar(e); }
+  return sale;
+}
+
+/** Pasa las pruebas de un programa: `✓ nombre` o `✗ nombre | línea: motivo`. */
+export async function probar(fuente: string, otros?: Record<string, string>): Promise<string[]> {
+  const suyas: Prueba[] = pruebas = [], p = preparar(fuente, base, otros), sale: string[] = [];
+  const $ = crearRuntime({ escribir: (l) => sale.push(l), fallar: (e) => sale.push(String(e)) });
+  await new Hilo(ejecutarModulos($, cargar(p), base, { js: globalThis })).iniciar().fin;
+  await correrPruebas(suyas, "principal", (n, e) => { const l = e === undefined ? undefined : localizar(e, p); sale.push(l ? `✗ ${n} | ${l.linea}: ${l.mensaje}` : `✓ ${n}`); });
   return sale;
 }
 

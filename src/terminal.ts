@@ -1,5 +1,6 @@
 import { matematicas, tiempo } from "./biblioteca/comun.ts";
 import { crearMusica, MotorMusical, MUESTRAS, NOTAS, type Efecto } from "./biblioteca/musica.ts";
+import { crearPruebas, type Prueba } from "./biblioteca/pruebas.ts";
 import { archivos, datos } from "./biblioteca/servidor.ts";
 import { ejecutarModulos, type Biblioteca, type CuerpoModulo } from "./ejecucion/ejecutor.ts";
 import { traducir } from "./ejecucion/errores.ts";
@@ -30,21 +31,26 @@ function obtenerMotor(): MotorMusical {
   }, { alFallar: (bucle, e) => alFallar(e, bucle) });
 }
 
+/** Las pruebas del último programa. Al ejecutarlo sin más, se quedan aquí sin pasar. */
+export const pruebas: Prueba[] = [];
+
 export const BIBLIOTECAS: Record<string, Biblioteca> = {
   "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/archivos": archivos, "ñ/datos": datos, "ñ/musica": crearMusica(obtenerMotor),
+  "ñ/pruebas": crearPruebas((p) => pruebas.push(p)),
 };
 
-export async function iniciar(modulos: [string, CuerpoModulo][], externos: Record<string, unknown>, conMusica: boolean, fallar?: typeof alFallar): Promise<void> {
+export async function iniciar(modulos: [string, CuerpoModulo][], externos: Record<string, unknown>, conMusica: boolean, fallar?: typeof alFallar, alAcabar?: () => Promise<void>): Promise<void> {
   if (fallar) alFallar = fallar;
   const $ = crearRuntime({ escribir: (l) => console.log(l), fallar: (e) => alFallar(e) });
   const gen = ejecutarModulos($, modulos, BIBLIOTECAS, { ...externos, js: globalThis });
   try {
-    if (!conMusica) { await new Hilo(gen).iniciar().fin; return; }
+    if (!conMusica) { await new Hilo(gen).iniciar().fin; await alAcabar?.(); return; }
     const m = obtenerMotor();
     const fin = m.evaluar(gen);
     const reloj = setInterval(() => m.tic(), 20);
     try {
       await fin;
+      if (alAcabar) { await alAcabar(); m.parar(); }
       while (m.sonando) await new Promise((r) => setTimeout(r, 50));
     } finally { clearInterval(reloj); }
   } catch (e) { alFallar(e); }

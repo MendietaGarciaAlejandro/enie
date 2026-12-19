@@ -1,5 +1,6 @@
 import { matematicas, tiempo } from "../src/biblioteca/comun.ts";
 import { crearMusica, MotorMusical } from "../src/biblioteca/musica.ts";
+import { correrPruebas, crearPruebas, type Prueba } from "../src/biblioteca/pruebas.ts";
 import { cargar, ejecutarModulos, localizar, type Biblioteca } from "../src/ejecucion/ejecutor.ts";
 import { Hilo } from "../src/ejecucion/hilos.ts";
 import { crearRuntime } from "../src/ejecucion/runtime.ts";
@@ -118,7 +119,10 @@ const motor = new MotorMusical(audio, {
   alFallar: (bucle, e, sigue) => mostrarFallo(e, programa!, `En «${bucle}»: `, sigue ? "Sigue sonando la versión anterior" : "Este bucle se ha parado"),
 });
 let programa: Programa | undefined, suelto: Hilo | undefined;
-const comunes: Record<string, Biblioteca> = { "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/musica": crearMusica(() => motor) };
+let pruebas: Prueba[] = [];
+const comunes: Record<string, Biblioteca> = {
+  "ñ/pruebas": crearPruebas((x) => pruebas.push(x)),
+  "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/musica": crearMusica(() => motor) };
 
 /** Un reloj aparte, porque el navegador frena los temporizadores de las pestañas ocultas. */
 function arrancarReloj(tic: () => void) {
@@ -152,6 +156,8 @@ async function ejecutar() {
   plataforma.antesDeEjecutar?.();
 
   programa = p;
+  const suyas: Prueba[] = pruebas = [];
+  const probar = () => correrPruebas(suyas, entrada, (n, e) => (e === undefined ? escribir(`✓ ${n}`) : mostrarFallo(e, p, `✗ ${n}: `)));
   const runtime = crearRuntime({ escribir, fallar: (e) => mostrarFallo(e, p) });
   const gen = ejecutarModulos(runtime, cargar(p), bibliotecas, externos);
   suelto?.cancelar();
@@ -160,11 +166,13 @@ async function ejecutar() {
       motor.parar();
       audio.callar();
       await (suelto = new Hilo(gen)).iniciar().fin;
+      await probar();
       return;
     }
     await audio.ctx.resume();
     await Promise.all([audio.listo, sonidosListos]);
     await motor.evaluar(gen);
+    await probar();
   } catch (e) { mostrarFallo(e, p); }
 }
 function parar() { suelto?.cancelar(); motor.parar(); audio.callar(); }

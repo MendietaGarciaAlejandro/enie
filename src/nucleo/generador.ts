@@ -34,6 +34,7 @@ export function generar(programa: Sent[], opciones: Opciones = {}): CodigoModulo
   return { codigo, lineas };
 }
 
+const COMPARACIONES = new Set(["==", "!=", "<", ">", "<=", ">="]);
 const PRIMITIVOS = new Set(["numero", "texto", "logico"]);
 const OPERACIONES: Record<string, string> = { "+": "sumar", "-": "restar", "*": "multiplicar", "/": "dividir", "%": "resto", "**": "elevar" };
 const txt = (s: string) => JSON.stringify(s);
@@ -288,7 +289,10 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
   }
 
   llamada(e: Llamada): string {
-    const p = e.plan!;
+    const p = e.plan!, cond = p.args[0];
+    if (p.c === "funcion" && p.info.comprueba && cond?.k === "binario" && COMPARACIONES.has(cond.op)) {
+      return `${this.expr(e.fn)}.par(${[this.expr(cond.izq), txt(cond.op), this.expr(cond.der), ...p.args.slice(1).map((a) => this.expr(a!))].join(", ")})`;
+    }
     const args = p.args.map((a) => (a ? this.expr(a) : "undefined"));
     switch (p.c) {
       case "funcion": return this.pausar(p.info, `${this.expr(e.fn)}(${args.join(", ")})`);

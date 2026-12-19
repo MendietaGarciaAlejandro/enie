@@ -268,6 +268,7 @@ export class Comprobador {
       this.inmediatas.push({ info, pos: fn.pos });
     }
     info.nativa = !fn.cuerpo;
+    info.comprueba = this.nativo && this.modulo === "ñ/pruebas" && fn.nombre === "comprobar";
     info.conCuerpo = !!fn.cuerpo;
     this.infos.push(info);
     fn.info = info;

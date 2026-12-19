@@ -1,17 +1,19 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { compilar, type Entorno, type Programa } from "./nucleo/compilador.ts";
 import { dibujarError, ErroresCompilacion, ErrorEnie } from "./nucleo/errores.ts";
+import { correrPruebas } from "./biblioteca/pruebas.ts";
 import { cargar, localizar } from "./ejecucion/ejecutor.ts";
-import { BIBLIOTECAS, iniciar } from "./terminal.ts";
+import { BIBLIOTECAS, iniciar, pruebas } from "./terminal.ts";
 
 const AYUDA = `Ñ 0.1
 
   enie programa.enie                     ejecuta un programa
   enie revisar programa.enie             busca errores sin ejecutarlo
+  enie probar [archivo o carpeta]        pasa las pruebas escritas con ñ/pruebas
   enie compilar programa.enie [salida]   crea un archivo .mjs que funciona con Node, sin Ñ`;
 
 const nombre = (id: string) => relative(process.cwd(), id) || id;
@@ -32,7 +34,13 @@ function mostrarError(m: string, modulo?: string, linea?: number, columna?: numb
   console.error(dibujarError(e, codigo));
 }
 
-async function ejecutar(p: Programa) {
+function mostrarFallo(e: unknown, p: Programa, donde = "") {
+  const l = localizar(e, p);
+  mostrarError(donde + l.mensaje, l.modulo, l.linea);
+  process.exitCode = 1;
+}
+
+async function ejecutar(p: Programa, alAcabar?: () => Promise<void>) {
   const cargarModulo = createRequire(p.entrada);
   const externos: Record<string, unknown> = {};
   for (const x of p.externos) {
@@ -43,11 +51,44 @@ async function ejecutar(p: Programa) {
       externos[x] = donde.startsWith("file:node:") ? await import(n) : await import(donde);
     } catch (e) { console.error(`Error: no se pudo cargar el módulo de JavaScript "${n}": ${(e as Error).message}`); process.exitCode = 1; return; }
   }
-  await iniciar(cargar(p), externos, p.bibliotecas.includes("ñ/musica"), (e, bucle) => {
-    const l = localizar(e, p);
-    mostrarError(bucle ? `en «${bucle}»: ${l.mensaje}` : l.mensaje, l.modulo, l.linea);
-    process.exitCode = 1;
+  await iniciar(cargar(p), externos, p.bibliotecas.includes("ñ/musica"), (e, bucle) => mostrarFallo(e, p, bucle && `en «${bucle}»: `), alAcabar);
+}
+
+/** Los archivos de una carpeta que usan ñ/pruebas. */
+function conPruebas(ruta: string): string[] {
+  if (statSync(ruta).isFile()) return [ruta];
+  return readdirSync(ruta, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name, "es")).flatMap((x) => {
+    const r = join(ruta, x.name);
+    if (x.isDirectory()) return x.name === "node_modules" || x.name.startsWith(".") ? [] : conPruebas(r);
+    return x.isFile() && x.name.endsWith(".enie") && /^\s*usar\b.*"ñ\/pruebas"/m.test(readFileSync(r, "utf8").normalize("NFC")) ? [r] : [];
   });
+}
+async function probar(ruta: string) {
+  const archivos = conPruebas(ruta);
+  let bien = 0, mal = 0;
+  for (const a of archivos) {
+    console.log(nombre(a));
+    pruebas.length = 0;
+    try {
+      const p = compilar(a, entorno);
+      await ejecutar(p, async () => {
+        const r = await correrPruebas(pruebas, a, (n, e) => {
+          console.log(`  ${e === undefined ? "✓" : "✗"} ${n}`);
+          if (e !== undefined) mostrarFallo(e, p);
+        });
+        bien += r.bien;
+        mal += r.mal;
+      });
+    } catch (e) { mostrarErrores(e); }
+  }
+  if (!bien && !mal) { console.log(archivos.length ? "No hay ninguna prueba" : `No hay pruebas en ${nombre(ruta)}: se escriben con usar "ñ/pruebas"`); return; }
+  console.log(`\n${mal ? `${mal} mal, ` : ""}${bien} bien`);
+}
+
+function mostrarErrores(e: unknown) {
+  if (!(e instanceof ErroresCompilacion)) throw e;
+  e.errores.forEach((x, i) => { if (i) console.error(); mostrarError(x.message, x.modulo, x.posicion.linea, x.posicion.columna, x.pista); });
+  process.exitCode = 1;
 }
 
 async function crearArchivo(p: Programa, salida: string) {
@@ -68,19 +109,17 @@ ${p.modulos.map((m, i) => `[${JSON.stringify(`m${i}:${m.id}`)}, function* ($, $m
 }
 
 const args = process.argv.slice(2);
-const orden = ["ejecutar", "revisar", "compilar"].includes(args[0]) ? args.shift()! : "ejecutar";
+const orden = ["ejecutar", "revisar", "compilar", "probar"].includes(args[0]) ? args.shift()! : "ejecutar";
+if (orden === "probar") args[0] ??= ".";
 if (!args.length || args[0] === "--ayuda" || args[0] === "--help") console.log(AYUDA);
 else {
   const entrada = resolve(args[0]);
   if (!existsSync(entrada)) { console.error(`Error: no encuentro el archivo ${args[0]}`); process.exit(1); }
-  try {
+  if (orden === "probar") await probar(entrada);
+  else try {
     const p = compilar(entrada, entorno);
     if (orden === "revisar") console.log("Todo bien: no hay errores");
     else if (orden === "compilar") await crearArchivo(p, resolve(args[1] ?? entrada.replace(/(\.enie)?$/, ".mjs")));
     else await ejecutar(p);
-  } catch (e) {
-    if (!(e instanceof ErroresCompilacion)) throw e;
-    e.errores.forEach((x, i) => { if (i) console.error(); mostrarError(x.message, x.modulo, x.posicion.linea, x.posicion.columna, x.pista); });
-    process.exitCode = 1;
-  }
+  } catch (e) { mostrarErrores(e); }
 }

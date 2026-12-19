@@ -24,6 +24,7 @@ npm install
 npm run web                                   editor musical en http://localhost:4321
 node src/cli.ts ejemplos/hola.enie            ejecutar un programa
 node src/cli.ts revisar ejemplos/hola.enie    buscar errores sin ejecutar
+node src/cli.ts probar ejemplos               pasar las pruebas que haya en una carpeta
 node src/cli.ts compilar ejemplos/hola.enie   crear un .mjs que funciona con Node, sin Ñ
 npm run escritorio                            app de escritorio
 npm run escritorio:instalador                 la app para este sistema, en instaladores/
@@ -216,6 +217,7 @@ La app de escritorio y la orden `enie` los tienen todos; el navegador, solo algu
 | `ñ/matematicas` | `PI`, `raiz`, `seno`, `minimo`, `maximo`, `azar`, `azar_entero`… | sí |
 | `ñ/tiempo` | `dormir`, `ahora`, `hilo` | sí |
 | `ñ/fechas` | `Fecha`, `Hora`, `Momento`, `hoy`, `fecha`, `hora`… Escrita en Ñ | sí |
+| `ñ/pruebas` | `prueba`, `comprobar`, `comprobar_error` | sí |
 | `ñ/archivos` | `leer`, `escribir`, `existe` | no |
 | `ñ/datos` | SQLite: `abrir`, `consultar`, `ejecutar`, `transaccion` | no |
 
@@ -245,6 +247,21 @@ mostrar(cita + minutos(45), cita.fecha().nombre_día())
 ```
 
 Una `Fecha` se guarda en la base de datos y en JSON como `2026-12-19`, y se lee de vuelta al pedir ese tipo. No hay husos horarios: se usa la hora del equipo.
+
+## Pruebas
+
+```
+usar "ñ/pruebas"
+
+función dividir(a: Número, b: Número): Número { devolver a / b }
+
+prueba "divide" {
+    comprobar(dividir(6, 3) == 2)
+    comprobar_error("entre cero") { dividir(1, 0) }
+}
+```
+
+Pueden ir junto al código o en otro archivo. Al ejecutar el programa no se pasan; con `enie probar` sí, y en el editor también. Si una comparación falla, se ven los dos valores: «Esperaba 2, pero es 3».
 
 ## Música
 
