@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, watch, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, statSync, watch, writeFileSync } from "node:fs";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -108,8 +108,17 @@ export async function servirSitio(compilar: Compilar, carpeta: string, puerto: n
     res.writeHead(200, { "content-type": `${ruta === "/" ? "text/html" : "text/javascript"}; charset=utf-8`, "cache-control": "no-store" }).end(ruta === "/" ? a.html : a.js);
   });
   let espera: ReturnType<typeof setTimeout> | undefined;
-  const vigia = watch(carpeta, { recursive: true }, (_, n) => {
+  const inicio = Date.now(), guardados = new Map<string, number>();
+  /** Windows avisa también si solo cambian los atributos o la fecha de acceso: recargar entonces perdería lo que hay en la página. */
+  const seHaGuardado = (n: string) => {
+    const t = statSync(join(carpeta, n), { throwIfNoEntry: false })?.mtimeMs, antes = guardados.get(n);
+    if (t === undefined) { guardados.delete(n); return true; }
+    guardados.set(n, t);
+    return antes === undefined ? t >= inicio : t !== antes;
+  };
+  const vigia = watch(carpeta, { recursive: true }, (que, n) => {
     if (!n || n.includes("node_modules") || !(/\.(enie|js|mjs|ts)$/.test(n) || n.startsWith(PUBLICO))) return;
+    if (!seHaGuardado(n) && que === "change") return;
     // Al guardar llegan varios avisos seguidos.
     clearTimeout(espera);
     espera = setTimeout(() => { for (const r of abiertas) r.write("data: 1\n\n"); }, 60);
