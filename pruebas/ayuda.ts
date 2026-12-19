@@ -9,8 +9,10 @@ import { compilar, type Programa } from "../src/nucleo/compilador.ts";
 import { ErroresCompilacion } from "../src/nucleo/errores.ts";
 import { formatear } from "../src/nucleo/formateador.ts";
 
+/** Para los programas que usan música sin escucharla. */
+const mudo = new MotorMusical({ ahora: () => 0, nota() {}, golpe() {}, duracion: () => 1, muestras: () => MUESTRAS }, { alFallar() {} });
 let pruebas: Prueba[] = [];
-const base: Record<string, Biblioteca> = { "ñ/pruebas": crearPruebas((p) => pruebas.push(p)), "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/datos": datos };
+const base: Record<string, Biblioteca> = { "ñ/motor": crearMusica(() => mudo), "ñ/pruebas": crearPruebas((p) => pruebas.push(p)), "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/datos": datos };
 
 export function preparar(fuente: string, libs = base, otros: Record<string, string> = {}, vigilar = false): Programa {
   const archivos: Record<string, string> = { principal: fuente, ...otros };

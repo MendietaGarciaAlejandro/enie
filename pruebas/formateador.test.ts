@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { FECHAS } from "../src/biblioteca/fechas.ts";
 import { MUSICA } from "../src/biblioteca/musica-enie.ts";
+import { PATRONES } from "../src/biblioteca/patrones.ts";
 import { formatear } from "../src/nucleo/formateador.ts";
 import { EJEMPLOS } from "../web/ejemplos.ts";
 
@@ -91,13 +92,34 @@ constante l = [1]
         devolver x
     })
     .filtrar(x => x >
-            0)
+        0)
 constante s = 1 +
     2
 en_vivo "a" {
     con_efecto("eco") {
         nota(1)
 } }
+`);
+
+da("encadenar dentro de una llamada", `f("a", b
+.c(x=>{
+d()
+})
+.e())
+f(
+g,
+h
+.i()
+)`, `f("a", b
+    .c(x => {
+        d()
+    })
+    .e())
+f(
+    g,
+    h
+        .i()
+)
 `);
 
 da("líneas en blanco y comentarios", `
@@ -151,7 +173,7 @@ da("vacío", "\n\n", "");
 test("con un error de sintaxis no hace nada", () => assert.throws(() => formatear("si a {"), /Falta cerrar el «si»/));
 
 test("los ejemplos y las bibliotecas en Ñ están en orden", () => {
-  const todos: [string, string][] = [["ñ/fechas", FECHAS.trimStart()], ["ñ/música", MUSICA.trimStart()], ...Object.entries(EJEMPLOS),
+  const todos: [string, string][] = [["ñ/fechas", FECHAS.trimStart()], ["ñ/música", MUSICA.trimStart()], ["ñ/patrones", PATRONES.trimStart()], ...Object.entries(EJEMPLOS),
     ...readdirSync(join(raiz, "ejemplos")).map((f): [string, string] => [f, readFileSync(join(raiz, "ejemplos", f), "utf8").replaceAll("\r\n", "\n")])];
   for (const [nombre, codigo] of todos) assert.equal(formatear(codigo), codigo, nombre);
 });

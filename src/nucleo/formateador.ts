@@ -57,7 +57,8 @@ function agrupar(ps: Pieza[]): Pieza[][] {
 }
 
 function escribir(lineas: Pieza[][]): string {
-  const abiertos: { linea: number; dentro: number }[] = [];
+  /** `empezado`: ya hay alguna línea suya. Si no, lo que sigue continúa lo que iba tras el paréntesis. */
+  const abiertos: { linea: number; dentro: number; empezado?: boolean }[] = [];
   let r = "", previo: Token | undefined;
   lineas.forEach((linea, n) => {
     const ts = linea.flatMap((p) => p.token ?? []);
@@ -66,7 +67,11 @@ function escribir(lineas: Pieza[][]): string {
     const cierres = ts.findIndex((t) => !cierra(t)), cuantos = cierres < 0 ? ts.length : cierres;
     let nivel = abiertos.at(-1)?.dentro ?? 0;
     if (cuantos) nivel = abiertos.at(-cuantos)!.linea;
-    else if (es(primero, ".", "??") || (enlaza(previo) && !cierra(primero))) nivel++;
+    else if (es(primero, ".", "??") || (enlaza(previo) && !cierra(primero))) {
+      // sonar("a", notas(x)
+      //     .rápido(2))
+      if (!abiertos.length || abiertos.at(-1)!.empezado) nivel++;
+    } else if (abiertos.length) abiertos.at(-1)!.empezado = true;
 
     const arriba = lineas[n - 1]?.at(-1);
     if (arriba && linea[0].saltos > 1 && !abre(arriba.token) && !cierra(ts[0])) r += "\n";

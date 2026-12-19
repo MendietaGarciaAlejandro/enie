@@ -226,6 +226,7 @@ La app de escritorio y la orden `enie` los tienen todos; el navegador, solo algu
 | Módulo | Contenido | Navegador |
 |---|---|---|
 | `ñ/musica` | `nota`, `tocar`, `con_efecto`, `esperar`, `tempo`, `en_vivo`, `avisar`, `semilla`, `repartir`, `acorde`, `escala`… | sí |
+| `ñ/patrones` | Todo lo de `ñ/musica`, y patrones que se transforman: `notas`, `golpes`, `sonar`… Escrita en Ñ | sí |
 | `ñ/matematicas` | `PI`, `raiz`, `seno`, `minimo`, `maximo`, `azar`, `azar_entero`… | sí |
 | `ñ/tiempo` | `dormir`, `ahora`, `hilo` | sí |
 | `ñ/fechas` | `Fecha`, `Hora`, `Momento`, `hoy`, `fecha`, `hora`… Escrita en Ñ | sí |
@@ -332,6 +333,22 @@ en_vivo "ritmo" {
 ```
 
 Las listas tienen también `espejo`, `girada`, `estirada`, `barajada` y `circular`. Están escritas en Ñ, en [musica-enie.ts](src/biblioteca/musica-enie.ts).
+
+### Patrones
+
+Con `usar "ñ/patrones"` hay otra forma de hacer música: describir un ciclo entero y transformarlo. Todo lo de `ñ/música` sigue estando.
+
+```
+usar "ñ/patrones"
+
+sonar("batería", golpes([bombo, caja, [bombo, bombo], caja]))
+sonar("melodía", notas([La3, [Do4, Mi4], nulo, Sol4])
+    .cada(4, p => p.al_revés())
+    .desfasado(0.125, p => p.subir(12))
+    .volumen(onda_seno.lento(4).en_rango(0.3, 0.8)))
+```
+
+Una lista se reparte en un ciclo de cuatro pulsos; si lleva otra dentro, esa comparte un hueco. `sonar` crea un `en_vivo`, así que se cambia sin parar. Todas las transformaciones están en la [referencia](REFERENCIA.md#ñpatrones), y la idea es la de [Strudel](https://strudel.cc) y TidalCycles.
 
 ### Sonidos propios
 

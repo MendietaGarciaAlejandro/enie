@@ -134,7 +134,7 @@ test("las tildes tampoco importan en los nombres de escalas y sintetizadores", a
   assert.deepEqual(await e.hasta(0.1), ["0 72"]);
 });
 
-for (const [nombre, codigo] of Object.entries(EJEMPLOS).filter(([, c]) => c.includes("ñ/música"))) {
+for (const [nombre, codigo] of Object.entries(EJEMPLOS).filter(([, c]) => /ñ\/(música|patrones)/.test(c))) {
   test(`ejemplo del editor: ${nombre}`, async () => {
     const e = escenario();
     e.evaluar(codigo.replace('usar "ñ/música"', ""));

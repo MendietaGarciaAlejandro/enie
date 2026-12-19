@@ -901,6 +901,78 @@ Y añade estos métodos a las listas:
 | `estirada(veces)` | Cada valor repetido esas veces |
 | `barajada()` | En otro orden, al azar |
 
+### ñ/patrones
+
+Incluye todo lo de `ñ/música`. Un `Patrón<T>` dice qué valores hay en cada momento de un ciclo. Transformarlo da otro patrón, y nada se calcula hasta que suena.
+
+**Crearlos**
+
+| Función | Qué da |
+|---|---|
+| `notas(x)`, `golpes(x)` | Un `Patrón<Sonido>` con notas o con muestras |
+| `pasos_de(lista)` | Los valores de la lista, repartidos en un ciclo |
+| `puro(valor)` | Un valor por ciclo |
+| `silencio()` | Nada |
+| `a_patrón(x)` | Convierte un valor o una lista, que puede tener otras dentro. `nulo` es un hueco |
+| `apilar(lista)` | Varios patrones a la vez |
+| `seguidos(lista)` | Varios, uno detrás de otro, en un ciclo |
+| `alternar(lista)` | Varios, uno en cada ciclo |
+| `según_ciclo(f)` | El que diga `f` para cada número de ciclo |
+| `señal(f)` | Un valor que cambia sin parar; `f` recibe el tiempo en ciclos |
+| `onda_seno`, `onda_sierra`, `onda_triángulo`, `onda_azar` | Señales de 0 a 1 |
+
+`notas` y `golpes` aceptan lo mismo que `a_patrón`.
+
+**Transformarlos**
+
+| Método | Qué hace |
+|---|---|
+| `rápido(veces)`, `lento(veces)` | Más rápido o más lento |
+| `desplazado(ciclos)` | Más tarde, o antes si es negativo |
+| `al_revés()`, `palíndromo()` | Cada ciclo al revés, o uno sí y otro no |
+| `comprimido(principio, final)` | Todo el ciclo dentro de ese trozo, de 0 a 1 |
+| `cada(ciclos, f)` | Aplica `f` en uno de cada tantos ciclos |
+| `iterado(trozos)` | Cada ciclo empieza un trozo más adelante |
+| `euclides(golpes, pasos, girar = 0)` | Con ese ritmo, como `repartir` |
+| `con_ritmo(patrón)` | Con el ritmo de un `Patrón<Lógico>` |
+| `enmascarado(patrón)` | Solo lo que empieza donde el otro es `verdadero` |
+| `redoblado(veces)` | Cada evento, varias veces en su hueco |
+| `junto_a(otro)` | Los dos a la vez |
+| `desfasado(ciclos, f)` | Añade una copia más tarde, transformada por `f` |
+| `aclarado(probabilidad = 0.5, variante = 0)` | Quita eventos al azar |
+| `a_veces(f, probabilidad = 0.5, variante = 1)` | Aplica `f` a algunos eventos |
+| `con(f)`, `filtrar(f)` | Cambia cada valor, o deja solo los que cumplen `f` |
+| `combinar(otro, f)` | `f` con los valores de los dos y el ritmo del primero |
+| `eventos(ciclo = 0)` | Lo que empieza en ese ciclo: tuplas con cuándo, cuánto dura y el valor |
+
+El azar es siempre el mismo. Para otro, cambia `variante`.
+
+Un `Patrón<Número>` tiene además `+`, `-` y `*`, con un número o con otro patrón, `en_rango(mínimo, máximo)`, para dar otros límites a una señal, y `segmentado(pasos)`, que la convierte en pasos.
+
+```enie
+usar "ñ/patrones"
+
+constante p = pasos_de(["a", "b"])
+mostrar(p.eventos()) // → [(0, 0.5, "a"), (0.5, 0.5, "b")]
+mostrar(p.rápido(2).al_revés().eventos().mapear((_, _2, v) => v)) // → ["b", "a", "b", "a"]
+mostrar((pasos_de([1, 2]) * 10 + onda_sierra).eventos()) // → [(0, 0.5, 10), (0.5, 0.5, 20.5)]
+```
+
+**Que suenen**
+
+| Función o método de `Patrón<Sonido>` | Qué hace |
+|---|---|
+| `sonar(nombre, patrón, pulsos = 4)` | Lo repite en un `en_vivo`; un ciclo dura esos pulsos |
+| `tocar(pulsos = 4)` | Toca un ciclo, dentro de un `en_vivo` |
+| `sinte(x)`, `volumen(x)`, `velocidad(x)` | Como en `nota` y `tocar` |
+| `largo(x)` | Qué parte de su hueco ocupa cada nota |
+| `subir(x)` | Semitonos más agudo |
+| `efecto(nombre, x = 0.5)` | Le pone un efecto |
+
+En todos, `x` puede ser un valor, una lista o un patrón: `.volumen([0.8, 0.4])`, `.volumen(onda_seno)`.
+
+**Por dentro.** `Patrón` tiene un solo campo, `consultar`: una función que recibe un trozo de tiempo y devuelve una lista de `Evento`. Con ella se pueden escribir transformaciones nuevas en un `ampliar`; las de la biblioteca están en [patrones.ts](src/biblioteca/patrones.ts).
+
 ## Palabras del lenguaje
 
 No pueden ser nombres de variables ni de funciones:

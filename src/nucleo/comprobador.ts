@@ -100,7 +100,7 @@ export class Comprobador {
 
   comprobar(programa: Sent[], importar: (modulo: string) => Exportados): void {
     let nModulo = 0;
-    const origen = new Map<string, string>();
+    const origen = new Map<string, { modulo: string; sim: Simbolo }>();
     for (const s of programa) {
       if (s.k !== "usar") continue;
       s.js = `$${++nModulo}`;
@@ -133,8 +133,10 @@ export class Comprobador {
       for (const [n, sim] of this.enlazar(exp, s.js)) {
         if (s.nombres && !s.nombres.some((x) => x.nombre === n)) continue;
         if (s.exportar) this.exporta.set(n, sim);
-        if (origen.has(n) && !(COMPARTIDAS.has(n) && s.id!.startsWith("ñ/"))) this.error(`«${sim.original}» está en "${origen.get(n)}" y en "${s.modulo}"`, s.pos, `Dale nombre a uno de los dos: usar "${s.modulo}" como m`);
-        origen.set(n, s.modulo);
+        const otro = origen.get(n);
+        // Puede llegar lo mismo por dos caminos, si un módulo exporta lo de otro.
+        if (otro && otro.sim.identidad !== sim.identidad && !(COMPARTIDAS.has(n) && s.id!.startsWith("ñ/"))) this.error(`«${sim.original}» está en "${otro.modulo}" y en "${s.modulo}"`, s.pos, `Dale nombre a uno de los dos: usar "${s.modulo}" como m`);
+        origen.set(n, { modulo: s.modulo, sim });
         this.ambito.simbolos.set(n, sim);
       }
     }
@@ -221,7 +223,7 @@ export class Comprobador {
     if (this.ambito.simbolos.has(n.nombre)) this.error(`Ya existe «${n.original}» aquí`, n.pos, "Las tildes no distinguen nombres: «numero» y «número» son el mismo");
     const veces = (this.usados.get(n.nombre) ?? 0) + 1;
     this.usados.set(n.nombre, veces);
-    const s: Simbolo = { nombre: n.nombre, original: n.original, js: veces === 1 ? n.nombre : `${n.nombre}$${veces}`, tipo, clase, lugar: this.lugar(n.pos), ...mas };
+    const s: Simbolo = { nombre: n.nombre, original: n.original, js: veces === 1 ? n.nombre : `${n.nombre}$${veces}`, tipo, clase, lugar: this.lugar(n.pos), identidad: {}, ...mas };
     this.ambito.simbolos.set(n.nombre, s);
     if (!n.original.startsWith("$")) this.anotarSimbolo(n, s);
     return s;

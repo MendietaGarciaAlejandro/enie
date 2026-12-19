@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { FECHAS } from "../src/biblioteca/fechas.ts";
 import { MUSICA } from "../src/biblioteca/musica-enie.ts";
 import { EFECTOS_DISPONIBLES, MUESTRAS, SINTES } from "../src/biblioteca/musica.ts";
+import { PATRONES } from "../src/biblioteca/patrones.ts";
 import { FIRMAS_GLOBALES, FIRMAS_METODOS } from "../src/nucleo/firmas.ts";
 import { formatear } from "../src/nucleo/formateador.ts";
 import { CLAVES, sinTildes } from "../src/nucleo/lexico.ts";
@@ -64,6 +65,9 @@ for (const [modulo, b] of Object.entries(BIBLIOTECAS)) {
 completa("ñ/fechas", [...FECHAS.matchAll(/^(?:exportar (?:función|estructura)| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]).filter((n) => n !== "a_texto"));
 
 completa("ñ/música", [...MUSICA.matchAll(/^(?:exportar función| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]));
+
+const INTERNAS = new Set(["empieza", "con_valor", "mover", "copia", "con_tiempo", "sorteado"]);
+completa("ñ/patrones", [...PATRONES.matchAll(/^(?:exportar (?:función|constante|estructura)| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]).filter((n) => !INTERNAS.has(n)));
 
 test("están todas las palabras del lenguaje", () => {
   const lista = doc.slice(doc.indexOf("No pueden ser nombres de variables ni de funciones:")).split("\n")[2];

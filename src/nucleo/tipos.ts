@@ -69,6 +69,8 @@ export interface Simbolo {
   clase: "variable" | "constante" | "funcion" | "estructura" | "interfaz" | "enumeracion" | "modulo";
   info?: InfoFuncion;
   lugar?: Lugar;
+  /** El mismo en todas las copias, al pasar de un módulo a otro. */
+  identidad?: object;
   def?: DefEstructura;
   interfaz?: DefEstructura;
   enumeracion?: DefEnumeracion;

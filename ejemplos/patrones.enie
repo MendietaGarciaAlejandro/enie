@@ -1,0 +1,28 @@
+// Música con patrones: en vez de decir cuándo suena cada nota, se describe el conjunto
+// y se transforma. Cambia algo y pulsa Ctrl + Intro sin parar.
+usar "ñ/patrones"
+
+tempo(124)
+
+// Una lista se reparte en un ciclo de cuatro pulsos. Una lista dentro de otra comparte su hueco.
+sonar("batería", apilar([
+    golpes([bombo, caja, [bombo, bombo], caja]),
+    golpes(charles).rápido(8).volumen([0.5, 0.25]).aclarado(0.2),
+    golpes(aro).euclides(3, 8, 2).volumen(0.4),
+]))
+
+constante frase = notas([La3, [Do4, Mi4], nulo, Sol4])
+
+// Cada cuatro ciclos, la frase suena al revés. Una copia más aguda la sigue de cerca.
+sonar("melodía", frase
+    .cada(4, p => p.al_revés())
+    .desfasado(0.125, p => p.subir(12).volumen(0.25))
+    .sinte("campana")
+    .efecto("eco", 0.4))
+
+// El volumen sube y baja con una onda que tarda cuatro ciclos en dar la vuelta.
+sonar("bajo", notas([La2, La2, Fa2, Sol2])
+    .euclides(5, 8)
+    .largo(0.6)
+    .sinte("bajo")
+    .volumen(onda_seno.lento(4).en_rango(0.3, 0.8)))

@@ -42,7 +42,7 @@ Está hecho o configurado, pero nadie lo ha probado todavía:
 
 ## Fase 1: el lenguaje
 
-Las bibliotecas se apoyan en él, así que va primero. Todo lo previsto está hecho; lo que falte irá saliendo al escribir la biblioteca de música.
+Las bibliotecas se apoyan en él, así que va primero. Todo lo previsto está hecho, y los patrones musicales ya están escritos enteros en Ñ.
 
 ### Tipos
 - [x] Enumeraciones con datos y `según` para elegir entre casos
@@ -78,8 +78,8 @@ Es la prioridad actual. Tan completa como Sonic Pi y Strudel, con las dos formas
 
 ### Lo que hace grande a Strudel
 - [ ] Una notación breve para escribir ritmos y melodías en un texto
-- [ ] Patrones por ciclos que se combinan: acelerar, invertir, desplazar, apilar, alternar
-- [ ] Señales continuas para mover cualquier parámetro
+- [x] Patrones por ciclos que se combinan: acelerar, invertir, desplazar, apilar, alternar
+- [x] Señales continuas para mover cualquier parámetro
 - [ ] Bancos de sonidos e instrumentos
 - [ ] Ver la música: notas, ondas y qué parte del código suena
 
