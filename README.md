@@ -617,5 +617,5 @@ Copyright (C) 2026 Proyecto Ñ.
 
 - Quien distribuya Ñ o una versión modificada tiene que dar también su código con esta licencia. Quien ofrezca una versión modificada por internet, también.
 - **Los programas y las páginas que hagas con Ñ son tuyos**, con la licencia que quieras, aunque lleven dentro una parte de Ñ: lo permite [esta excepción](EXCEPCION.md). No incluye los que llevan el compilador, como los que usan `ñ/enie`.
-- Los programas de la carpeta `ejemplos` se pueden copiar sin ninguna condición.
+- Los programas de la carpeta `ejemplos` y los que ofrece el editor se pueden copiar sin ninguna condición.
 - La música que hagas con Ñ en vivo es tuya.

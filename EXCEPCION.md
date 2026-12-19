@@ -8,6 +8,6 @@ Si esas partes están modificadas, tienes que ofrecer el código de las modifica
 
 Este permiso no incluye los programas que contienen el compilador de Ñ, como los que usan `ñ/enie`.
 
-Los programas de la carpeta `ejemplos` se pueden usar sin ninguna condición.
+Los programas de la carpeta `ejemplos` y los que ofrece el editor se pueden usar sin ninguna condición.
 
 Este permiso vale también para la versión 0.1.0.
