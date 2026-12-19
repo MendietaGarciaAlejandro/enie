@@ -328,11 +328,23 @@ test("una página suena: los bucles a su tiempo, los botones al momento y los pa
     const r = { puestos: $$(".puesto").length };
     // Con la caja parada, al poner un golpe se oye ya.
     pulsar(paso("Palmas", 1)); await ya(); r.alMomento = [suenan.length, suenan[0][1] < 0.06, paso("Palmas", 1).getAttribute("aria-pressed")];
-    suenan.length = 0;
-    pulsar(boton("Tocar"));
-    const vistos = [];
-    const mirar = setInterval(() => { const i = $$(".pista")[0].querySelectorAll("button"), n = [...i].findIndex((b) => b.classList.contains("ahora")); if (n >= 0 && vistos.at(-1)?.[0] !== n) vistos.push([n, ctx.currentTime]); }, 5);
-    await hasta(() => vistos.length >= 8, "que avance"); clearInterval(mirar);
+    // Si el equipo se para o el reloj del audio da un salto, Ñ sigue desde ahí, pero ya no hay ritmo que medir:
+    // entonces, y solo entonces, se mide otra vez.
+    let vistos, hueco;
+    for (let vez = 1; ; vez++) {
+      suenan.length = 0; vistos = []; hueco = 0;
+      pulsar(boton("Tocar"));
+      let antesMs = performance.now(), antesSeg = ctx.currentTime;
+      const mirar = setInterval(() => {
+        const ms = performance.now(), seg = ctx.currentTime;
+        hueco = Math.max(hueco, ms - antesMs, Math.abs((seg - antesSeg) * 1000 - (ms - antesMs))); antesMs = ms; antesSeg = seg;
+        const i = $$(".pista")[0].querySelectorAll("button"), n = [...i].findIndex((b) => b.classList.contains("ahora")); if (n >= 0 && vistos.at(-1)?.[0] !== n) vistos.push([n, seg]);
+      }, 5);
+      await hasta(() => vistos.length >= 8, "que avance"); clearInterval(mirar);
+      if (hueco < 100) break;
+      if (vez === 4) throw new Error("el equipo se para demasiado para medir el ritmo: " + Math.round(hueco) + " ms");
+      pulsar(boton("Parar")); await ya();
+    }
     const t0 = suenan[0][0], uno = 60 / 110 / 4;
     r.orden = vistos.slice(0, 8).map((v) => v[0]).join();
     r.aCompas = suenan.every(([t]) => { const x = (t - t0) / uno; return Math.abs(x - Math.round(x)) < 0.01; });
