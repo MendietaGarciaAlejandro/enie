@@ -6,8 +6,16 @@ export interface TipoEscrito {
   /** En `m.Factura`, el nombre que se le dio al módulo. */
   modulo?: Nombre;
   nulable: boolean; params?: TipoEscrito[]; retorno?: TipoEscrito;
+  tupla?: TipoEscrito[];
 }
 export interface Nombre { nombre: string; original: string; pos: Posicion; sim?: Simbolo }
+/** Dónde va cada parte de un valor: `(a, b)`, `[primero, ...resto]` o `{nombre, base: b}`. */
+export type Destino = { pos: Posicion; tipo?: Tipo } & (
+  | { k: "nombre"; a: Nombre }
+  | { k: "tupla"; partes: Destino[] }
+  | { k: "lista"; partes: Destino[]; resto?: Destino }
+  | { k: "campos"; partes: { campo: Nombre; a: Destino }[] }
+);
 export interface Parametro extends Nombre { tipo?: TipoEscrito; defecto?: Expr; resto?: boolean }
 export interface Funcion {
   k: "funcion"; pos: Posicion; nombre?: string; original?: string; genericos: string[];
@@ -43,6 +51,7 @@ export type Expr =
   | (Base & { k: "este"; sim?: Simbolo })
   | (Base & { k: "nombre"; nombre: string; original: string; sim?: Simbolo })
   | (Base & { k: "lista"; elementos: Expr[] })
+  | (Base & { k: "tupla"; partes: Expr[] })
   | (Base & { k: "mapa"; pares: { clave: string; valor: Expr }[] })
   | (Base & { k: "unario"; op: "-" | "no"; expr: Expr; propio?: Operador })
   | (Base & { k: "binario"; op: string; izq: Expr; der: Expr; propio?: Operador })
@@ -71,6 +80,9 @@ export type PlanLlamada = { args: (Expr | undefined)[] } & (
 
 export type Sent =
   | { k: "declarar"; pos: Posicion; constante: boolean; nombre: string; original: string; tipo?: TipoEscrito; valor: Expr; exportar: boolean; sim?: Simbolo }
+  | { k: "separar"; pos: Posicion; constante: boolean; destino: Destino; valor: Expr }
+  /** `(a, b) = (b, a)` */
+  | { k: "asignar_varias"; pos: Posicion; destinos: Extract<Expr, { k: "nombre" }>[]; valor: Expr }
   | { k: "asignar"; pos: Posicion; op: string; destino: Expr; valor: Expr; suma?: Expr }
   | { k: "expresion"; pos: Posicion; expr: Expr }
   | { k: "definir"; pos: Posicion; fn: Funcion; exportar: boolean; sim?: Simbolo }

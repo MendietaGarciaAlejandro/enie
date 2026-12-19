@@ -9,12 +9,13 @@ interface Interfaz { id: string; nombre: string; metodos: object }
  * Tipo con el que se comprueba un valor: "numero", ["lista", "texto"], "#modulo#Factura"…
  * `Caja<Numero>` es ["tipo", "#modulo#Caja", ["numero"]], y dentro de Caja, T es ["generico", 0].
  */
-type Forma = null | string | ["lista" | "mapa" | "nulable", Forma] | ["tipo", string, Forma[]] | ["generico", number];
+type Forma = null | string | ["lista" | "mapa" | "nulable", Forma] | ["tupla", Forma[]] | ["tipo", string, Forma[]] | ["generico", number];
 
 /** Pone los tipos de `args` donde una definición usa sus genéricos. */
 function completar(f: Forma, args: Forma[]): Forma {
   if (!Array.isArray(f)) return f;
   if (f[0] === "generico") return args[f[1]] ?? null;
+  if (f[0] === "tupla") return ["tupla", f[1].map((x) => completar(x, args))];
   return f[0] === "tipo" ? ["tipo", f[1], f[2].map((x) => completar(x, args))] : [f[0], completar(f[1], args)];
 }
 
@@ -44,6 +45,9 @@ export class Caso {
 }
 interface DatosCaso { original: string; campos: [string, string, Forma][] }
 interface DatosEnumeracion { id: string; nombre: string; casos: Map<string, DatosCaso> }
+
+/** Valores que van juntos y no cambian: `(Do4, 0.5)`. Para JavaScript es un array. */
+export class Tupla extends Array<unknown> {}
 
 /** Valores que se calculan al recorrerlos. Cada recorrido empieza desde el principio. */
 export class Secuencia {
@@ -101,6 +105,7 @@ export function tipoDe(v: unknown): string {
     case "boolean": return "logico";
     case "function": return "funcion";
   }
+  if (v instanceof Tupla) return "tupla";
   if (Array.isArray(v)) return "lista";
   if (v instanceof Decimal) return "decimal";
   if (v instanceof Secuencia) return "secuencia";
@@ -109,7 +114,7 @@ export function tipoDe(v: unknown): string {
 function nombreTipo(v: unknown): string {
   if (v instanceof Caso) return v.enumeracion.nombre;
   const t = tipoDe(v);
-  const n: Record<string, string> = { numero: "Numero", texto: "Texto", logico: "Logico", decimal: "Decimal", lista: "una Lista", mapa: "un Mapa", nulo: "nulo", funcion: "una función" };
+  const n: Record<string, string> = { numero: "Numero", texto: "Texto", logico: "Logico", decimal: "Decimal", lista: "una Lista", tupla: "una tupla", mapa: "un Mapa", nulo: "nulo", funcion: "una función" };
   return n[t] ?? (v as any).constructor?.$nombre ?? "un objeto";
 }
 
@@ -122,6 +127,7 @@ export function aTexto(v: unknown, dentro = false): string {
   if (v instanceof Decimal || v instanceof Date || v instanceof Caso || v instanceof Secuencia) return v.toString();
   if (v instanceof ErrorEjecucion) return v.mensaje;
   if (v instanceof Error) return v.message;
+  if (v instanceof Tupla) return `(${Array.from(v, (x) => aTexto(x, true)).join(", ")})`;
   if (Array.isArray(v)) return `[${v.map((x) => aTexto(x, true)).join(", ")}]`;
   const clase = v.constructor as Clase | undefined;
   if (clase?.$campos) return `${clase.$nombre}(${clase.$campos.map(([n, o]) => `${o}: ${aTexto((v as any)[n], true)}`).join(", ")})`;
@@ -221,6 +227,7 @@ const metodos: Record<string, Record<string, F>> = {
     reducir: (l: any[], ini: any, f: F) => l.reduce((a, x) => f(a, x), ini),
     ordenada: (l: any[], f: F) => ordenar(l, l.map((x) => f(x))),
     secuencia: (l: any[]) => new Secuencia(() => l[Symbol.iterator]()),
+    emparejar: (l: any[], m: any[]) => l.slice(0, m.length).map((x, i) => Tupla.of(x, m[i])),
   },
   // También reciben listas, que valen como secuencias.
   secuencia: {
@@ -234,6 +241,7 @@ const metodos: Record<string, Record<string, F>> = {
       const it = otra[Symbol.iterator]();
       try { for (const x of s) { const y = it.next(); if (y.done) return; yield ya(f(x, y.value)); } } finally { it.return?.(); }
     }),
+    emparejar: (s: Iterable<any>, otra: Iterable<any>) => metodos.secuencia.combinar(s, otra, (x: any, y: any) => Tupla.of(x, y)),
     unida: (s: Iterable<any>, otra: Iterable<any>) => perezosa(function* () { yield* s; yield* otra; }),
     repetida: (s: Iterable<any>) => perezosa(function* () { for (let hay = true; hay;) { hay = false; for (const x of s) { hay = true; yield x; } } }),
     primero: (s: Iterable<any>) => { for (const x of s) return x; return null; },
@@ -249,6 +257,7 @@ const metodos: Record<string, Record<string, F>> = {
     quitar: (m: any, k: string) => { delete m[k]; return null; },
     claves: (m: any) => Object.keys(m),
     valores: (m: any) => Object.values(m),
+    pares: (m: any) => Object.entries(m).map(([k, v]) => Tupla.of(k, v)),
   },
 };
 const perezosa = (f: () => Iterator<unknown>) => new Secuencia(f);
@@ -294,6 +303,12 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
     if (Array.isArray(forma) && forma[0] === "tipo") [, forma, args] = forma;
     if (Array.isArray(forma)) {
       if (forma[0] === "generico") return v;
+      if (forma[0] === "tupla") {
+        const ps = forma[1];
+        if (!Array.isArray(v) || v.length !== ps.length) return fallo(`Esperaba una tupla de ${ps.length} valores, pero el valor es ${Array.isArray(v) ? `de ${v.length}` : nombreTipo(v)}`);
+        const xs = ps.map((f, i) => a(v[i], f, deFila));
+        return v instanceof Tupla && xs.every((x, i) => x === v[i]) ? v : Tupla.of(...xs);
+      }
       const [c, de] = forma;
       if (c === "nulable") return v == null ? null : a(v, de, deFila);
       if (c === "lista" ? !Array.isArray(v) : !esMapa(v)) return fallo(`Esperaba ${c === "lista" ? "una Lista" : "un Mapa"}, pero el valor es ${nombreTipo(v)}`);
@@ -358,6 +373,7 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
     dividir: operacion("dividir", (a, b) => a / noCero(b), (a, b) => a.entre(b)),
     resto: operacion("calcular el resto de", (a, b) => a % noCero(b), (a, b) => a.resto(b)),
     elevar: operacion("elevar", (a, b) => a ** b, (a, b) => a.elevado(b)),
+    tupla: (...v: unknown[]) => Tupla.of(...v),
     secuencia: (f: (...a: any[]) => Iterator<unknown>, args: unknown[]) => new Secuencia(() => f(...args)),
     negar: (v: any) => (v instanceof Decimal ? v.negado() : typeof v === "number" ? -v : fallo(`No se puede cambiar el signo de ${nombreTipo(v)}`)),
     dec: (s: string) => Decimal.leer(s)!,

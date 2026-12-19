@@ -1,0 +1,32 @@
+// Tuplas: cada paso lleva juntas su nota y su duración, como en una partitura.
+usar "ñ/música"
+
+constante himno = [
+    (Mi4, 1), (Mi4, 1), (Fa4, 1), (Sol4, 1),
+    (Sol4, 1), (Fa4, 1), (Mi4, 1), (Re4, 1),
+    (Do4, 1), (Do4, 1), (Re4, 1), (Mi4, 1),
+    (Mi4, 1.5), (Re4, 0.5), (Re4, 2),
+]
+
+función tocar_pasos(pasos: Lista<(Número, Número)>, sinte: Texto = "triángulo") {
+    para (tono, dura) en pasos {
+        nota(tono, dura, sinte: sinte)
+        esperar(dura)
+    }
+}
+
+// Devuelve dos valores a la vez.
+función extremos(pasos: Lista<(Número, Número)>): (Número, Número) {
+    constante tonos = pasos.mapear((tono, _) => tono).ordenada(t => t)
+    devolver (tonos[0], tonos[tonos.longitud() - 1])
+}
+
+constante (grave, aguda) = extremos(himno)
+constante total = himno.mapear((_, dura) => dura).sumar()
+mostrar("{himno.longitud()} notas, {total} pulsos, de {grave} a {aguda}")
+
+tempo(240)
+tocar_pasos(himno)
+
+// La misma melodía, una octava más arriba y al doble de velocidad.
+tocar_pasos(himno.mapear((tono, dura) => (tono + 12, dura / 2)), "campana")

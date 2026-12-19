@@ -52,7 +52,7 @@ Es la prioridad actual. Las bibliotecas se apoyan en él, así que va primero.
 - [x] Añadir métodos a tipos que ya existen, para encadenar: `patrón.rápido(2).al_revés()`
 - [x] Operadores propios
 - [x] Secuencias que se calculan sobre la marcha, incluso infinitas
-- [ ] Tuplas, y separar listas y estructuras en variables
+- [x] Tuplas, y separar listas y estructuras en variables
 - [ ] Fechas y horas
 
 ### Herramientas

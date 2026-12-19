@@ -1,6 +1,6 @@
 import { analizarLexico, type Token } from "./lexico.ts";
 import { ErrorEnie } from "./errores.ts";
-import type { Argumento, Caso, Expr, Funcion, Llamada, Nombre, Parametro, Patron, Rama, Segun, Sent, TipoEscrito } from "./arbol.ts";
+import type { Argumento, Caso, Destino, Expr, Funcion, Llamada, Nombre, Parametro, Patron, Rama, Segun, Sent, TipoEscrito } from "./arbol.ts";
 
 const PRECEDENCIA: Record<string, number> = {
   o: 1, y: 2, "==": 4, "!=": 4, "<": 5, ">": 5, "<=": 5, ">=": 5, "??": 6, "..": 7, "..<": 7,
@@ -94,11 +94,17 @@ class Analizador {
           if (!raiz) throw new ErrorEnie("Solo se puede exportar desde el nivel principal del archivo", pos);
           const s = this.sentencia(true);
           if (s.k === "definir" || s.k === "estructura" || s.k === "enumeracion" || s.k === "interfaz" || s.k === "ampliar" || (s.k === "declarar" && s.constante)) s.exportar = true;
+          else if (s.k === "separar") throw new ErrorEnie("Para exportar, escribe cada constante por separado", pos);
           else throw new ErrorEnie("Solo se pueden exportar funciones, constantes y tipos", pos);
           return s;
         }
         case "variable": case "constante": {
           this.tomar();
+          if (this.abreDestino()) {
+            const destino = this.destino();
+            this.pedir("=", "para dar los valores", "Por ejemplo: constante (a, b) = par");
+            return { k: "separar", pos, constante: t.valor === "constante", destino, valor: this.expr() };
+          }
           const n = this.nombre("un nombre");
           const tipo = this.si(":") ? this.tipo() : undefined;
           if (this.nativo) return { k: "declarar", ...n, constante: true, tipo, valor: { k: "nulo", pos }, exportar: true };
@@ -126,10 +132,16 @@ class Analizador {
         }
         case "para": {
           this.tomar();
-          const vars: Nombre[] = [];
-          do vars.push(this.nombre("una variable")); while (vars.length < 2 && this.si(","));
+          const vars: Nombre[] = [], separar: Sent[] = [];
+          do {
+            if (!this.abreDestino()) { vars.push(this.nombre("una variable")); continue; }
+            // `para (a, b) en xs` separa el valor al empezar cada vuelta.
+            const p = this.t.pos, n = `$p${vars.length}`;
+            vars.push({ nombre: n, original: n, pos: p });
+            separar.push({ k: "separar", pos: p, constante: true, destino: this.destino(), valor: { k: "nombre", pos: p, nombre: n, original: n } });
+          } while (vars.length < 2 && this.si(","));
           this.pedir("en", "en el «para»", "Por ejemplo: para x en lista { … }");
-          return { k: "para", pos, vars, en: this.cabecera(), cuerpo: this.bloque("el bucle") };
+          return { k: "para", pos, vars, en: this.cabecera(), cuerpo: [...separar, ...this.bloque("el bucle")] };
         }
         case "devolver": {
           this.tomar();
@@ -164,11 +176,53 @@ class Analizador {
     const e = this.expr();
     const op = this.t;
     if (["=", "+=", "-=", "*=", "/="].some((o) => this.es(o))) {
+      if (e.k === "tupla" && op.valor === "=") {
+        const destinos = e.partes.map((x) => { if (x.k !== "nombre") throw new ErrorEnie("Aquí solo pueden ir variables", x.pos); return x; });
+        this.tomar();
+        return { k: "asignar_varias", pos: e.pos, destinos, valor: this.expr() };
+      }
       if (e.k !== "nombre" && e.k !== "miembro" && e.k !== "indice") throw new ErrorEnie("No se puede guardar un valor aquí", e.pos);
       this.tomar();
       return { k: "asignar", pos: e.pos, op: op.valor, destino: e, valor: this.expr() };
     }
     return { k: "expresion", pos, expr: e };
+  }
+
+  abreDestino(): boolean { return this.es("(") || this.es("[") || this.es("{"); }
+  destino(): Destino {
+    const pos = this.t.pos;
+    return this.aislado(1, (): Destino => {
+      if (this.si("(")) {
+        const partes: Destino[] = [];
+        do partes.push(this.destino()); while (this.si(",") && !this.es(")"));
+        this.pedir(")", "después de los nombres");
+        if (partes.length < 2) throw new ErrorEnie("Una tupla tiene al menos dos valores", pos, "Para un solo valor, quita los paréntesis");
+        return { k: "tupla", pos, partes };
+      }
+      if (this.si("[")) {
+        const partes: Destino[] = [];
+        let resto: Destino | undefined;
+        while (!this.es("]")) {
+          if (resto) throw new ErrorEnie("«...» solo puede ir en el último nombre", resto.pos);
+          if (this.si("...")) resto = { k: "nombre", pos: this.t.pos, a: this.nombre("un nombre para el resto") };
+          else partes.push(this.destino());
+          if (!this.si(",")) break;
+        }
+        this.pedir("]", "después de los nombres");
+        return { k: "lista", pos, partes, resto };
+      }
+      if (this.si("{")) {
+        const partes: { campo: Nombre; a: Destino }[] = [];
+        while (!this.es("}")) {
+          const campo = this.nombre("un campo");
+          partes.push({ campo, a: this.si(":") ? this.destino() : { k: "nombre", pos: campo.pos, a: { ...campo } } });
+          if (!this.si(",")) break;
+        }
+        this.pedir("}", "después de los campos");
+        return { k: "campos", pos, partes };
+      }
+      return { k: "nombre", pos, a: this.nombre("un nombre") };
+    });
   }
 
   condicional(): Sent {
@@ -368,7 +422,9 @@ class Analizador {
     if (this.si("(")) {
       const params: TipoEscrito[] = [];
       while (!this.es(")")) { params.push(this.tipo()); if (!this.si(",")) break; }
-      this.pedir(")", "en el tipo de la función");
+      this.pedir(")", "en el tipo");
+      if (!this.es("=>") && params.length === 1) return this.si("?") ? { ...params[0], nulable: true } : params[0];
+      if (!this.es("=>") && params.length) return { pos, nombre: "", original: "", args: [], tupla: params, nulable: this.si("?") };
       this.pedir("=>", "en el tipo de la función", "Por ejemplo: (Numero) => Texto");
       return { pos, nombre: "", original: "", args: [], nulable: false, params, retorno: this.tipo() };
     }
@@ -540,9 +596,12 @@ class Analizador {
     if (this.es("(")) {
       if (!this.sinFlecha && this.esFlecha()) return this.flecha(pos, this.parametros());
       this.tomar();
-      const e = this.aislado(1, () => this.expr());
-      this.pedir(")", "para cerrar el paréntesis");
-      return e;
+      return this.aislado(1, () => {
+        const partes = [this.expr()];
+        while (this.si(",")) partes.push(this.expr());
+        this.pedir(")", "para cerrar el paréntesis");
+        return partes.length === 1 ? partes[0] : { k: "tupla", pos, partes } as Expr;
+      });
     }
     if (this.si("[")) {
       const elementos = this.aislado(1, () => {

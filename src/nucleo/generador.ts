@@ -1,4 +1,4 @@
-import type { Expr, Funcion, Llamada, Patron, Rama, Segun, Sent } from "./arbol.ts";
+import type { Destino, Expr, Funcion, Llamada, Patron, Rama, Segun, Sent } from "./arbol.ts";
 import type { InfoFuncion, Operador, Tipo } from "./tipos.ts";
 
 export interface Opciones {
@@ -43,6 +43,7 @@ export const nombreMetodo = (n: string) => (n === "constructor" ? "constructor$"
 class Generador {
   opciones: Opciones;
   private segunes = 0;
+  private separados = 0;
   /** Se está escribiendo el cuerpo de una secuencia: ahí `yield` produce valores, no espera. */
   private enSecuencia = false;
   constructor(opciones: Opciones) { this.opciones = opciones; }
@@ -91,8 +92,22 @@ class Generador {
         if (s.finalmente) r += ` finally ${this.bloque(s.finalmente)}`;
         return r;
       }
+      case "separar": {
+        const v = `$d${++this.separados}`;
+        return [`const ${v} = ${this.expr(s.valor)};`, ...this.separar(s.destino, v, s.constante ? "const" : "let")].join(" ");
+      }
+      case "asignar_varias": return `[${s.destinos.map((d) => d.sim!.js).join(", ")}] = ${this.expr(s.valor)};`;
       case "asignar": return this.asignar(s);
     }
+  }
+
+  /** Una declaración por cada nombre; `v` es cómo se llega al valor. */
+  separar(d: Destino, v: string, clase: string): string[] {
+    if (d.k === "nombre") return d.a.sim ? [`${clase} ${d.a.sim.js} = ${v};`] : [];
+    if (d.k === "campos") return d.partes.flatMap(({ campo, a }) => this.separar(a, d.tipo!.c === "cualquiera" ? `$.miembro(${v}, ${this.claves(campo)})` : `${v}.${campo.nombre}`, clase));
+    const r = d.partes.flatMap((p, i) => this.separar(p, `$.indice(${v}, ${i})`, clase));
+    if (d.k === "lista" && d.resto) r.push(...this.separar(d.resto, `$.metodos.lista.parte(${v}, ${d.partes.length})`, clase));
+    return r;
   }
 
   /** Un bloque con etiqueta: la primera rama que sirve se ejecuta y sale de él. */
@@ -172,6 +187,7 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
       case "generico": { const i = propios.indexOf(t.nombre); return i < 0 ? "null" : `["generico", ${i}]`; }
       case "numero": case "texto": case "logico": case "decimal": case "nulo": return txt(t.c);
       case "lista": case "mapa": case "nulable": return `[${txt(t.c)}, ${this.forma(t.de, propios)}]`;
+      case "tupla": return `["tupla", [${t.partes.map((x) => this.forma(x, propios)).join(", ")}]]`;
       case "estructura": return t.def.nativa ? "null" : con("#");
       case "interfaz": return con("&");
       case "enumeracion": return con("@");
@@ -209,6 +225,7 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
         return p.length === 1 ? p[0] : `(${p.join(" + ")})`;
       }
       case "lista": return `[${e.elementos.map((x) => this.expr(x)).join(", ")}]`;
+      case "tupla": return `$.tupla(${e.partes.map((x) => this.expr(x)).join(", ")})`;
       case "mapa": return `$.mapa([${e.pares.map((p) => `[${txt(p.clave)}, ${this.expr(p.valor)}]`).join(", ")}])`;
       case "unario":
         if (e.op === "no") return `(!${this.expr(e.expr)})`;

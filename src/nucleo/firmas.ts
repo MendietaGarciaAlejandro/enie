@@ -58,6 +58,7 @@ función todos(condicion: (T) => Logico): Logico
 función reducir<U>(inicial: U, funcion_: (U, T) => U): U
 función ordenada(clave: (T) => Cualquiera): Lista<T>
 función secuencia(): Secuencia<T>
+función emparejar<U>(otra: Lista<U>): Lista<(T, U)>
 `,
   secuencia: `
 función tomar(cuantos: Numero): Secuencia<T>
@@ -68,6 +69,7 @@ función filtrar(condicion: (T) => Logico): Secuencia<T>
 función acumular<U>(inicial: U, funcion_: (U, T) => U): Secuencia<U>
 función combinar<U, V>(otra: Secuencia<U>, funcion_: (T, U) => V): Secuencia<V>
 función unida(otra: Secuencia<T>): Secuencia<T>
+función emparejar<U>(otra: Secuencia<U>): Secuencia<(T, U)>
 función repetida(): Secuencia<T>
 función primero(): T?
 función buscar(condicion: (T) => Logico): T?
@@ -83,5 +85,6 @@ función obtener(clave: Texto): T?
 función quitar(clave: Texto)
 función claves(): Lista<Texto>
 función valores(): Lista<T>
+función pares(): Lista<(Texto, T)>
 `,
 };

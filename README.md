@@ -151,6 +151,20 @@ función pares(): Secuencia<Número> {
 }
 para n en pares().filtrar(n => n % 3 == 0).tomar(3) { mostrar(n) }    // 0, 6, 12
 
+// Tuplas: valores que van juntos, sin crear una estructura.
+constante paso: (Texto, Número) = ("Do", 0.5)
+mostrar(paso[0])
+
+// Separar un valor en varias variables: tuplas, listas y estructuras.
+constante (tono, duración) = paso
+constante [primera, ...demás] = [1, 2, 3]
+constante {x, y: altura} = Vector(4, 5)
+para (clave, valor) en edades.pares() { mostrar(clave, valor) }
+variable a = 1
+variable b = 2
+(a, b) = (b, a)
+mostrar(tono, duración, primera, demás, x, altura, a, b)
+
 // Según: elige por el caso, y el compilador avisa si falta alguno.
 mostrar(según pago {
     Efectivo => "en efectivo"

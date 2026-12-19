@@ -1,5 +1,5 @@
 import { ErrorEnie, parecido, type Posicion } from "./errores.ts";
-import type { Argumento, Expr, Funcion, Llamada, Nombre, Patron, Rama, Segun, Sent, TipoEscrito } from "./arbol.ts";
+import type { Argumento, Destino, Expr, Funcion, Llamada, Nombre, Patron, Rama, Segun, Sent, TipoEscrito } from "./arbol.ts";
 import { analizarSintaxis } from "./sintaxis.ts";
 import { FIRMAS_GLOBALES, FIRMAS_METODOS } from "./firmas.ts";
 import {
@@ -162,6 +162,7 @@ export class Comprobador {
     return t.nulable ? nulable(r) : r;
   }
   private tipoBase(t: TipoEscrito): Tipo {
+    if (t.tupla) return { c: "tupla", partes: t.tupla.map((p) => this.tipo(p)) };
     if (t.params) return { c: "funcion", params: t.params.map((p) => this.tipo(p)), retorno: this.tipo(t.retorno) };
     if (t.nombre === "Lista" || t.nombre === "Mapa" || t.nombre === "Secuencia") {
       if (t.args.length > 1) return this.error(`${t.original} lleva un solo tipo`, t.pos, "Las claves de un Mapa siempre son Texto: Mapa<Numero>");
@@ -623,6 +624,18 @@ export class Comprobador {
         if (s.exportar) this.exporta.set(s.nombre, s.sim);
         return;
       }
+      case "separar": {
+        const t = this.valor(s.valor, undefined, "este valor");
+        this.separar(s.destino, t, s.constante ? "constante" : "variable");
+        return;
+      }
+      case "asignar_varias": {
+        const ts = s.destinos.map((d) => this.destinoNombre(d) ?? CUALQUIERA);
+        const repetido = s.destinos.find((d, i) => s.destinos.findIndex((x) => x.nombre === d.nombre) < i);
+        if (repetido) this.error(`«${repetido.original}» está repetida`, repetido.pos);
+        this.valor(s.valor, { c: "tupla", partes: ts }, "este valor");
+        return;
+      }
       case "asignar": return this.asignar(s);
       case "expresion": {
         const e = s.expr;
@@ -719,25 +732,62 @@ export class Comprobador {
     }
   }
 
+  /** Crea una variable para cada parte de un valor de tipo `t`. */
+  private separar(d: Destino, t: Tipo, clase: "constante" | "variable"): void {
+    d.tipo = t;
+    if (d.k === "nombre") {
+      if (d.a.nombre !== "_") d.a.sim = this.declarar(d.a, t.c === "nulo" ? CUALQUIERA : t, clase);
+      return;
+    }
+    const que = { tupla: "una tupla", lista: "una lista", campos: "una estructura" }[d.k];
+    const no = (pista?: string) => {
+      this.error(`Esto se separa como ${que}, pero es ${describir(t)}`, d.pos, t.c === "nulable" ? "Puede ser nulo: compruébalo antes" : pista);
+      for (const x of [...d.partes.map((p) => ("a" in p && "campo" in p ? p.a : p as Destino)), ...(d.k === "lista" && d.resto ? [d.resto] : [])]) this.separar(x, CUALQUIERA, clase);
+    };
+    if (d.k === "tupla") {
+      if (t.c !== "tupla" && t.c !== "cualquiera") return no(t.c === "lista" ? "Para una lista se usan corchetes: [a, b]" : undefined);
+      if (t.c === "tupla" && t.partes.length !== d.partes.length) this.error(`La tupla tiene ${t.partes.length} valores, y aquí hay ${numeral(d.partes.length, "nombre")}`, d.pos, "Usa _ para los que no necesites");
+      d.partes.forEach((p, i) => this.separar(p, (t.c === "tupla" ? t.partes[i] : undefined) ?? CUALQUIERA, clase));
+    } else if (d.k === "lista") {
+      if (t.c !== "lista" && t.c !== "cualquiera") return no(t.c === "tupla" ? "Para una tupla se usan paréntesis: (a, b)" : t.c === "secuencia" ? "Conviértela antes con a_lista()" : undefined);
+      for (const p of d.partes) this.separar(p, t.c === "lista" ? t.de : CUALQUIERA, clase);
+      if (d.resto) this.separar(d.resto, t, clase);
+    } else {
+      if (t.c !== "estructura" && t.c !== "interfaz" && t.c !== "cualquiera") return no(t.c === "mapa" ? "De un mapa se lee cada clave: mapa[\"clave\"]" : undefined);
+      for (const { campo, a } of d.partes) {
+        const c = "def" in t ? t.def.campos.find((x) => x.nombre === campo.nombre) : undefined;
+        if ("def" in t && !c) this.error(`«${t.def.nombre}» no tiene el campo «${campo.original}»`, campo.pos, this.quiza(campo.nombre, t.def.campos.map((x) => x.nombre)));
+        this.separar(a, c ? sustituir(c.tipo, genericosDe(t)) : CUALQUIERA, clase);
+      }
+    }
+  }
+
+  /** Comprueba que se puede dar otro valor a `d` y devuelve su tipo. */
+  private destinoNombre(d: Extract<Expr, { k: "nombre" }>): Tipo | undefined {
+    const sim = this.ambito.buscar(d.nombre);
+    if (!sim) {
+      this.error(`No existe «${d.original}»`, d.pos, this.quiza(d.nombre, this.ambito.nombres()) ?? `Para crearla: variable ${d.original} = …`);
+      return undefined;
+    }
+    if (sim.clase !== "variable") {
+      const que = { constante: "una constante", funcion: "una función", estructura: "una estructura", interfaz: "una interfaz", enumeracion: "una enumeración", modulo: "un módulo", variable: "" }[sim.clase];
+      this.error(`«${d.original}» es ${que} y no se puede cambiar`, d.pos, sim.clase === "constante" ? "Declárala con «variable»" : undefined);
+    }
+    d.sim = sim;
+    return d.tipo = sim.tipo;
+  }
+
   private asignar(s: Extract<Sent, { k: "asignar" }>) {
     const d = s.destino;
     let t: Tipo;
     if (d.k === "nombre") {
-      const sim = this.ambito.buscar(d.nombre);
-      if (!sim) {
-        this.error(`No existe «${d.original}»`, d.pos, this.quiza(d.nombre, this.ambito.nombres()) ?? `Para crearla: variable ${d.original} = …`);
-        this.expr(s.valor);
-        return;
-      }
-      if (sim.clase !== "variable") {
-        const que = { constante: "una constante", funcion: "una función", estructura: "una estructura", interfaz: "una interfaz", enumeracion: "una enumeración", modulo: "un módulo", variable: "" }[sim.clase];
-        this.error(`«${d.original}» es ${que} y no se puede cambiar`, d.pos, sim.clase === "constante" ? "Declárala con «variable»" : undefined);
-      }
-      d.sim = sim;
-      d.tipo = t = sim.tipo;
+      const suyo = this.destinoNombre(d);
+      if (!suyo) { this.expr(s.valor); return; }
+      t = suyo;
     } else {
       t = this.expr(d);
       if (d.k === "indice" && d.obj.tipo?.c === "texto") this.error("Los textos no se pueden modificar", d.pos, "Crea otro con reemplazar()");
+      if (d.k === "indice" && d.obj.tipo?.c === "tupla") this.error("Una tupla no se puede modificar", d.pos, "Crea otra con los valores nuevos");
       if (d.k === "miembro" && d.obj.tipo?.c === "modulo") this.error("No se puede cambiar lo que hay en un módulo", d.pos);
     }
     if (s.op === "=") { this.valor(s.valor, t, "este valor"); return; }
@@ -828,6 +878,10 @@ export class Comprobador {
         const ts = e.elementos.map((x) => this.valor(x, undefined, "un elemento"));
         return lista(ts.length ? ts.reduce(unir) : CUALQUIERA);
       }
+      case "tupla": {
+        const ps = esperado?.c === "tupla" && esperado.partes.length === e.partes.length ? esperado.partes : undefined;
+        return { c: "tupla", partes: e.partes.map((x, i) => this.valor(x, ps && !tieneLibres(ps[i]) ? ps[i] : undefined, "este valor")) };
+      }
       case "mapa": {
         const de = esperado?.c === "mapa" && !tieneLibres(esperado.de) ? esperado.de : undefined;
         if (de) { for (const p of e.pares) this.valor(p.valor, de, `«${p.clave}»`); return { c: "mapa", de }; }
@@ -892,6 +946,11 @@ export class Comprobador {
         const t = this.expr(e.obj);
         if (t.c === "lista" || t.c === "texto") { this.valor(e.indice, NUMERO, "la posición"); return t.c === "lista" ? t.de : TEXTO; }
         if (t.c === "mapa") { this.valor(e.indice, TEXTO, "la clave"); return t.de; }
+        if (t.c === "tupla") {
+          this.valor(e.indice, NUMERO, "la posición");
+          if (!esLiteral(e.indice)) return this.error("La posición en una tupla tiene que ser un número escrito", e.indice.pos, "Cada valor puede ser de un tipo distinto. Si son todos iguales, usa una lista");
+          return (e.indice.k === "numero" ? t.partes[Number(e.indice.valor)] : undefined) ?? this.error(`La tupla tiene ${t.partes.length} valores, de 0 a ${t.partes.length - 1}`, e.indice.pos);
+        }
         this.valor(e.indice, undefined, "el índice");
         if (t.c === "cualquiera") return CUALQUIERA;
         return this.error(`No se puede usar [ ] con un valor de tipo ${describir(t)}`, e.pos, t.c === "nulable" ? "Puede ser nulo: compruébalo antes" : undefined);
@@ -902,8 +961,14 @@ export class Comprobador {
   }
 
   private lambda(e: Funcion, esperado?: Tipo): Tipo {
+    const f = esperado?.c === "funcion" ? esperado : undefined, unico = f?.params.length === 1 ? f.params[0] : undefined;
+    if (unico?.c === "tupla" && e.params.length > 1 && unico.partes.length === e.params.length && !e.params.some((p) => p.tipo || p.defecto)) {
+      // pasos.mapear((nota, dura) => …) recibe cada tupla ya separada.
+      const n = { nombre: "$p", original: "$p", pos: e.pos };
+      e.cuerpo = [{ k: "separar", pos: e.pos, constante: false, valor: { k: "nombre", ...n }, destino: { k: "tupla", pos: e.pos, partes: e.params.map((p) => ({ k: "nombre", pos: p.pos, a: { nombre: p.nombre, original: p.original, pos: p.pos } })) } }, ...e.cuerpo!];
+      e.params = [n];
+    }
     const info = this.firma(e);
-    const f = esperado?.c === "funcion" ? esperado : undefined;
     if (f) e.params.forEach((p, i) => { if (!p.tipo && f.params[i]) info.params[i].tipo = cerrar(f.params[i]); });
     const ignora = f?.retorno.c === "nada";
     const declarado = e.retorno ? info.retorno : f && !ignora && !tieneLibres(f.retorno) ? f.retorno : undefined;
@@ -962,7 +1027,7 @@ export class Comprobador {
       return this.error(`«${t.def.nombre}» no tiene «${e.original}»`, e.pos, this.quiza(e.nombre, [...t.def.campos.map((x) => x.nombre), ...t.def.metodos.keys(), ...this.nombresAmpliados(t)]));
     }
     if (metodosDe(t)?.has(e.nombre)) return this.error(`Para llamar a «${e.original}» faltan los paréntesis`, e.pos, `Escribe .${e.original}()`);
-    return this.error(`${describir(t)} no tiene «${e.original}»`, e.pos, t.c === "mapa" ? `Para leer una clave: mapa["${e.original}"]` : t.c === "secuencia" && metodosDe(lista(t.de))!.has(e.nombre) ? "Solo lo tienen las listas: conviértela antes con a_lista()" : this.quiza(e.nombre, [...(metodosDe(t)?.keys() ?? []), ...this.nombresAmpliados(t)]));
+    return this.error(`${describir(t)} no tiene «${e.original}»`, e.pos, t.c === "mapa" ? `Para leer una clave: mapa["${e.original}"]` : t.c === "secuencia" && metodosDe(lista(t.de))!.has(e.nombre) ? "Solo lo tienen las listas: conviértela antes con a_lista()" : t.c === "tupla" ? "Los valores de una tupla se leen por su posición, tupla[0], o separándola: constante (a, b) = tupla" : this.quiza(e.nombre, [...(metodosDe(t)?.keys() ?? []), ...this.nombresAmpliados(t)]));
   }
 
   /** Anota que la función actual llama a `info`. */
@@ -1171,6 +1236,7 @@ function menciona(t: Tipo, g: string): boolean {
   if (t.c === "generico") return t.nombre === g;
   if ("de" in t) return menciona(t.de, g);
   if ("args" in t) return t.args.some((x) => menciona(x, g));
+  if (t.c === "tupla") return t.partes.some((x) => menciona(x, g));
   return t.c === "funcion" && (t.params.some((p) => menciona(p, g)) || menciona(t.retorno, g));
 }
 /** Lo que un tipo trae de por sí, sin contar lo añadido con `ampliar`. */
@@ -1214,7 +1280,8 @@ const ANOTACIONES = new Set(["propio", "tipo", "conv", "sim", "info", "def", "pl
 function asigna(nodo: unknown, nombre: string): boolean {
   if (Array.isArray(nodo)) return nodo.some((n) => asigna(n, nombre));
   if (!nodo || typeof nodo !== "object") return false;
-  const n = nodo as { k?: string; destino?: Expr };
+  const n = nodo as { k?: string; destino?: Expr; destinos?: { nombre: string }[] };
+  if (n.k === "asignar_varias" && n.destinos!.some((d) => d.nombre === nombre)) return true;
   if (n.k === "asignar" && n.destino!.k === "nombre" && n.destino!.nombre === nombre) return true;
   return Object.entries(nodo).some(([k, v]) => !ANOTACIONES.has(k) && asigna(v, nombre));
 }
