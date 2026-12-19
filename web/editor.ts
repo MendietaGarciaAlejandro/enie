@@ -10,6 +10,7 @@ import { formatear } from "../src/nucleo/formateador.ts";
 import { CLAVES, sinTildes } from "../src/nucleo/lexico.ts";
 import { Audio } from "./audio.ts";
 import { EJEMPLOS } from "./ejemplos.ts";
+import { Vista } from "./vista.ts";
 import { borrar, guardados, guardar, nombreDe, problema } from "./sonidos.ts";
 
 /** Lo que cambia entre la web y el escritorio. */
@@ -49,10 +50,12 @@ function colorear(s: string): string {
   }
   return r + escapar(s.slice(ultimo));
 }
+const vista = new Vista(codigo, pintado, $<HTMLCanvasElement>("notas"));
 let lineasMal = new Set<number>();
 function pintar() {
   pintado.innerHTML = `${colorear(codigo.value)}\n`;
   numeros.innerHTML = codigo.value.split("\n").map((_, i) => (lineasMal.has(i + 1) ? `<span class="mal">${i + 1}</span>` : i + 1)).join("\n");
+  vista.repintado();
 }
 /** Cambia texto conservando el historial de deshacer. */
 function insertar(texto: string) {
@@ -117,6 +120,7 @@ function mostrarFallo(e: unknown, p: Programa, antes = "", pista?: string) {
 
 const audio = new Audio(new AudioContext({ latencyHint: "interactive" }));
 const motor = new MotorMusical(audio, {
+  alSonar: (s) => vista.sono(s),
   alFallar: (bucle, e, sigue) => mostrarFallo(e, programa!, bucle && `En «${bucle}»: `, sigue ? "Sigue sonando la versión anterior" : bucle ? "Este bucle se ha parado" : "Se ha parado la música"),
 });
 let programa: Programa | undefined, suelto: Hilo | undefined;
@@ -137,13 +141,14 @@ async function ejecutar() {
   pintar();
   const bibliotecas = { ...comunes, ...plataforma.bibliotecas };
   let p: Programa;
+  const fuente = codigo.value;
   try {
     p = compilar(entrada, {
-      leer: (id) => (id === entrada ? codigo.value : plataforma.leer(id)),
+      leer: (id) => (id === entrada ? fuente : plataforma.leer(id)),
       resolver: plataforma.resolver,
       firmas: Object.fromEntries(Object.entries(bibliotecas).map(([n, b]) => [n, b.firmas])),
       ausentes: plataforma.ausentes,
-    }, { vigilar: true });
+    }, { vigilar: true, origen: true });
   } catch (e) {
     if (!(e instanceof ErroresCompilacion)) throw e;
     for (const x of e.errores) mostrarError(x.message, x.posicion.linea, x.posicion.columna, x.pista, x.modulo);
@@ -166,17 +171,18 @@ async function ejecutar() {
     if (!p.bibliotecas.includes("ñ/motor")) {
       motor.parar();
       audio.callar();
+      vista.callar();
       await (suelto = new Hilo(gen)).iniciar().fin;
       await probar();
       return;
     }
     await audio.ctx.resume();
     await Promise.all([audio.listo, sonidosListos]);
-    await motor.evaluar(gen);
+    await motor.evaluar(gen, fuente);
     await probar();
   } catch (e) { mostrarFallo(e, p); }
 }
-function parar() { suelto?.cancelar(); motor.parar(); audio.callar(); }
+function parar() { suelto?.cancelar(); motor.parar(); audio.callar(); vista.callar(); }
 
 $("tocar").onclick = ejecutar;
 $("parar").onclick = parar;
@@ -292,6 +298,9 @@ function dibujar() {
     dibujo.stroke();
   }
 
+  // Lo que se está oyendo salió del programa un poco antes.
+  vista.dibujar(audio.ahora() - (audio.ctx.outputLatency || 0), motor, onda);
+
   const p = motor.sonando ? Math.floor(motor.pulsoEn(audio.ahora())) : -1;
   if (p !== pulsoVisto) { pulsoVisto = p; puntos.forEach((li, i) => li.classList.toggle("ya", p >= 0 && i === p % 4)); }
   requestAnimationFrame(dibujar);
@@ -306,10 +315,23 @@ function listarBucles() {
   $("bucles").replaceChildren(...(nombres.length ? nombres : ["Nada todavía"]).map((n) => {
     const li = document.createElement("li");
     li.textContent = n;
+    if (nombres.length) li.style.setProperty("--color", vista.color(n));
     li.classList.toggle("nada", !nombres.length);
     return li;
   }));
 }
+
+const VER = "enie:ver-notas", verNotas = $("ver-notas");
+function mostrarNotas(si: boolean) {
+  $("notas").hidden = !si;
+  verNotas.setAttribute("aria-pressed", String(si));
+}
+verNotas.onclick = () => {
+  const si = !!$("notas").hidden;
+  mostrarNotas(si);
+  try { localStorage.setItem(VER, si ? "si" : "no"); } catch { /* sin almacenamiento */ }
+};
+try { mostrarNotas(localStorage.getItem(VER) !== "no"); } catch { mostrarNotas(true); }
 
 const ejemplos = $<HTMLSelectElement>("ejemplos");
 ejemplos.append(new Option("Elige uno", ""), ...Object.keys(EJEMPLOS).map((n) => new Option(n, n)));

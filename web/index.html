@@ -15,6 +15,7 @@
     <nav class="barra" aria-label="Opciones">
       <div id="menus"></div>
       <div class="derecha">
+        <button id="ver-notas" aria-pressed="true" title="Enseñar u ocultar las notas que suenan">Ver notas</button>
         <button id="formato" title="Ordenar el código (Alt + Mayús + F)">Dar formato</button>
         <label>Ejemplo <select id="ejemplos"></select></label>
       </div>
@@ -27,6 +28,7 @@
           <textarea id="codigo" aria-label="Código en Ñ" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
         </div>
       </section>
+      <canvas id="notas" aria-hidden="true"></canvas>
       <aside>
         <section>
           <h2>Sonando</h2>

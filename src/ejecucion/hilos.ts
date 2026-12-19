@@ -8,6 +8,9 @@ export interface Espera {
 }
 export const esEspera = (v: unknown): v is Espera => typeof (v as Espera | null)?.suscribir === "function";
 
+/** De qué parte del código sale lo siguiente que suene. Quien hace el sonido lo recoge. */
+export const origen: { tramo?: [number, number]; marcas?: [string, number, number][] } = {};
+
 const LIMITE_MS = 2000;
 let inicioTramo = 0, cuenta = 0;
 

@@ -287,6 +287,8 @@ Al volver a ejecutar sin parar la música:
 - los borrados terminan su vuelta y se van;
 - si una versión nueva falla, vuelve la anterior.
 
+En el editor se ilumina la parte del código que suena en cada momento: la llamada a `nota` o `tocar`, o cada palabra de la notación breve. Debajo pasan las notas y la percusión, con un color para cada bucle; se ocultan con **Ver notas**.
+
 Las notas van de `Do0` a `Si8`, con `s` para sostenido y `b` para bemol (`Fa3s`, `Si4b`). Son números MIDI: `Do4 + 12` es `Do5`.
 
 Percusión: `bombo`, `bombo_grave`, `caja`, `aro`, `palmas`, `charles`, `charles_abierto`, `platillo`, `tom`, `conga`, `claves`, `cencerro`, `maraca`. Y `bateria_120`, un compás entero a 120 pulsos por minuto, para cortar y estirar.

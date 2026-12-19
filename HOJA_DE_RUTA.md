@@ -84,7 +84,7 @@ Es la prioridad actual. Tan completa como Sonic Pi y Strudel, con las dos formas
 - [x] Patrones por ciclos que se combinan: acelerar, invertir, desplazar, apilar, alternar
 - [x] Señales continuas para mover cualquier parámetro
 - [ ] Bancos de sonidos e instrumentos
-- [ ] Ver la música: notas, ondas y qué parte del código suena
+- [x] Ver la música: notas, ondas y qué parte del código suena
 
 ### Conexión con el exterior
 - [ ] MIDI y OSC, de entrada y de salida

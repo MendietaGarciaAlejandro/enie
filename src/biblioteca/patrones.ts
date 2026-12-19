@@ -39,26 +39,33 @@ exportar estructura Evento<T> {
     hasta: Número
     // Una señal continua no empieza en ningún momento: solo tiene un valor en cada uno.
     continuo: Lógico = falso
+    // De qué textos sale: cada uno, y desde dónde hasta dónde.
+    marcas: Lista<(Texto, Número, Número)> = []
 
     función empieza(): Lógico { devolver no este.continuo y este.inicio == este.desde }
     función con_valor<U>(valor: U): Evento<U> {
-        devolver Evento(valor, este.inicio, este.fin, este.desde, este.hasta, este.continuo)
+        devolver Evento(valor, este.inicio, este.fin, este.desde, este.hasta, este.continuo, este.marcas)
     }
     función mover(f: (Número) => Número): Evento<T> {
-        devolver Evento(este.valor, f(este.inicio), f(este.fin), f(este.desde), f(este.hasta), este.continuo)
+        devolver Evento(este.valor, f(este.inicio), f(este.fin), f(este.desde), f(este.hasta), este.continuo, este.marcas)
+    }
+    función marcado(más: Lista<(Texto, Número, Número)>): Evento<T> {
+        si más.está_vacía() { devolver este }
+        devolver Evento(este.valor, este.inicio, este.fin, este.desde, este.hasta, este.continuo, este.marcas + más)
     }
 }
 
 exportar estructura Patrón<T> {
     consultar: (Número, Número) => Lista<Evento<T>>
 
+    función empezados(ciclo: Número): Lista<Evento<T>> {
+        constante a = ciclo * CICLO
+        devolver este.consultar(a, a + CICLO).filtrar(e => e.empieza()).ordenada(e => e.inicio)
+    }
     // Lo que empieza en un ciclo: cuándo, cuánto dura y su valor. Los tiempos, en ciclos.
     función eventos(ciclo: Número = 0): Lista<(Número, Número, T)> {
         constante a = ciclo * CICLO
-        devolver este.consultar(a, a + CICLO)
-            .filtrar(e => e.empieza())
-            .ordenada(e => e.inicio)
-            .mapear(e => ((e.inicio - a) / CICLO, (e.fin - e.inicio) / CICLO, e.valor))
+        devolver este.empezados(ciclo).mapear(e => ((e.inicio - a) / CICLO, (e.fin - e.inicio) / CICLO, e.valor))
     }
 
     // ── Los valores ──
@@ -75,7 +82,11 @@ exportar estructura Patrón<T> {
             constante r: Lista<Evento<V>> = []
             para e en este.consultar(a, b) {
                 constante t = si e.continuo entonces e.desde sino e.inicio
-                para o en otro.consultar(t, t + 1) { r.agregar(e.con_valor(f(e.valor, o.valor))) }
+                para o en otro.consultar(t, t + 1) {
+                    // Un ajuste que vale siempre lo mismo no dice nada nuevo en cada nota.
+                    constante cambian = o.marcas.filtrar((texto, x, y) => y - x < texto.longitud())
+                    r.agregar(e.con_valor(f(e.valor, o.valor)).marcado(cambian))
+                }
             }
             devolver r
         })
@@ -106,7 +117,7 @@ exportar estructura Patrón<T> {
                 // Dar la vuelta a un ciclo: lo que está a x del principio pasa a estar a x del final.
                 constante eje = (2 * (desde / CICLO).piso() + 1) * CICLO
                 para e en este.consultar(eje - hasta, eje - desde) {
-                    r.agregar(Evento(e.valor, eje - e.fin, eje - e.inicio, eje - e.hasta, eje - e.desde, e.continuo))
+                    r.agregar(Evento(e.valor, eje - e.fin, eje - e.inicio, eje - e.hasta, eje - e.desde, e.continuo, e.marcas))
                 }
             }
             devolver r
@@ -170,7 +181,7 @@ exportar estructura Patrón<T> {
                 para i en 0..<veces {
                     constante x = e.inicio + entero(largo * i / veces)
                     constante y = e.inicio + entero(largo * (i + 1) / veces)
-                    si x < e.hasta y y > e.desde { r.agregar(Evento(e.valor, x, y, mayor(x, e.desde), menor(y, e.hasta))) }
+                    si x < e.hasta y y > e.desde { r.agregar(Evento(e.valor, x, y, mayor(x, e.desde), menor(y, e.hasta), falso, e.marcas)) }
                 }
             }
             devolver r
@@ -370,6 +381,12 @@ función por_turnos(pasos: Lista<(Número, Patrón<Cualquiera>)>): Patrón<Cualq
     devolver alternar(r)
 }
 
+// Un valor que recuerda en qué parte del texto está.
+función escrito(valor: Cualquiera, marcas: Lista<(Texto, Número, Número)>): Patrón<Cualquiera> {
+    constante p: Patrón<Cualquiera> = puro(valor)
+    devolver Patrón((a, b) => p.consultar(a, b).mapear(e => e.marcado(marcas)))
+}
+
 estructura Lector {
     texto: Texto
     i: Número = 0
@@ -421,6 +438,7 @@ estructura Lector {
                 p = este.capas(por_turnos)
                 este.exige(">")
             } sino {
+                constante desde = este.i
                 constante palabra = este.palabra()
                 según palabra {
                     "" => lanzar este.mal("no hay nada delante de «{este.mira()}»")
@@ -431,7 +449,7 @@ estructura Lector {
                         r.agregar((peso + 1, último))
                         continuar
                     }
-                    sino => p = puro(valor_de(palabra))
+                    sino => p = escrito(valor_de(palabra), [(este.texto, desde, este.i)])
                 }
             }
             variable peso = 1
@@ -603,7 +621,7 @@ exportar ampliar Patrón<Sonido> {
                         constante parte = (s.final - s.principio) / cuántos
                         s.final = s.principio + parte * (i + 1)
                         s.principio += parte * i
-                        r.agregar(Evento(s, x, y, mayor(x, e.desde), menor(y, e.hasta)))
+                        r.agregar(Evento(s, x, y, mayor(x, e.desde), menor(y, e.hasta), falso, e.marcas))
                     }
                 }
             }
@@ -631,12 +649,14 @@ exportar ampliar Patrón<Sonido> {
         constante falta = ciclo * pulsos - pulso()
         si falta >= 0.01 { esperar(falta) }
         variable ahora = 0
-        para (cuándo, dura, sonido) en este.eventos(ciclo) {
+        para e en este.empezados(ciclo) {
+            constante cuándo = e.inicio / CICLO - ciclo
             si cuándo * pulsos - ahora >= 0.01 {
                 esperar(cuándo * pulsos - ahora)
                 ahora = cuándo * pulsos
             }
-            sonido.sonar(dura * pulsos)
+            marcar_origen(e.marcas)
+            e.valor.sonar((e.fin - e.inicio) / CICLO * pulsos)
         }
         esperar(mayor(0.01, pulsos - ahora))
     }

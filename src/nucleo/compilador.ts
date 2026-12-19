@@ -121,6 +121,6 @@ export function compilar(entrada: string, entorno: Entorno, opciones: Opciones =
   if (errores.length) throw new ErroresCompilacion(errores);
   return {
     entrada, externos: [...externos], bibliotecas: [...bibliotecas],
-    modulos: arboles.map(({ id, arbol }) => ({ id, ...generar(arbol, opciones) })),
+    modulos: arboles.map(({ id, arbol }) => ({ id, ...generar(arbol, { ...opciones, origen: opciones.origen && id === entrada }) })),
   };
 }

@@ -1,5 +1,5 @@
 import { matematicas, tiempo } from "../src/biblioteca/comun.ts";
-import { crearMusica, MotorMusical, MUESTRAS, type Ajuste, type Efecto, type Timbre } from "../src/biblioteca/musica.ts";
+import { crearMusica, MotorMusical, MUESTRAS, type Ajuste, type Efecto, type Sonado, type Timbre } from "../src/biblioteca/musica.ts";
 import { correrPruebas, crearPruebas, type Prueba } from "../src/biblioteca/pruebas.ts";
 import { datos } from "../src/biblioteca/servidor.ts";
 import { cargar, ejecutarModulos, localizar, type Biblioteca } from "../src/ejecucion/ejecutor.ts";
@@ -19,7 +19,7 @@ export function preparar(fuente: string, libs = base, otros: Record<string, stri
   const p = compilar("principal", {
     leer: (id) => archivos[id], resolver: (_, r) => r,
     firmas: Object.fromEntries(Object.entries(libs).map(([n, b]) => [n, b.firmas])),
-  }, { vigilar });
+  }, { vigilar, origen: vigilar });
   // De paso, todo programa correcto de las pruebas comprueba el formateador: no pierde nada y repetirlo no cambia nada.
   const limpio = formatear(fuente);
   if (formatear(limpio) !== limpio) throw new Error(`Dar formato dos veces no da lo mismo:\n${limpio}\n---\n${formatear(limpio)}`);
@@ -56,7 +56,7 @@ export function errores(fuente: string, otros?: Record<string, string>): string[
 export function escenario() {
   let t = 0;
   const sonidos: string[] = [], fallos: string[] = [], anotar = (c: number, s: string) => sonidos.push(`${+(c - 0.1).toFixed(3)} ${s}`);
-  const timbres: Timbre[] = [], cambios: string[] = [];
+  const timbres: Timbre[] = [], cambios: string[] = [], sonados: Sonado[] = [];
   const anotarCambio = (quien: unknown, c: number, a: object, s: number) => { cambios.push(`${+(c - 0.1).toFixed(3)} ${quien} ${JSON.stringify(a).replaceAll('"', "")}${s ? ` en ${+s.toFixed(3)}` : ""}`); };
   const cambiable = (quien: unknown) => ({ cambiar: (c: number, a: Ajuste, s: number) => anotarCambio(quien, c, a, s) });
   const con = (es: Efecto[]) => es.map((x) => ` +${x.nombre}`).join("");
@@ -66,13 +66,14 @@ export function escenario() {
     golpe: (c, m, g) => { anotar(c, m + (g.velocidad === 1 ? "" : ` x${+g.velocidad.toFixed(3)}`) + (g.estirar === 1 ? "" : ` estirada ${+g.estirar.toFixed(3)}`) + (g.desde > 0 || g.hasta < 1 ? ` ${+g.desde.toFixed(3)}-${+g.hasta.toFixed(3)}` : "") + con(g.efectos)); return cambiable(m); },
     cambiarEfecto: (_, { cuando, efecto: { nombre, propio, ...e }, segundos }) => anotarCambio(nombre, cuando, e, segundos),
     duracion: (m) => duraciones[m], muestras: () => Object.keys(duraciones),
-  }, { anticipo: 0.1, alFallar: (b, e, sigue) => fallos.push(`${b}: ${localizar(e, { modulos: [] } as never).mensaje}${sigue ? " (sigue)" : ""}`) });
+  }, { anticipo: 0.1, alSonar: (s) => sonados.push(s), alFallar: (b, e, sigue) => fallos.push(`${b}: ${localizar(e, { modulos: [] } as never).mensaje}${sigue ? " (sigue)" : ""}`) });
   const libs = { ...base, "ñ/motor": crearMusica(() => motor) };
   return {
-    motor, sonidos, fallos, timbres, cambios,
+    motor, sonidos, fallos, timbres, cambios, sonados,
     evaluar(fuente: string) {
       const $ = crearRuntime({ escribir: () => {}, fallar: (e) => fallos.push(String(e)) });
-      motor.evaluar(ejecutarModulos($, cargar(preparar(`usar "ñ/musica"\n${fuente}`, libs, {}, true)), libs, {})).catch((e) => fallos.push(e.message));
+      const entera = `usar "ñ/musica"\n${fuente}`;
+      motor.evaluar(ejecutarModulos($, cargar(preparar(entera, libs, {}, true)), libs, {}), entera).catch((e) => fallos.push(e.message));
     },
     /** Avanza hasta el segundo indicado y devuelve lo que ha sonado. */
     async hasta(fin: number): Promise<string[]> {

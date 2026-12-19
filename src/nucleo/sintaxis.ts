@@ -527,10 +527,11 @@ class Analizador {
     const pos = this.t.pos;
     if (this.si("no")) return { k: "unario", pos, op: "no", expr: this.binaria(3) };
     if (this.es("-")) { this.papel("signo").tomar(); return { k: "unario", pos, op: "-", expr: this.binaria(10) }; }
-    return this.sufijos(this.primaria());
+    const { inicio } = this.t;
+    return this.sufijos(this.primaria(), inicio);
   }
 
-  sufijos(e: Expr): Expr {
+  sufijos(e: Expr, inicio: number): Expr {
     for (;;) {
       const t = this.t;
       if (this.es(".")) {
@@ -540,7 +541,7 @@ class Analizador {
         const n = this.tomar();
         e = { k: "miembro", pos: n.pos, obj: e, nombre: n.valor, original: n.original };
       } else if (t.salto) return e;
-      else if (this.es("(")) e = this.bloqueFinal({ k: "llamada", pos: e.pos, fn: e, args: this.argumentos() });
+      else if (this.es("(")) e = this.bloqueFinal({ k: "llamada", pos: e.pos, inicio, fn: e, args: this.argumentos() });
       else if (this.es("[")) {
         this.tomar();
         const indice = this.aislado(1, () => this.expr());
@@ -567,6 +568,7 @@ class Analizador {
   }
   /** `f(x) { … }` pasa el bloque a `f` como último argumento. Puede recibir valores: `f(x) { a, b => … }`. */
   bloqueFinal(e: Llamada): Expr {
+    e.fin = this.tokens[this.i - 1].fin;
     if (this.sinBloque || !this.es("{") || this.t.salto) return e;
     const pos = this.t.pos;
     let params: Parametro[] = [];
@@ -577,6 +579,7 @@ class Analizador {
       this.pedir("=>", "en el bloque");
     });
     e.args.push({ pos, esBloque: true, valor: { k: "funcion", pos, genericos: [], params, cuerpo } });
+    e.fin = this.tokens[this.i - 1].fin;
     return e;
   }
   /** Si lo que viene es `a =>` o `a, b =>`. */
@@ -629,9 +632,9 @@ class Analizador {
         // Forma corta: `en_vivo "bajo" { … }` y `hilo { … }`.
         if (this.t.tipo === "texto" && this.es("{", this.sig) && !this.sig.salto) {
           const x = this.tomar();
-          return this.bloqueFinal({ k: "llamada", pos, fn: e, args: [{ pos: x.pos, valor: this.texto(x) }] });
+          return this.bloqueFinal({ k: "llamada", pos, inicio: t.inicio, fn: e, args: [{ pos: x.pos, valor: this.texto(x) }] });
         }
-        if (this.es("{")) return this.bloqueFinal({ k: "llamada", pos, fn: e, args: [] });
+        if (this.es("{")) return this.bloqueFinal({ k: "llamada", pos, inicio: t.inicio, fn: e, args: [] });
       }
       return e;
     }

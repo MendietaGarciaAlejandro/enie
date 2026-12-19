@@ -55,11 +55,12 @@ h1 {
   border-bottom: 1px solid #062c40; box-shadow: inset 0 1px #ffffff66;
 }
 #menus { display: flex; }
-.derecha { display: flex; align-items: center; gap: .25rem 1rem; margin-left: auto; }
+.derecha { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin-left: auto; }
 .barra label { display: flex; align-items: center; gap: .5rem; text-shadow: 0 1px 2px #0008; }
 
 /* ── Controles ── */
 button, select {
+  white-space: nowrap;
   font: inherit; color: #000; cursor: default; min-height: 1.75rem; padding: .15rem .9rem;
   border: 1px solid #707070; border-radius: 3px;
   background: linear-gradient(#f4f4f4, #ebebeb 49%, #dddddd 50%, #cfcfcf);
@@ -67,6 +68,7 @@ button, select {
 }
 button:hover, select:hover { border-color: var(--foco); background: linear-gradient(#eaf6fd, #d9f0fc 49%, #bee6fd 50%, #a7d9f5); }
 button:active { border-color: #2c628b; background: linear-gradient(#e5f4fc, #c4e5f6 49%, #98d1ef 50%, #68b3db); box-shadow: inset 1px 1px 3px #0f3b5c80; }
+button[aria-pressed="true"] { border-color: #2c628b; background: linear-gradient(#e5f4fc, #c4e5f6 49%, #98d1ef 50%, #68b3db); box-shadow: inset 1px 1px 3px #0f3b5c66; }
 button:focus-visible, select:focus-visible { border-color: var(--foco); box-shadow: inset 0 0 0 1px #48d8fb; }
 select {
   appearance: none; padding-right: 1.9rem;
@@ -74,7 +76,7 @@ select {
 }
 select:hover { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5'%3E%3Cpath d='M0 0h9L4.500 5z' fill='%23223'/%3E%3C/svg%3E") right .65rem center no-repeat, linear-gradient(#eaf6fd, #d9f0fc 49%, #bee6fd 50%, #a7d9f5); }
 
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 19rem; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 19rem; grid-template-rows: minmax(0, 1fr) auto; }
 
 /* ── Editor, con los colores de Visual Studio 2008 ── */
 .editor { display: flex; min-height: 0; overflow: auto; background: #fff; font: 1.05rem/var(--linea) var(--mono); }
@@ -90,9 +92,15 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .numero, .constante { color: #7a1fa2; }
 .funcion { color: #1a6a85; }
 .comentario { color: #007000; }
+/* El código que suena en este momento. */
+::highlight(suena) { background-color: #ffe16b; }
+
+/* ── Las notas que pasan, como las visualizaciones del Reproductor ── */
+#notas { grid-column: 1; width: 100%; height: 8rem; border-top: 1px solid #7f95ab; background: radial-gradient(70% 120% at 50% 115%, #0e4a7d, transparent 70%), linear-gradient(#0c151f, #02060a); }
+#notas[hidden] { display: none; }
 
 /* ── Panel lateral ── */
-aside { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid #a9bfd6; background: linear-gradient(90deg, #dfeaf6, #f3f8fd 22%, #f3f8fd); }
+aside { grid-column: 2; grid-row: 1 / -1; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid #a9bfd6; background: linear-gradient(90deg, #dfeaf6, #f3f8fd 22%, #f3f8fd); }
 aside section { padding: .7rem .9rem; }
 .crece { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 h2 { display: flex; align-items: center; gap: .6rem; margin: 0 0 .45rem; font-size: .95rem; font-weight: 400; color: var(--azul); }
@@ -102,6 +110,7 @@ h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg
 #bucles li + li { margin-top: .4rem; }
 /* Cada bucle lleva la barra verde de «copiando archivos». */
 #bucles li:not(.nada) { overflow-wrap: anywhere; }
+#bucles li:not(.nada)::before { content: ""; display: inline-block; width: .7rem; height: .7rem; margin-right: .45rem; border: 1px solid #0006; border-radius: 2px; background: linear-gradient(#ffffff80, transparent 50%), var(--color); }
 #bucles li:not(.nada)::after {
   content: ""; display: block; height: 15px; margin-top: .15rem; border: 1px solid #9c9c9c; border-radius: 3px;
   background:
@@ -198,11 +207,12 @@ body.soltar::after { content: "Suelta aquí tus sonidos"; position: fixed; inset
 
 @media (max-width: 760px) {
   body:not(.escritorio) .ventana { inset: 0; border-radius: 0; --marco: 4px; }
-  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
-  aside { border-left: 0; border-top: 1px solid #a9bfd6; overflow: auto; }
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) auto minmax(0, 2fr); }
+  #notas { height: 5rem; }
+  aside { grid-column: 1; grid-row: auto; border-left: 0; border-top: 1px solid #a9bfd6; overflow: auto; }
   .crece { flex: 1 0 9rem; }
   .mandos { grid-template-columns: 1fr auto; padding: .35rem .75rem; }
   .atajos { display: none; }
   .transporte::after { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { #bucles li::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #notas, #ver-notas { display: none; } #bucles li::after { animation: none !important; } }

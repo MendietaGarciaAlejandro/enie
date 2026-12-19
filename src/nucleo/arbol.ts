@@ -61,7 +61,7 @@ export type Expr =
   | (Base & Segun & { k: "segun"; info?: InfoFuncion })
   | (Base & { k: "miembro"; obj: Expr; nombre: string; original: string; sim?: Simbolo })
   | (Base & { k: "indice"; obj: Expr; indice: Expr })
-  | (Base & { k: "llamada"; fn: Expr; args: Argumento[]; plan?: PlanLlamada })
+  | (Base & { k: "llamada"; fn: Expr; args: Argumento[]; plan?: PlanLlamada; /** Dónde está en el código, con su bloque. */ inicio: number; fin?: number })
   | Funcion;
 export type Llamada = Extract<Expr, { k: "llamada" }>;
 

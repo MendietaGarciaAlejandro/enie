@@ -4,6 +4,8 @@ import type { InfoFuncion, Operador, Tipo } from "./tipos.ts";
 export interface Opciones {
   /** Corta los bucles que bloquean el programa (para el editor en vivo). */
   vigilar?: boolean;
+  /** Anota de qué parte del código sale cada sonido, para iluminarla. */
+  origen?: boolean;
 }
 export interface CodigoModulo {
   codigo: string;
@@ -37,6 +39,8 @@ export function generar(programa: Sent[], opciones: Opciones = {}): CodigoModulo
 const COMPARACIONES = new Set(["==", "!=", "<", ">", "<=", ">="]);
 const PRIMITIVOS = new Set(["numero", "texto", "logico"]);
 const OPERACIONES: Record<string, string> = { "+": "sumar", "-": "restar", "*": "multiplicar", "/": "dividir", "%": "resto", "**": "elevar" };
+/** Lo que suena, y lo que pone en marcha un bucle. */
+const SUENAN = new Set(["nota", "tocar", "en_vivo", "sonar"]);
 const txt = (s: string) => JSON.stringify(s);
 /** `constructor` es una palabra normal en español, pero no en una clase de JavaScript. */
 export const nombreMetodo = (n: string) => (n === "constructor" ? "constructor$" : n);
@@ -294,6 +298,8 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
       return `${this.expr(e.fn)}.par(${[this.expr(cond.izq), txt(cond.op), this.expr(cond.der), ...p.args.slice(1).map((a) => this.expr(a!))].join(", ")})`;
     }
     const args = p.args.map((a) => (a ? this.expr(a) : "undefined"));
+    // Va en el último argumento, que es lo último que se calcula antes de la llamada.
+    if (this.opciones.origen && p.c === "funcion" && SUENAN.has(p.info.nombre) && args.length) args.push(`$.en(${e.inicio}, ${e.fin}, ${args.pop()})`);
     switch (p.c) {
       case "funcion": return this.pausar(p.info, `${this.expr(e.fn)}(${args.join(", ")})`);
       case "metodo": return this.pausar(p.info, `${this.expr(p.obj)}.${nombreMetodo(p.nombre)}(${args.join(", ")})`);

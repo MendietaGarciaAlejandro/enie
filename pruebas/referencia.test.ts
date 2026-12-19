@@ -59,14 +59,14 @@ for (const [tipo, firmas] of Object.entries(FIRMAS_METODOS)) completa(TITULOS[ti
 completa("Bibliotecas", nombres(FIRMAS_GLOBALES).filter((n) => n !== "Error"));
 for (const [modulo, b] of Object.entries(BIBLIOTECAS)) {
   const titulo = modulo.replace("matematicas", "matemáticas").replace("motor", "música");
-  completa(titulo, nombres(b.firmas).filter((n) => !/^(Do|Re|Mi|Fa|Sol|La|Si)\d/.test(n) && !MUESTRAS.includes(n) && n !== "Conexion"));
+  completa(titulo, nombres(b.firmas).filter((n) => !/^(Do|Re|Mi|Fa|Sol|La|Si)\d/.test(n) && !MUESTRAS.includes(n) && n !== "Conexion" && n !== "marcar_origen"));
 }
 // De ñ/fechas, lo exportado y los métodos de sus estructuras, que van con una sangría.
 completa("ñ/fechas", [...FECHAS.matchAll(/^(?:exportar (?:función|estructura)| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]).filter((n) => n !== "a_texto"));
 
 completa("ñ/música", [...MUSICA.matchAll(/^(?:exportar función| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]));
 
-const INTERNAS = new Set(["empieza", "con_valor", "mover", "copia", "con_tiempo", "sorteado", "queda", "mira", "toma", "blancos", "mal", "exige", "palabra", "número", "capas", "pasos"]);
+const INTERNAS = new Set(["empieza", "con_valor", "mover", "copia", "con_tiempo", "sorteado", "queda", "mira", "toma", "blancos", "mal", "exige", "palabra", "número", "capas", "pasos", "empezados", "marcado"]);
 completa("ñ/patrones", [...PATRONES.matchAll(/^(?:exportar (?:función|constante|estructura)| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]).filter((n) => !INTERNAS.has(n)));
 
 test("están todas las palabras del lenguaje", () => {

@@ -1,6 +1,6 @@
 import { Decimal } from "./decimal.ts";
 import { ErrorEjecucion, traducir } from "./errores.ts";
-import { esEspera, Hilo, pulso, type Gen } from "./hilos.ts";
+import { esEspera, Hilo, origen, pulso, type Gen } from "./hilos.ts";
 
 type F = (...a: any[]) => any;
 type Clase = { new (...a: any[]): any; $nombre: string; $campos: [string, string, Forma, boolean][]; $interfaces?: Set<string>; $desde?: (texto: string) => unknown };
@@ -88,6 +88,9 @@ export function* llamar(f: unknown, ...args: unknown[]): Gen {
   if (typeof f !== "function") return fallo(f == null ? "Se intentó llamar a un valor nulo" : `Esto no es una función: ${aTexto(f)}`);
   return yield* esperar((originales.get(f) ?? f as any)(...args));
 }
+
+/** Anota de qué parte del código sale la llamada que viene justo después. */
+function en<T>(desde: number, hasta: number, valor: T): T { origen.tramo = [desde, hasta]; return valor; }
 
 /** Si la función usa algún valor de los que se le pasan. */
 export const recibe = (f: unknown): boolean => typeof f === "function" && ((originales.get(f) ?? f) as Function).length > 0;
@@ -372,7 +375,7 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
   };
 
   return {
-    a, mapa, miembro, filas, aTexto, igual, comparar, sumar, llamar, esperar, ya, pulso, metodos, metodosPausa,
+    a, mapa, miembro, filas, aTexto, igual, comparar, sumar, llamar, esperar, ya, pulso, en, metodos, metodosPausa,
     Hilo, SQL, Decimal, Caso, fallar, ErrorEjecucion,
     restar: operacion("restar", (a, b) => a - b, (a, b) => a.menos(b)),
     multiplicar: operacion("multiplicar", (a, b) => a * b, (a, b) => a.por(b)),

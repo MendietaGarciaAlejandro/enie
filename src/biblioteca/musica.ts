@@ -1,6 +1,6 @@
 import type { Biblioteca } from "../ejecucion/ejecutor.ts";
 import { ErrorEjecucion } from "../ejecucion/errores.ts";
-import { alAzar, AZAR, Azar, Hilo, sembrar, type Espera, type Gen } from "../ejecucion/hilos.ts";
+import { alAzar, AZAR, Azar, Hilo, origen, sembrar, type Espera, type Gen } from "../ejecucion/hilos.ts";
 import { llamar, recibe } from "../ejecucion/runtime.ts";
 import { sinTildes } from "../nucleo/lexico.ts";
 
@@ -36,20 +36,33 @@ export interface Salida {
   duracion(muestra: string): number | undefined;
   muestras(): string[];
 }
+/** Algo que va a sonar, y de qué parte del código sale. */
+export interface Sonado {
+  cuando: number; duracion: number; volumen: number; tono?: number; muestra?: string;
+  /** El `en_vivo` al que pertenece; vacío si está fuera de todos. */
+  bucle: string;
+  /** El programa que se ejecutó, y en él la llamada que suena y la que creó el bucle. */
+  fuente?: string; tramo?: [number, number]; zona?: [number, number];
+  /** Si sale de un texto con notación: el texto y qué parte de él suena. */
+  marcas?: [texto: string, desde: number, hasta: number][];
+}
+type Lugar = Pick<Sonado, "bucle" | "fuente" | "zona">;
 export interface OpcionesMotor {
+  /** Se llama un poco antes de que suene cada cosa. */
+  alSonar?(s: Sonado): void;
   /** Cuánto antes se programa cada sonido, para que el ritmo no dependa de lo ocupado que esté el programa. */
   anticipo?: number;
   alFallar(bucle: string, error: unknown, sigueAnterior: boolean): void;
 }
 
-interface Version { bloque: unknown; efectos: Efecto[]; semilla: string }
+interface Version { bloque: unknown; efectos: Efecto[]; semilla: string; lugar: Lugar }
 interface Bucle { nombre: string; actual?: Version; previo?: Version; siguiente?: Version; version: unknown; termina: boolean; vuelta: number; hilo?: Hilo }
 interface Pendiente { pulso: number; hilo: Hilo; seguir: () => void }
 /** Desde `pulso`, que suena en `seg`, el tempo es `bpm`. */
 interface Tramo { pulso: number; seg: number; bpm: number }
 
 const PULSO = Symbol("pulso"), VERSION = Symbol("version"), VUELTA = Symbol("vuelta"), EFECTOS = Symbol("efectos");
-const SEMILLA = Symbol("semilla"), CUENTAS = Symbol("cuentas"), RECIBIDOS = Symbol("recibidos"), SINCRONIZADO = Symbol("sincronizado");
+const SEMILLA = Symbol("semilla"), CUENTAS = Symbol("cuentas"), RECIBIDOS = Symbol("recibidos"), SINCRONIZADO = Symbol("sincronizado"), LUGAR = Symbol("lugar");
 interface Aviso { id: number; pulso: number; valor: unknown }
 const COMPAS = 4;
 
@@ -62,6 +75,7 @@ export class MotorMusical {
   bucles = new Map<string, Bucle>();
   private anticipo: number;
   private alFallar: OpcionesMotor["alFallar"];
+  private alSonar: OpcionesMotor["alSonar"];
   private tramos: Tramo[] = [{ pulso: 0, seg: 0, bpm: 120 }];
   private cola: Pendiente[] = [];
   private principal?: Hilo;
@@ -70,10 +84,11 @@ export class MotorMusical {
   private esperando: { nombre: string; hilo: Hilo; seguir: (valor: unknown) => void }[] = [];
   private nAvisos = 0;
 
-  constructor(salida: Salida, { anticipo = 0.15, alFallar }: OpcionesMotor) {
+  constructor(salida: Salida, { anticipo = 0.15, alFallar, alSonar }: OpcionesMotor) {
     this.salida = salida;
     this.anticipo = anticipo;
     this.alFallar = alFallar;
+    this.alSonar = alSonar;
   }
 
   get sonando(): boolean { return this.cola.length > 0 || this.bucles.size > 0; }
@@ -91,14 +106,14 @@ export class MotorMusical {
   }
 
   /** Pone en marcha un programa. Si ya hay música, entra al empezar el siguiente compás. */
-  evaluar(gen: Gen): Promise<unknown> {
+  evaluar(gen: Gen, fuente?: string): Promise<unknown> {
     this.principal?.cancelar();
     let inicio = 0;
     const pronto = this.salida.ahora() + this.anticipo;
     if (this.sonando) inicio = Math.ceil(this.pulsoEn(pronto) / COMPAS - 1e-6) * COMPAS;
     else this.tramos = [{ pulso: 0, seg: pronto, bpm: 120 }];
     const version = {};
-    const hilo = this.principal = new Hilo(gen, { [PULSO]: inicio, [VERSION]: version, [AZAR]: new Azar("0") });
+    const hilo = this.principal = new Hilo(gen, { [PULSO]: inicio, [VERSION]: version, [AZAR]: new Azar("0"), [LUGAR]: { bucle: "", fuente } });
     hilo.iniciar();
     return hilo.fin.then((v) => {
       // Los bucles que ya no están en el programa acaban su vuelta y se van.
@@ -196,6 +211,16 @@ export class MotorMusical {
     if (this.tempoEn(p) !== bpm || this.tramos.at(-1)!.pulso > p) this.nuevoTramo(p, this.segundos(p), bpm);
   }
 
+  private get lugar(): Lugar { return (Hilo.actual?.datos[LUGAR] as Lugar | undefined) ?? { bucle: "" }; }
+  /** Avisa de lo que va a sonar, una vez por cada tono. */
+  suena(cuando: number, duracion: number, volumen: number, que: { tonos?: number[]; muestra?: string }): void {
+    const { tramo, marcas } = origen, comun = { cuando, duracion, volumen, ...this.lugar, tramo, marcas };
+    origen.tramo = origen.marcas = undefined;
+    if (!this.alSonar || !(volumen > 0)) return;
+    for (const tono of que.tonos ?? []) this.alSonar({ ...comun, tono });
+    if (que.muestra !== undefined) this.alSonar({ ...comun, muestra: que.muestra });
+  }
+
   /** Efectos activos en el hilo actual, del bloque de fuera al de dentro. */
   get efectos(): Efecto[] { return (Hilo.actual?.datos[EFECTOS] as Efecto[] | undefined) ?? []; }
   *conEfecto(efecto: Efecto, bloque: unknown, control?: unknown): Gen {
@@ -207,7 +232,8 @@ export class MotorMusical {
   enVivo(nombre: string, bloque: unknown): void {
     // Cada bucle tiene su azar, que depende de la semilla del programa y de su nombre.
     const base = (Hilo.actual?.datos[AZAR] as Azar | undefined)?.semilla ?? "0";
-    const siguiente = { bloque, efectos: this.efectos, semilla: `${base}:${nombre}` };
+    const siguiente = { bloque, efectos: this.efectos, semilla: `${base}:${nombre}`, lugar: { bucle: nombre, fuente: this.lugar.fuente, zona: origen.tramo } };
+    origen.tramo = undefined;
     const version = Hilo.actual?.datos[VERSION];
     const b = this.bucles.get(nombre);
     // Si está esperando un aviso, quizá el cambio sea justo ese: empieza de nuevo en vez de seguir esperando.
@@ -230,7 +256,7 @@ export class MotorMusical {
       if (b.siguiente) { b.previo = b.actual; b.actual = b.siguiente; b.siguiente = undefined; }
       if (datos[SEMILLA] !== b.actual!.semilla) { datos[SEMILLA] = b.actual!.semilla; datos[AZAR] = new Azar(b.actual!.semilla); }
       const antes = this.pulso();
-      Object.assign(datos, { [VUELTA]: b.vuelta++, [EFECTOS]: b.actual!.efectos, [SINCRONIZADO]: false });
+      Object.assign(datos, { [VUELTA]: b.vuelta++, [EFECTOS]: b.actual!.efectos, [LUGAR]: b.actual!.lugar, [SINCRONIZADO]: false });
       this.avisar(b.nombre, null);
       try {
         yield* llamar(b.actual!.bloque);
@@ -352,6 +378,8 @@ suspende función esperar(pulsos: Número)
 función nota(tono: Cualquiera, duracion: Número = 1, volumen: Número = 0.7, sinte: Texto = "triangulo", ataque: Número? = nulo, caida: Número? = nulo, sosten: Número? = nulo, relajacion: Número? = nulo, corte: Número? = nulo, resonancia: Número = 0, lado: Número = 0, vibrato: Número = 0): Sonando
 /* Con «pulsos», la muestra se ajusta para durar justo eso; con «mantener_tono», sin cambiar su tono. «trozo: 3, de: 8» toca solo el cuarto de ocho (el primero es el 0). «semitonos» cambia el tono y no la duración. */
 función tocar(muestra: Texto, volumen: Número = 1, velocidad: Número = 1, desde: Número = 0, hasta: Número = 1, pulsos: Número? = nulo, lado: Número = 0, corte: Número? = nulo, resonancia: Número = 0, trozo: Número? = nulo, de: Número = 8, semitonos: Número = 0, mantener_tono: Lógico = falso): Sonando
+/* De qué partes de un texto sale lo siguiente que suene, para que el editor las ilumine. */
+función marcar_origen(marcas: Lista<(Texto, Número, Número)>)
 función pulsos_de(muestra: Texto): Número
 suspende función con_efecto(efecto: Texto, cantidad: Número = 0.5, mezcla: Número? = nulo, pulsos: Número = 0.75, corte: Número? = nulo, resonancia: Número? = nulo, bloque: (EfectoActivo) => Nada)
 función en_vivo(nombre: Texto, bloque: () => Nada)
@@ -386,6 +414,7 @@ función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lis
           const timbre: Timbre = { sinte, volumen, efectos: m.efectos, ataque, caida, sosten, relajacion, corte, resonancia, lado, vibrato };
           const p = m.pulso(), cuando = m.segundos(p), segs = m.segundos(p + duracion) - cuando;
           const voces = (Array.isArray(tono) ? tono : tono == null ? [] : [tono]).map(tonoValido);
+          m.suena(cuando, segs, volumen, { tonos: voces });
           return sonando(m, voces.map((t) => (segs > 0 && volumen >= 0 ? m.salida.nota(cuando, t, segs, timbre) : undefined)), true);
         },
         tocar(muestra: string, volumen = 1, velocidad = 1, desde = 0, hasta = 1, pulsos: N = null, lado = 0, corte: N = null, resonancia = 0, trozo: N = null, de = 8, semitonos = 0, mantener_tono = false) {
@@ -411,8 +440,10 @@ función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lis
           velocidad *= sube;
           estirar *= sube;
           if (!(estirar >= 0.05 && estirar <= 20)) throw new ErrorEjecucion(`No se puede estirar tanto una muestra: serían ${+estirar.toPrecision(2)} veces, y el límite es 20`);
+          m.suena(cuando, (dura * (hasta - desde) * estirar) / Math.abs(velocidad), volumen, { muestra });
           return sonando(m, [volumen >= 0 ? m.salida.golpe(cuando, muestra, { volumen, velocidad, estirar, desde, hasta, lado, corte, resonancia, efectos: m.efectos }) : undefined], false);
         },
+        marcar_origen: (marcas: [string, number, number][]) => { origen.marcas = marcas; return null; },
         pulsos_de: (muestra: string) => (medir(m, sinTildes(muestra)) * m.tempoEn(m.pulso())) / 60,
         con_efecto(nombre: string, cantidad = 0.5, mezcla: number | null = null, pulsos = 0.75, corte: N = null, resonancia: N = null, bloque: unknown) {
           nombre = sinTildes(nombre);

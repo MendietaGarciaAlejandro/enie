@@ -153,8 +153,11 @@ paso("toca música y la para", async () => {
   await app.ejecutar();
   await hasta(async () => (await app.salida()).split("\n").length > 3, "que avance el compás");
   await hasta(async () => (await app.bucles()) === 1, "que aparezca en la lista");
+  const luces = () => app.pagina.ev(`[...CSS.highlights.get("suena")].join("|")`);
+  await hasta(async () => (await luces()) === "nota(Do4)", "que se ilumine lo que suena");
   await app.parar();
   await hasta(async () => (await app.bucles()) === 0, "que pare");
+  await hasta(async () => (await luces()) === "", "que se apague la luz");
 });
 
 paso("guarda conservando los saltos de línea del archivo", async () => {
