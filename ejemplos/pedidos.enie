@@ -1,0 +1,54 @@
+// Enumeraciones y «según»: el compilador avisa si olvidas un caso.
+
+enumeración Pago {
+    Efectivo
+    Tarjeta(número: Texto)
+    Plazos(meses: Número, interés: Decimal)
+}
+
+enumeración Estado { Pendiente, Enviado, Entregado }
+
+estructura Pedido {
+    cliente: Texto
+    total: Decimal
+    pago: Pago
+    estado: Estado = Estado.Pendiente
+}
+
+// Como valor: cada caso da un resultado.
+función describir(pago: Pago): Texto {
+    devolver según pago {
+        Efectivo => "en efectivo"
+        Tarjeta(número) => "con la tarjeta que acaba en {número.parte(-4)}"
+        Plazos(meses, interés) si interés == 0 => "en {meses} meses sin intereses"
+        Plazos(meses, interés) => "en {meses} meses al {interés} %"
+    }
+}
+
+// Como instrucción: cada caso hace algo.
+función avisar(pedido: Pedido) {
+    según pedido.estado {
+        Pendiente, Enviado => mostrar("{pedido.cliente}: {pedido.estado}, pagado {describir(pedido.pago)}")
+        Entregado => {
+            mostrar("{pedido.cliente}: ya lo tiene")
+        }
+    }
+}
+
+constante pedidos = [
+    Pedido("Ana", 25.50, Pago.Efectivo, Estado.Entregado),
+    Pedido("Íñigo", 310, Pago.Tarjeta("4000123412341234"), Estado.Enviado),
+    Pedido("Begoña", 900, Pago.Plazos(12, 0)),
+    Pedido("Nuño", 1200, Pago.Plazos(24, 3.5)),
+]
+para p en pedidos { avisar(p) }
+
+// También sirve con números y textos.
+para p en pedidos {
+    constante envío = según p.total {
+        0..<50 => "4.95 €"
+        50..<500 => "2.95 €"
+        sino => "gratis"
+    }
+    mostrar("{p.cliente.rellenar(8)} envío {envío}")
+}

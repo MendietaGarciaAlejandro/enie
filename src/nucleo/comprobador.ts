@@ -1,11 +1,11 @@
 import { ErrorEnie, parecido, type Posicion } from "./errores.ts";
-import type { Argumento, Expr, Funcion, Llamada, Sent, TipoEscrito } from "./arbol.ts";
+import type { Argumento, Expr, Funcion, Llamada, Nombre, Patron, Rama, Segun, Sent, TipoEscrito } from "./arbol.ts";
 import { analizarSintaxis } from "./sintaxis.ts";
 import { FIRMAS_GLOBALES, FIRMAS_METODOS } from "./firmas.ts";
 import {
   asignable, cerrar, CUALQUIERA, DECIMAL, deducir, describir, iguales, lista, LOGICO, NADA, nulable, NULO, NUMERO,
   SIMPLES, sustituir, TEXTO, tieneLibres, unir,
-  type DefEstructura, type InfoFuncion, type Simbolo, type Tipo,
+  type DefEnumeracion, type DefEstructura, type InfoFuncion, type Simbolo, type Tipo,
 } from "./tipos.ts";
 
 export type Exportados = Map<string, Simbolo>;
@@ -154,7 +154,8 @@ export class Comprobador {
     if (Object.hasOwn(SIMPLES, t.nombre)) return SIMPLES[t.nombre];
     const s = this.ambito.buscar(t.nombre);
     if (s?.def) return { c: "estructura", def: s.def };
-    const tipos = [...Object.keys(SIMPLES), "Lista", "Mapa", ...[...this.ambito.nombres()].filter((n) => this.ambito.buscar(n)!.def)];
+    if (s?.enumeracion) return { c: "enumeracion", def: s.enumeracion };
+    const tipos = [...Object.keys(SIMPLES), "Lista", "Mapa", ...[...this.ambito.nombres()].filter((n) => this.ambito.buscar(n)!.def || this.ambito.buscar(n)!.enumeracion)];
     return this.error(`No conozco el tipo «${t.original}»`, t.pos, this.quiza(t.nombre, tipos));
   }
 
@@ -166,13 +167,20 @@ export class Comprobador {
   }
 
   private sentencias(ss: Sent[]) {
-    // Estructuras y funciones se pueden usar antes de su definición.
+    // Enumeraciones, estructuras y funciones se pueden usar antes de su definición.
+    const enumeraciones = ss.filter((s) => s.k === "enumeracion");
+    for (const s of enumeraciones) {
+      s.enumeracion = { id: `${this.modulo}#${s.nombre}`, nombre: s.original, casos: new Map() };
+      s.sim = this.declarar(s, NADA, "enumeracion", { enumeracion: s.enumeracion });
+      if (s.exportar) this.exporta.set(s.nombre, s.sim);
+    }
     const estructuras = ss.filter((s) => s.k === "estructura");
     for (const s of estructuras) {
       s.def = { id: `${this.modulo}#${s.nombre}`, nombre: s.original, nativa: this.nativo, campos: [], metodos: new Map() };
       s.sim = this.declarar(s, NADA, "estructura", { def: s.def });
       if (s.exportar) this.exporta.set(s.nombre, s.sim);
     }
+    for (const s of enumeraciones) this.casos(s);
     const pendientes: (() => void)[] = [];
     for (const s of estructuras) pendientes.push(...this.estructura(s));
     for (const s of ss) {
@@ -285,6 +293,108 @@ export class Comprobador {
     }, ...pendientes];
   }
 
+  private casos(s: Extract<Sent, { k: "enumeracion" }>) {
+    const { casos } = s.enumeracion!;
+    if (!s.casos.length) this.error(`«${s.original}» necesita al menos un caso`, s.pos);
+    for (const c of s.casos) {
+      if (casos.has(c.nombre)) this.error(`«${s.original}» ya tiene «${c.original}»`, c.pos);
+      for (const p of c.campos) if (p.defecto) this.error("Los datos de un caso no pueden tener valor por defecto", p.pos);
+      casos.set(c.nombre, { original: c.original, campos: c.campos.map((p) => ({ nombre: p.nombre, original: p.original, tipo: this.tipo(p.tipo), opcional: false })) });
+    }
+  }
+
+  /**
+   * Revisa un `según`. Con una enumeración tienen que estar todos los casos, para que al
+   * añadir uno nuevo el compilador señale dónde falta tratarlo.
+   */
+  private segun(s: Segun, rama: (r: Rama) => void, obligaSino: boolean) {
+    const t = this.expr(s.valor);
+    if (t.c === "nada" || t.c === "modulo") this.error("Esto no es un valor", s.valor.pos);
+    const base = sinNulo(t), casos = base.c === "enumeracion" ? base.def.casos : undefined;
+    const vistos = new Set<string>();
+    const sujeto = s.valor.k === "nombre" && t.c === "nulable" ? s.valor.sim : undefined;
+    const visto = (clave: string, que: string, r: Rama, p: Patron) => {
+      if (vistos.has(clave)) this.error(`El caso ${que} ya está tratado antes`, p.pos);
+      if (!r.guarda) vistos.add(clave);
+    };
+    const una = (r: Rama, esNulo: boolean) => {
+      this.ambito = new Ambito(this.ambito);
+      if (sujeto && !esNulo) this.estrechar([[sujeto, base]], [r.guarda, r.cuerpo, r.valor]);
+      for (const p of r.patrones) {
+        if (p.k !== "caso" || !p.vars || r.patrones.length > 1) continue;
+        const campos = casos?.get(p.nombre)?.campos ?? [];
+        p.vars.forEach((v, i) => { if (v.nombre !== "_") v.sim = this.declarar(v, campos[i]?.tipo ?? CUALQUIERA, "constante"); });
+      }
+      if (r.guarda) this.condicion(r.guarda);
+      rama(r);
+      this.ambito = this.ambito.padre!;
+    };
+    for (const r of s.ramas) {
+      for (const p of r.patrones) {
+        if (p.k === "rango") {
+          if (base.c !== "numero" && base.c !== "decimal") this.error(`Un rango no sirve para ${describir(t)}`, p.pos);
+          else { this.valor(p.desde, base, "el inicio del rango"); this.valor(p.hasta, base, "el final del rango"); }
+        } else if (p.k === "caso" && p.nombre === "_" && !p.vars) {
+          if (!r.guarda) this.error("Para todos los demás casos usa «sino»", p.pos);
+        } else if (p.k === "caso" && casos) {
+          const c = casos.get(p.nombre);
+          if (!c) { this.error(`«${describir(base)}» no tiene el caso «${p.original}»`, p.pos, this.quiza(p.nombre, casos.keys())); continue; }
+          visto(p.nombre, `«${c.original}»`, r, p);
+          if (!p.vars) continue;
+          if (!c.campos.length) this.error(`«${c.original}» no lleva datos`, p.pos, "Quita los paréntesis");
+          else if (p.vars.length !== c.campos.length) this.error(`«${c.original}» lleva ${numeral(c.campos.length, "dato")}: ${c.campos.map((x) => x.original).join(", ")}`, p.pos, "Usa _ para los que no necesites");
+          if (r.patrones.length > 1 && p.vars.some((v) => v.nombre !== "_")) this.error("Con varios casos juntos no se pueden usar sus datos", p.pos, "Sepáralos, o usa _");
+        } else {
+          if (p.k === "caso") {
+            if (p.vars) { this.error(`«${p.original}» no es un caso: esto es ${describir(t)}`, p.pos); continue; }
+            p.valor = { k: "nombre", pos: p.pos, nombre: p.nombre, original: p.original };
+          }
+          const v = p.valor!, tv = this.expr(v);
+          if (v.k === "nombre" && v.sim && v.sim.clase !== "constante") this.error(`«${v.original}» no es una constante`, p.pos, `Para usar una variable, ponla en una condición: _ si … == ${v.original} => …`);
+          if (v.k === "nulo") {
+            if (t.c !== "nulable" && t.c !== "cualquiera") this.error("Esto nunca es nulo", p.pos);
+            visto("nulo", "nulo", r, p);
+          } else {
+            if (tv.c !== "cualquiera" && t.c !== "cualquiera") this.encajar(v, tv, base, "este caso");
+            if (v.k === "logico") visto(String(v.valor), v.valor ? "verdadero" : "falso", r, p);
+            else if (v.k === "numero") visto(`n${Number(v.valor)}`, v.valor, r, p);
+            else if (v.k === "texto" && v.partes.every((x) => typeof x === "string")) visto(`t${v.partes.join("")}`, `"${v.partes.join("")}"`, r, p);
+          }
+        }
+      }
+      una(r, r.patrones.some((p) => p.k === "valor" && p.valor.k === "nulo"));
+    }
+    if (s.sino) una(s.sino, !vistos.has("nulo"));
+
+    const todos: [string, string][] = casos ? [...casos].map(([n, c]) => [n, `«${c.original}»`]) : base.c === "logico" ? [["verdadero", "verdadero"], ["falso", "falso"]] : [];
+    if (base.c === "logico") todos.forEach((x) => { x[0] = String(x[0] === "verdadero"); });
+    if (t.c === "nulable") todos.push(["nulo", "nulo"]);
+    const cerrado = !!casos || base.c === "logico";
+    const faltan = todos.filter(([n]) => !vistos.has(n)).map(([, n]) => n);
+    s.completo = !!s.sino || (cerrado && !faltan.length);
+    if (s.completo) return;
+    if (casos || (obligaSino && cerrado)) this.error(`Este «según» no trata ${faltan.join(", ")}`, s.pos, "Añade esos casos, o «sino» para todos los demás");
+    else if (obligaSino) this.error("Este «según» puede quedarse sin valor", s.pos, "Añade un caso «sino»");
+  }
+
+  /** La enumeración que nombra `e`, si nombra una: `Estado` o `modulo.Estado`. */
+  private enumeracionDe(e: Expr): DefEnumeracion | undefined {
+    if (e.k === "nombre") {
+      const s = this.ambito.buscar(e.nombre);
+      if (s?.enumeracion) e.sim = s;
+      return s?.enumeracion;
+    }
+    if (e.k !== "miembro" || e.obj.k !== "nombre" || this.ambito.buscar(e.obj.nombre)?.clase !== "modulo") return undefined;
+    const t = this.expr(e.obj), s = t.c === "modulo" ? t.exporta.get(e.nombre) : undefined;
+    if (s?.enumeracion) e.sim = s;
+    return s?.enumeracion;
+  }
+  private casoDe(def: DefEnumeracion, e: Extract<Expr, { k: "miembro" }>) {
+    const c = def.casos.get(e.nombre);
+    if (!c) this.error(`«${def.nombre}» no tiene el caso «${e.original}»`, e.pos, this.quiza(e.nombre, def.casos.keys()));
+    return c;
+  }
+
   private sentencia(s: Sent, siguen: Sent[]) {
     switch (s.k) {
       case "declarar": {
@@ -317,6 +427,7 @@ export class Comprobador {
         if (siempreSale(s.siSi)) this.estrechar(no, siguen);
         return;
       }
+      case "segun": return this.segun(s, (r) => this.bloque(r.cuerpo!), false);
       case "mientras":
         this.condicion(s.cond);
         return this.bucle(s.cuerpo, () => this.estrechar(this.hechos(s.cond, true), s.cuerpo));
@@ -397,7 +508,7 @@ export class Comprobador {
         return;
       }
       if (sim.clase !== "variable") {
-        const que = { constante: "una constante", funcion: "una función", estructura: "una estructura", modulo: "un módulo", variable: "" }[sim.clase];
+        const que = { constante: "una constante", funcion: "una función", estructura: "una estructura", enumeracion: "una enumeración", modulo: "un módulo", variable: "" }[sim.clase];
         this.error(`«${d.original}» es ${que} y no se puede cambiar`, d.pos, sim.clase === "constante" ? "Declárala con «variable»" : undefined);
       }
       d.sim = sim;
@@ -482,6 +593,7 @@ export class Comprobador {
           return this.error(`No existe «${e.original}»`, e.pos, this.quiza(e.nombre, this.ambito.nombres()));
         }
         if (s.clase === "estructura") return this.error(`Para crear «${e.original}» faltan los paréntesis`, e.pos, `Escribe ${e.original}(…)`);
+        if (s.enumeracion) return this.error(`«${e.original}» es una enumeración`, e.pos, `Elige uno de sus casos: ${e.original}.${[...s.enumeracion.casos.values()][0]?.original ?? "…"}`);
         e.sim = s;
         if (s.info) { this.retornoDe(s.info); return this.tipoFuncion(s.info); }
         return this.ambito.estrecho(s) ?? s.tipo;
@@ -540,6 +652,17 @@ export class Comprobador {
         };
         return unir(rama(e.siSi, true), rama(e.siNo, false));
       }
+      case "segun": {
+        // Se traduce a una función aparte, que se pausa si lo hace alguna de sus ramas.
+        const info = e.info = crearInfo("según"), ctx = this.ctx;
+        this.infos.push(info);
+        ctx.info.llamadas.add(info);
+        this.ctx = { ...ctx, info };
+        const meta = esperado && !tieneLibres(esperado) ? esperado : undefined, ts: Tipo[] = [];
+        this.segun(e, (r) => { ts.push(this.valor(r.valor!, meta, "este valor")); }, true);
+        this.ctx = ctx;
+        return ts.length ? ts.reduce(unir) : CUALQUIERA;
+      }
       case "miembro": return this.miembro(e);
       case "indice": {
         const t = this.expr(e.obj);
@@ -588,11 +711,18 @@ export class Comprobador {
   }
 
   private miembro(e: Extract<Expr, { k: "miembro" }>): Tipo {
+    const def = this.enumeracionDe(e.obj);
+    if (def) {
+      const c = this.casoDe(def, e);
+      if (c?.campos.length) this.error(`«${c.original}» necesita sus datos`, e.pos, `Escribe ${def.nombre}.${c.original}(${c.campos.map((x) => x.original).join(", ")})`);
+      return { c: "enumeracion", def };
+    }
     const t = this.expr(e.obj);
     if (t.c === "cualquiera") return CUALQUIERA;
     if (t.c === "modulo") {
       const s = t.exporta.get(e.nombre);
       if (!s) return this.error(`El módulo "${t.nombre}" no tiene «${e.original}»`, e.pos, this.quiza(e.nombre, t.exporta.keys()));
+      if (s.def || s.enumeracion) return this.error(`«${e.original}» es un tipo, no un valor`, e.pos);
       e.sim = s;
       return s.info ? this.tipoFuncion(s.info) : s.tipo;
     }
@@ -621,6 +751,14 @@ export class Comprobador {
       if (s.def) { fn.sim = s; return this.construir(e, s.def); }
     }
     if (fn.k === "miembro") {
+      const def = this.enumeracionDe(fn.obj);
+      if (def) {
+        const c = this.casoDe(def, fn), tipo: Tipo = { c: "enumeracion", def };
+        if (!c) { this.sueltos(e); return tipo; }
+        if (!c.campos.length) { this.sueltos(e); this.error(`«${c.original}» no lleva datos`, fn.pos, "Quita los paréntesis"); return tipo; }
+        e.plan = { c: "caso", fn, args: this.conFirma(e, { ...crearInfo(c.original), params: c.campos, retorno: tipo }).args };
+        return tipo;
+      }
       const t = this.expr(fn.obj);
       if (t.c === "modulo" && t.exporta.get(fn.nombre)?.def) { fn.sim = t.exporta.get(fn.nombre); return this.construir(e, fn.sim!.def!); }
       if (t.c === "estructura" && t.def.metodos.has(fn.nombre)) {
@@ -745,6 +883,7 @@ function siempreSale(ss: Sent[]): boolean {
     switch (s.k) {
       case "devolver": case "lanzar": case "romper": case "continuar": return true;
       case "si": return !!s.siNo && siempreSale(s.siSi) && siempreSale(s.siNo);
+      case "segun": return !!s.completo && [...s.ramas, ...(s.sino ? [s.sino] : [])].every((r) => siempreSale(r.cuerpo!));
       case "intentar": return (!!s.finalmente && siempreSale(s.finalmente)) || (siempreSale(s.cuerpo) && (!s.captura || siempreSale(s.captura)));
       case "mientras": return s.cond.k === "logico" && s.cond.valor && !rompe(s.cuerpo);
       default: return false;
@@ -752,7 +891,7 @@ function siempreSale(ss: Sent[]): boolean {
   });
 }
 function rompe(ss: Sent[]): boolean {
-  return ss.some((s) => s.k === "romper" || (s.k === "si" && (rompe(s.siSi) || rompe(s.siNo ?? []))) ||
+  return ss.some((s) => s.k === "romper" || (s.k === "segun" && [...s.ramas, s.sino].some((r) => rompe(r?.cuerpo ?? []))) || (s.k === "si" && (rompe(s.siSi) || rompe(s.siNo ?? []))) ||
     (s.k === "intentar" && (rompe(s.cuerpo) || rompe(s.captura ?? []) || rompe(s.finalmente ?? []))));
 }
 

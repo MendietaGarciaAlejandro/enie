@@ -1,5 +1,5 @@
 import type { Posicion } from "./errores.ts";
-import type { Tipo, InfoFuncion, Simbolo, DefEstructura } from "./tipos.ts";
+import type { Tipo, InfoFuncion, Simbolo, DefEnumeracion, DefEstructura } from "./tipos.ts";
 
 export interface TipoEscrito {
   pos: Posicion; nombre: string; original: string; args: TipoEscrito[];
@@ -13,6 +13,18 @@ export interface Funcion {
   info?: InfoFuncion; tipo?: Tipo; conv?: Conversion;
 }
 export interface Argumento { nombre?: string; pos: Posicion; valor: Expr; esBloque?: boolean }
+
+/** Lo que puede haber a la izquierda de `=>` en un `según`. */
+export type Patron = { pos: Posicion } & (
+  /** Un caso de la enumeración, con nombres para sus datos. Sin enumeración, es una constante. */
+  | { k: "caso"; nombre: string; original: string; vars?: Nombre[]; valor?: Expr }
+  | { k: "valor"; valor: Expr }
+  | { k: "rango"; desde: Expr; hasta: Expr; excluye: boolean }
+);
+export interface Rama { pos: Posicion; patrones: Patron[]; guarda?: Expr; cuerpo?: Sent[]; valor?: Expr }
+/** `sino` va aparte porque siempre es la última rama. */
+export interface Segun { pos: Posicion; valor: Expr; ramas: Rama[]; sino?: Rama; completo?: boolean }
+export interface Caso extends Nombre { campos: Parametro[] }
 
 /** Cambio que hay que hacer al valor al pasarlo a otro tipo. */
 export type Conversion = { c: "decimal" } | { c: "comprobar"; a: Tipo } | { c: "sql" };
@@ -31,6 +43,8 @@ export type Expr =
   | (Base & { k: "binario"; op: string; izq: Expr; der: Expr })
   | (Base & { k: "rango"; desde: Expr; hasta: Expr; excluye: boolean })
   | (Base & { k: "elegir"; cond: Expr; siSi: Expr; siNo: Expr })
+  /** Como valor se escribe en una función aparte: `info` dice si se pausa. */
+  | (Base & Segun & { k: "segun"; info?: InfoFuncion })
   | (Base & { k: "miembro"; obj: Expr; nombre: string; original: string; sim?: Simbolo })
   | (Base & { k: "indice"; obj: Expr; indice: Expr })
   | (Base & { k: "llamada"; fn: Expr; args: Argumento[]; plan?: PlanLlamada })
@@ -43,6 +57,7 @@ export type PlanLlamada = { args: (Expr | undefined)[] } & (
   /** Método de un tipo del lenguaje; `llama` es la función que recibe, si recibe una. */
   | { c: "propio"; de: string; obj: Expr; nombre: string; llama?: InfoFuncion | "desconocida"; ceroDecimal?: boolean }
   | { c: "construir"; fn: Expr }
+  | { c: "caso"; fn: Expr }
   | { c: "convertir"; a: Tipo }
   | { c: "dinamica" }
 );
@@ -53,6 +68,8 @@ export type Sent =
   | { k: "expresion"; pos: Posicion; expr: Expr }
   | { k: "definir"; pos: Posicion; fn: Funcion; exportar: boolean; sim?: Simbolo }
   | { k: "estructura"; pos: Posicion; nombre: string; original: string; campos: Parametro[]; metodos: Funcion[]; exportar: boolean; def?: DefEstructura; sim?: Simbolo }
+  | { k: "enumeracion"; pos: Posicion; nombre: string; original: string; casos: Caso[]; exportar: boolean; enumeracion?: DefEnumeracion; sim?: Simbolo }
+  | (Segun & { k: "segun" })
   | { k: "usar"; pos: Posicion; modulo: string; alias?: Nombre; nombres?: Nombre[]; id?: string; js?: string }
   | { k: "si"; pos: Posicion; cond: Expr; siSi: Sent[]; siNo?: Sent[] }
   | { k: "mientras"; pos: Posicion; cond: Expr; cuerpo: Sent[] }

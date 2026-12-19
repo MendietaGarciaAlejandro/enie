@@ -1,4 +1,4 @@
-import type { Expr, Funcion, Llamada, Sent } from "./arbol.ts";
+import type { Expr, Funcion, Llamada, Patron, Rama, Segun, Sent } from "./arbol.ts";
 import type { InfoFuncion, Tipo } from "./tipos.ts";
 
 export interface Opciones {
@@ -42,11 +42,12 @@ export const nombreMetodo = (n: string) => (n === "constructor" ? "constructor$"
 
 class Generador {
   opciones: Opciones;
+  private segunes = 0;
   constructor(opciones: Opciones) { this.opciones = opciones; }
 
   sentencias(ss: Sent[]): string {
     // Las clases de JavaScript no se pueden usar antes de definirlas.
-    const orden = (s: Sent) => (s.k === "usar" ? 0 : s.k === "estructura" ? 1 : 2);
+    const orden = (s: Sent) => (s.k === "usar" ? 0 : s.k === "enumeracion" ? 1 : s.k === "estructura" ? 2 : 3);
     return ss.toSorted((a, b) => orden(a) - orden(b)).map((s) => `\u0001${s.pos.linea}\u0001${this.sentencia(s)}\n`).join("");
   }
   bloque(ss: Sent[], antes = ""): string { return `{\n${antes}${this.sentencias(ss)}}`; }
@@ -59,6 +60,11 @@ class Generador {
       case "expresion": return `${this.expr(s.expr)};`;
       case "definir": return this.funcion(s.fn, s.sim!.js);
       case "estructura": return this.estructura(s);
+      case "enumeracion": {
+        const casos = [...s.enumeracion!.casos].map(([n, c]) => `[${txt(n)}, ${txt(c.original)}, [${c.campos.map((p) => `[${txt(p.nombre)}, ${txt(p.original)}, ${this.forma(p.tipo)}]`).join(", ")}]]`);
+        return `const ${s.sim!.js} = $.enumeracion(${txt(s.enumeracion!.id)}, ${txt(s.original)}, [${casos.join(", ")}]);`;
+      }
+      case "segun": return this.segun(s, (r) => this.sentencias(r.cuerpo!));
       case "si": return `if (${this.expr(s.cond)}) ${this.bloque(s.siSi)}${s.siNo ? ` else ${this.bloque(s.siNo)}` : ""}`;
       case "mientras": return `while (${this.expr(s.cond)}) ${this.bucle(s.cuerpo)}`;
       case "repetir": return `for (let $i = 0, $n = ${this.expr(s.veces)}; $i < $n; $i++) ${this.bucle(s.cuerpo)}`;
@@ -82,6 +88,26 @@ class Generador {
       }
       case "asignar": return this.asignar(s);
     }
+  }
+
+  /** Un bloque con etiqueta: la primera rama que sirve se ejecuta y sale de él. */
+  segun(s: Segun, cuerpo: (r: Rama) => string): string {
+    const n = ++this.segunes, v = `$s${n}`, salir = `break $f${n};\n`;
+    let r = `$f${n}: {\nconst ${v} = ${this.expr(s.valor)};\n`;
+    for (const rama of s.ramas) {
+      const datos = rama.patrones.flatMap((p) => (p.k === "caso" ? p.vars ?? [] : []))
+        .map((x, i) => (x.sim ? `const ${x.sim.js} = ${v}.valores[${i}];\n` : "")).join("");
+      const dentro = `${cuerpo(rama)}${salir}`;
+      r += `\u0001${rama.pos.linea}\u0001if (${rama.patrones.map((p) => this.patron(p, v)).join(" || ")}) {\n${datos}`;
+      r += rama.guarda ? `if (${this.expr(rama.guarda)}) {\n${dentro}}\n}\n` : `${dentro}}\n`;
+    }
+    return `${r}${s.sino ? cuerpo(s.sino) : ""}}`;
+  }
+  patron(p: Patron, v: string): string {
+    if (p.k === "rango") return `($.comparar(${v}, ${this.expr(p.desde)}) >= 0 && $.comparar(${v}, ${this.expr(p.hasta)}) ${p.excluye ? "<" : "<="} 0)`;
+    if (p.k === "caso" && p.nombre === "_") return "true";
+    if (p.k === "caso" && !p.valor) return `${v}?.caso === ${txt(p.nombre)}`;
+    return `$.igual(${v}, ${this.expr(p.valor!)})`;
   }
 
   asignar(s: Extract<Sent, { k: "asignar" }>): string {
@@ -130,6 +156,7 @@ $.registrar(${txt(def.id)}, ${s.sim!.js});`;
       case "numero": case "texto": case "logico": case "decimal": case "nulo": return txt(t.c);
       case "lista": case "mapa": case "nulable": return `[${txt(t.c)}, ${this.forma(t.de)}]`;
       case "estructura": return t.def.nativa ? "null" : txt(`#${t.def.id}`);
+      case "enumeracion": return txt(`@${t.def.id}`);
       default: return "null";
     }
   }
@@ -171,8 +198,14 @@ $.registrar(${txt(def.id)}, ${s.sim!.js});`;
       case "binario": return this.binario(e);
       case "rango": return `$.rango(${this.expr(e.desde)}, ${this.expr(e.hasta)}, ${e.excluye})`;
       case "elegir": return `(${this.expr(e.cond)} ? ${this.expr(e.siSi)} : ${this.expr(e.siNo)})`;
+      case "segun": {
+        const s = `{\n${this.segun(e, (r) => `return ${this.expr(r.valor!)};\n`)}\n}`;
+        return e.info!.suspende ? `(yield* (function* () ${s})())` : `(() => ${s})()`;
+      }
       case "miembro": {
-        const t = e.obj.tipo!;
+        // `Estado.Pagada`: el objeto es la enumeración, que no tiene tipo propio.
+        if (!e.obj.tipo || (e.obj.k === "miembro" && e.obj.sim?.enumeracion)) return `${(e.obj as { sim: { js: string } }).sim.js}.${e.nombre}`;
+        const t = e.obj.tipo;
         if (t.c === "modulo") return e.sim!.js;
         if (t.c === "cualquiera") return `$.miembro(${this.expr(e.obj)}, ${this.claves(e)})`;
         return `${this.expr(e.obj)}.${e.nombre}`;
@@ -218,6 +251,7 @@ $.registrar(${txt(def.id)}, ${s.sim!.js});`;
         const s = `.${p.de}.${p.nombre}(${[this.expr(p.obj), ...args].join(", ")})`;
         return pausa ? `(yield* $.metodosPausa${s})` : `$.metodos${s}`;
       }
+      case "caso": return `${this.expr(p.fn)}(${args.join(", ")})`;
       case "construir": return `new ${this.expr(e.fn)}(${args.join(", ")})`;
       case "convertir": return p.args[0]!.conv?.c === "decimal" ? args[0] : `$.convertir(${args[0]}, ${txt(p.a.c)})`;
       case "dinamica":

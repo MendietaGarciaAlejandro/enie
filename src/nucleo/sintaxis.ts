@@ -1,6 +1,6 @@
 import { analizarLexico, type Token } from "./lexico.ts";
 import { ErrorEnie } from "./errores.ts";
-import type { Argumento, Expr, Funcion, Llamada, Nombre, Parametro, Sent, TipoEscrito } from "./arbol.ts";
+import type { Argumento, Caso, Expr, Funcion, Llamada, Nombre, Parametro, Patron, Rama, Segun, Sent, TipoEscrito } from "./arbol.ts";
 
 const PRECEDENCIA: Record<string, number> = {
   o: 1, y: 2, "==": 4, "!=": 4, "<": 5, ">": 5, "<=": 5, ">=": 5, "??": 6, "..": 7, "..<": 7,
@@ -20,6 +20,8 @@ class Analizador {
   parentesis = 0;
   /** En `si f(x) {`, la llave abre el cuerpo del `si`, no un bloque para `f`. */
   sinBloque = false;
+  /** En `caso si a => …`, la flecha termina la condición; no crea una función. */
+  sinFlecha = false;
 
   constructor(tokens: Token[], nativo: boolean) { this.tokens = tokens; this.nativo = nativo; }
 
@@ -43,9 +45,9 @@ class Analizador {
     return { nombre: t.valor, original: t.original, pos: t.pos };
   }
   aislado<T>(parentesis: number, f: () => T): T {
-    const p = this.parentesis, s = this.sinBloque;
-    this.parentesis = parentesis; this.sinBloque = false;
-    try { return f(); } finally { this.parentesis = p; this.sinBloque = s; }
+    const p = this.parentesis, s = this.sinBloque, fl = this.sinFlecha;
+    this.parentesis = parentesis; this.sinBloque = false; this.sinFlecha = false;
+    try { return f(); } finally { this.parentesis = p; this.sinBloque = s; this.sinFlecha = fl; }
   }
   cabecera(): Expr {
     const s = this.sinBloque;
@@ -91,8 +93,8 @@ class Analizador {
           this.tomar();
           if (!raiz) throw new ErrorEnie("Solo se puede exportar desde el nivel principal del archivo", pos);
           const s = this.sentencia(true);
-          if (s.k === "definir" || s.k === "estructura" || (s.k === "declarar" && s.constante)) s.exportar = true;
-          else throw new ErrorEnie("Solo se pueden exportar funciones, estructuras y constantes", pos);
+          if (s.k === "definir" || s.k === "estructura" || s.k === "enumeracion" || (s.k === "declarar" && s.constante)) s.exportar = true;
+          else throw new ErrorEnie("Solo se pueden exportar funciones, estructuras, enumeraciones y constantes", pos);
           return s;
         }
         case "variable": case "constante": {
@@ -107,6 +109,8 @@ class Analizador {
           if (this.es("(", this.sig)) break;
           return { k: "definir", pos, fn: this.funcion(true), exportar: this.nativo };
         case "estructura": return this.estructura(raiz);
+        case "enumeracion": return this.enumeracion(raiz);
+        case "segun": this.tomar(); return { k: "segun", ...this.segun(pos, true) };
         case "usar": return this.usar(raiz);
         case "si":
           if (this.esValorCondicional()) break;
@@ -207,6 +211,81 @@ class Analizador {
       }
     });
     return { k: "estructura", ...n, campos, metodos, exportar: this.nativo };
+  }
+
+  enumeracion(raiz: boolean): Sent {
+    const pos = this.tomar().pos;
+    if (!raiz) throw new ErrorEnie("Las enumeraciones van en el nivel principal del archivo", pos);
+    const n = this.nombre("un nombre de enumeración");
+    const abre = this.pedir("{", "para empezar la enumeración");
+    const casos: Caso[] = [];
+    this.aislado(0, () => {
+      while (!this.si("}")) {
+        if (this.t.tipo === "fin") throw new ErrorEnie("Falta cerrar la enumeración", abre.pos, "Añade una } al final");
+        const c = this.nombre("un caso");
+        casos.push({ ...c, campos: this.es("(") ? this.parametros() : [] });
+        if (!this.si(",")) this.finSentencia();
+      }
+    });
+    return { k: "enumeracion", ...n, casos, exportar: false };
+  }
+
+  /** Como instrucción, cada rama ejecuta algo; como valor, cada rama da un valor. */
+  segun(pos: Token["pos"], instruccion: boolean): Segun {
+    const valor = this.cabecera();
+    const abre = this.pedir("{", "para empezar el «según»");
+    return this.aislado(0, () => {
+      const ramas: Rama[] = [];
+      let sino: Rama | undefined;
+      while (!this.si("}")) {
+        const t = this.t;
+        if (t.tipo === "fin") throw new ErrorEnie("Falta cerrar el «según»", abre.pos, "Añade una } al final");
+        if (sino) throw new ErrorEnie("«sino» tiene que ser el último caso", sino.pos);
+        const rama: Rama = { pos: t.pos, patrones: [] };
+        if (this.si("sino")) sino = rama;
+        else {
+          do rama.patrones.push(this.patron()); while (this.si(","));
+          if (this.si("si")) {
+            this.sinFlecha = true;
+            rama.guarda = this.expr();
+            this.sinFlecha = false;
+          }
+          ramas.push(rama);
+        }
+        this.pedir("=>", "después del caso", "Por ejemplo: Pendiente => mostrar(\"…\")");
+        if (!instruccion) rama.valor = this.expr();
+        else rama.cuerpo = this.es("{") ? this.bloque("el caso") : [this.sentencia(false)];
+        if (!this.si(",")) this.finSentencia();
+      }
+      return { pos, valor, ramas, sino };
+    });
+  }
+  patron(): Patron {
+    const t = this.t, pos = t.pos;
+    if (t.tipo === "nombre") {
+      const n = this.nombre("un caso");
+      if (this.es(".")) throw new ErrorEnie("Aquí basta con el nombre del caso", pos, "Por ejemplo, Pagada en lugar de Estado.Pagada");
+      if (!this.si("(")) return { k: "caso", ...n };
+      const vars: Nombre[] = [];
+      while (!this.es(")")) { vars.push(this.nombre("un nombre para el dato")); if (!this.si(",")) break; }
+      this.pedir(")", "después de los datos del caso");
+      return { k: "caso", ...n, vars };
+    }
+    const literal = (): Expr => {
+      const p = this.t.pos;
+      if (this.si("-")) {
+        if (this.t.tipo !== "numero") throw new ErrorEnie(`Esperaba un número, pero encontré ${this.describir()}`, this.t.pos);
+        return { k: "unario", pos: p, op: "-", expr: this.primaria() };
+      }
+      const vale = this.t.tipo === "numero" || this.t.tipo === "texto" || ["verdadero", "falso", "nulo"].some((x) => this.es(x));
+      if (!vale) throw new ErrorEnie(`Esperaba un caso, pero encontré ${this.describir()}`, p, "Un caso es un nombre, un valor escrito, un rango como 1..5 o «sino»");
+      return this.primaria();
+    };
+    const desde = literal();
+    const excluye = this.es("..<");
+    if (!excluye && !this.es("..")) return { k: "valor", pos, valor: desde };
+    this.tomar();
+    return { k: "rango", pos, desde, hasta: literal(), excluye };
   }
 
   usar(raiz: boolean): Sent {
@@ -378,7 +457,7 @@ class Analizador {
     if (t.tipo === "texto") { this.tomar(); return this.texto(t); }
     if (t.tipo === "nombre") {
       this.tomar();
-      if (this.es("=>")) return this.flecha(pos, [{ nombre: t.valor, original: t.original, pos }]);
+      if (this.es("=>") && !this.sinFlecha) return this.flecha(pos, [{ nombre: t.valor, original: t.original, pos }]);
       const e: Expr = { k: "nombre", pos, nombre: t.valor, original: t.original };
       if (!this.sinBloque && !this.t.salto) {
         // Forma corta: `en_vivo "bajo" { … }` y `hilo { … }`.
@@ -391,7 +470,7 @@ class Analizador {
       return e;
     }
     if (this.es("(")) {
-      if (this.esFlecha()) return this.flecha(pos, this.parametros());
+      if (!this.sinFlecha && this.esFlecha()) return this.flecha(pos, this.parametros());
       this.tomar();
       const e = this.aislado(1, () => this.expr());
       this.pedir(")", "para cerrar el paréntesis");
@@ -428,6 +507,7 @@ class Analizador {
       if (t.valor === "nulo") { this.tomar(); return { k: "nulo", pos }; }
       if (t.valor === "este") { this.tomar(); return { k: "este", pos }; }
       if (t.valor === "funcion") return this.funcion(false);
+      if (t.valor === "segun") { this.tomar(); return { k: "segun", ...this.segun(pos, false) }; }
       if (t.valor === "si") {
         this.tomar();
         const cond = this.expr();

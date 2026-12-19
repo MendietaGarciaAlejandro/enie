@@ -44,7 +44,7 @@ Está hecho o configurado, pero nadie lo ha probado todavía:
 Es la prioridad actual. Las bibliotecas se apoyan en él, así que va primero.
 
 ### Tipos
-- [ ] Enumeraciones con datos y `según` para elegir entre casos
+- [x] Enumeraciones con datos y `según` para elegir entre casos
 - [ ] Interfaces: lo que comparten varias estructuras
 - [ ] Genéricos también en las estructuras
 

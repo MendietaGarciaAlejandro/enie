@@ -3,6 +3,7 @@ export type Tipo =
   | { c: "lista" | "mapa" | "nulable"; de: Tipo }
   | { c: "funcion"; params: Tipo[]; retorno: Tipo }
   | { c: "estructura"; def: DefEstructura }
+  | { c: "enumeracion"; def: DefEnumeracion }
   /** `libre`: todavía por deducir en una llamada. */
   | { c: "generico"; nombre: string; libre?: boolean }
   | { c: "modulo"; nombre: string; exporta: Map<string, Simbolo> };
@@ -25,11 +26,16 @@ export interface DefEstructura {
   campos: ParametroTipo[];
   metodos: Map<string, InfoFuncion>;
 }
+export interface DefEnumeracion {
+  id: string; nombre: string;
+  casos: Map<string, { original: string; campos: ParametroTipo[] }>;
+}
 export interface Simbolo {
   nombre: string; original: string; js: string; tipo: Tipo;
-  clase: "variable" | "constante" | "funcion" | "estructura" | "modulo";
+  clase: "variable" | "constante" | "funcion" | "estructura" | "enumeracion" | "modulo";
   info?: InfoFuncion;
   def?: DefEstructura;
+  enumeracion?: DefEnumeracion;
 }
 
 export const NUMERO: Tipo = { c: "numero" }, TEXTO: Tipo = { c: "texto" }, LOGICO: Tipo = { c: "logico" };
@@ -56,7 +62,7 @@ export function describir(t: Tipo): string {
     case "mapa": return `Mapa<${describir(t.de)}>`;
     case "nulable": return `${describir(t.de)}?`;
     case "funcion": return `(${t.params.map(describir).join(", ")}) => ${describir(t.retorno)}`;
-    case "estructura": return t.def.nombre;
+    case "estructura": case "enumeracion": return t.def.nombre;
     case "generico": return t.libre ? "Cualquiera" : t.nombre;
     case "modulo": return `módulo ${t.nombre}`;
   }
@@ -66,7 +72,7 @@ export function iguales(a: Tipo, b: Tipo): boolean {
   if (a === b) return true;
   if (a.c !== b.c) return false;
   if ("de" in a && "de" in b) return iguales(a.de, b.de);
-  if (a.c === "estructura" && b.c === "estructura") return a.def === b.def;
+  if ((a.c === "estructura" && b.c === "estructura") || (a.c === "enumeracion" && b.c === "enumeracion")) return a.def === b.def;
   if (a.c === "generico" && b.c === "generico") return a.nombre === b.nombre;
   if (a.c === "funcion" && b.c === "funcion") {
     return a.params.length === b.params.length && a.params.every((p, i) => iguales(p, b.params[i])) && iguales(a.retorno, b.retorno);

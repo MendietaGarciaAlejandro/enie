@@ -92,6 +92,26 @@ estructura Factura {
 }
 mostrar(Factura("Ana", 19.99).total())
 
+// Enumeraciones: un valor que solo puede ser uno de varios casos, con datos o sin ellos.
+enumeración Pago {
+    Efectivo
+    Tarjeta(número: Texto)
+}
+constante pago = Pago.Tarjeta("1234")
+
+// Según: elige por el caso, y el compilador avisa si falta alguno.
+mostrar(según pago {
+    Efectivo => "en efectivo"
+    Tarjeta(número) => "con la tarjeta {número}"
+})
+// También con números, textos y rangos. Cada caso puede llevar una condición.
+según contador {
+    0 => mostrar("cero")
+    1..9 si contador % 2 == 0 => mostrar("par de una cifra")
+    1..9 => mostrar("impar de una cifra")
+    sino => mostrar("otro")
+}
+
 // Errores.
 intentar { lanzar "No hay stock" }
 capturar e { mostrar(e.mensaje) }

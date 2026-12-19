@@ -39,7 +39,7 @@ función abrir(ruta: Texto): Conexion
           if (v == null) return null;
           if (typeof v === "boolean") return Number(v);
           if (typeof v === "number" || typeof v === "string") return v;
-          if (v instanceof $.Decimal) return v.toString();
+          if (v instanceof $.Decimal || (v instanceof $.Caso && !v.valores.length)) return v.toString();
           throw new ErrorEjecucion(`No se puede guardar ${$.aTexto(v)} en una base de datos`);
         }),
       });

@@ -14,6 +14,26 @@ export class SQL {
   constructor(textos: string[], valores: unknown[]) { this.textos = textos; this.valores = valores; }
 }
 
+/** Un valor de una enumeración: `Pago.Tarjeta("1234")`. */
+export class Caso {
+  readonly enumeracion: DatosEnumeracion;
+  readonly caso: string;
+  readonly valores: unknown[];
+  constructor(enumeracion: DatosEnumeracion, caso: string, valores: unknown[]) { this.enumeracion = enumeracion; this.caso = caso; this.valores = valores; }
+  private get datos(): DatosCaso { return this.enumeracion.casos.get(this.caso)!; }
+  /** Como se escribe: `Pagada` o `Tarjeta(numero: "1234")`. */
+  toString(): string {
+    const { original, campos } = this.datos;
+    return campos.length ? `${original}(${campos.map(([, o], i) => `${o}: ${aTexto(this.valores[i], true)}`).join(", ")})` : original;
+  }
+  toJSON(): unknown {
+    const { original, campos } = this.datos;
+    return campos.length ? { caso: original, ...Object.fromEntries(campos.map(([, o], i) => [o, this.valores[i]])) } : original;
+  }
+}
+interface DatosCaso { original: string; campos: [string, string, Forma][] }
+interface DatosEnumeracion { id: string; nombre: string; casos: Map<string, DatosCaso> }
+
 const ProtoGeneradora = Object.getPrototypeOf(function* () {});
 const esGeneradora = (f: unknown) => typeof f === "function" && Object.getPrototypeOf(f) === ProtoGeneradora;
 const esGen = (v: any): v is Gen => v != null && typeof v === "object" && typeof v.next === "function" && typeof v.throw === "function" && typeof v[Symbol.iterator] === "function";
@@ -58,6 +78,7 @@ export function tipoDe(v: unknown): string {
   return esMapa(v) ? "mapa" : "otro";
 }
 function nombreTipo(v: unknown): string {
+  if (v instanceof Caso) return v.enumeracion.nombre;
   const t = tipoDe(v);
   const n: Record<string, string> = { numero: "Numero", texto: "Texto", logico: "Logico", decimal: "Decimal", lista: "una Lista", mapa: "un Mapa", nulo: "nulo", funcion: "una función" };
   return n[t] ?? (v as any).constructor?.$nombre ?? "un objeto";
@@ -69,7 +90,7 @@ export function aTexto(v: unknown, dentro = false): string {
   if (typeof v === "boolean") return v ? "verdadero" : "falso";
   if (typeof v === "function") return "función";
   if (typeof v !== "object") return String(v);
-  if (v instanceof Decimal || v instanceof Date) return v.toString();
+  if (v instanceof Decimal || v instanceof Date || v instanceof Caso) return v.toString();
   if (v instanceof ErrorEjecucion) return v.mensaje;
   if (v instanceof Error) return v.message;
   if (Array.isArray(v)) return `[${v.map((x) => aTexto(x, true)).join(", ")}]`;
@@ -83,6 +104,7 @@ export function igual(a: any, b: any): boolean {
   if (a === b || (a == null && b == null)) return true;
   if (a == null || b == null || typeof a !== "object" || typeof b !== "object") return false;
   if (a instanceof Decimal && b instanceof Decimal) return a.comparar(b) === 0;
+  if (a instanceof Caso && b instanceof Caso) return a.enumeracion.id === b.enumeracion.id && a.caso === b.caso && igual(a.valores, b.valores);
   if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
   if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => igual(x, b[i]));
   if (!esMapa(a) && !a.constructor?.$campos) return false;
@@ -202,7 +224,7 @@ export interface OpcionesRuntime {
 
 /** Crea el objeto `$` que usa el código generado. */
 export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
-  const clases = new Map<string, Clase>();
+  const clases = new Map<string, Clase>(), enumeraciones = new Map<string, DatosEnumeracion>();
   /** Filas de una base de datos: ahí un Logico se guarda como 0 o 1. */
   const filas = new WeakSet<object>();
 
@@ -228,6 +250,20 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
         try { return a(v[k], de, fila); } catch (e) { return fallo(`En «${original}» de ${clase.$nombre}: ${traducir(e).mensaje}`); }
       }).map((x, i) => (x === undefined && !clase.$campos[i][3] ? null : x)));
     }
+    if (forma[0] === "@") {
+      const en = enumeraciones.get(forma.slice(1))!;
+      if (v instanceof Caso && v.enumeracion.id === en.id) return v;
+      // De fuera llega como texto ("Pagada") o como { caso: "Tarjeta", numero: "1234" }.
+      const nombre = typeof v === "string" ? v : esMapa(v) ? v.caso : undefined;
+      const caso = [...en.casos].find(([n, c]) => n === nombre || c.original === nombre);
+      if (!caso) return fallo(`Esperaba ${en.nombre}, pero el valor es ${nombreTipo(v)}${typeof nombre === "string" ? ` ("${nombre}")` : ""}`);
+      const [n, { original, campos }] = caso;
+      return new Caso(en, n, campos.map(([c, o, de]) => {
+        const k = [o, c].find((k) => esMapa(v) && Object.hasOwn(v, k));
+        if (k === undefined) return Array.isArray(de) && de[0] === "nulable" ? null : fallo(`Para crear ${original} falta «${o}»`);
+        return a(v[k], de);
+      }));
+    }
     const t = tipoDe(v);
     if (t === forma) return v;
     if (forma === "decimal" && (t === "numero" || t === "texto")) { const d = Decimal.leer(String(v)); if (d) return d; }
@@ -248,7 +284,7 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
 
   return {
     a, mapa, miembro, filas, aTexto, igual, comparar, sumar, llamar, esperar, pulso, metodos, metodosPausa,
-    Hilo, SQL, Decimal, fallar, ErrorEjecucion,
+    Hilo, SQL, Decimal, Caso, fallar, ErrorEjecucion,
     restar: operacion("restar", (a, b) => a - b, (a, b) => a.menos(b)),
     multiplicar: operacion("multiplicar", (a, b) => a * b, (a, b) => a.por(b)),
     dividir: operacion("dividir", (a, b) => a / noCero(b), (a, b) => a.entre(b)),
@@ -258,6 +294,11 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
     dec: (s: string) => Decimal.leer(s)!,
     sql: (textos: string[], valores: unknown[]) => new SQL(textos, valores),
     registrar: (id: string, c: Clase) => { clases.set(id, c); },
+    enumeracion(id: string, nombre: string, casos: [string, string, DatosCaso["campos"]][]) {
+      const datos: DatosEnumeracion = { id, nombre, casos: new Map(casos.map(([n, original, campos]) => [n, { original, campos }])) };
+      enumeraciones.set(id, datos);
+      return mapa(casos.map(([n, , campos]) => [n, campos.length ? (...v: unknown[]) => new Caso(datos, n, v) : new Caso(datos, n, [])]));
+    },
     error: (v: unknown) => (v instanceof ErrorEjecucion ? v : new ErrorEjecucion(aTexto(v))),
     capturar: traducir,
     mostrar: (...v: unknown[]) => { escribir(v.map((x) => aTexto(x)).join(" ")); return null; },
