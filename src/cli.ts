@@ -7,6 +7,7 @@ import { compilar, type Entorno, type Programa } from "./nucleo/compilador.ts";
 import { dibujarError, ErroresCompilacion, ErrorEnie } from "./nucleo/errores.ts";
 import { formatear } from "./nucleo/formateador.ts";
 import { correrPruebas } from "./biblioteca/pruebas.ts";
+import { esServidor } from "./biblioteca/servidores.ts";
 import { cambiarContrasena } from "./contrasena.ts";
 import { cargar, localizar } from "./ejecucion/ejecutor.ts";
 import { AUSENTES_WEB, crearSitio, prepararPagina, servirSitio, type Compilar } from "./sitio.ts";
@@ -172,7 +173,7 @@ if (!args.length || args[0] === "--ayuda" || args[0] === "--help") console.log(A
 else if (orden === "contraseña") {
   const virtual = resolve("contraseña.enie"), conEste = (codigo: string): Entorno => ({ ...entorno, leer: (id) => (id === virtual ? codigo : fuente(id)) });
   try {
-    await cambiarContrasena(resolve(args[0]), args[1], { entrada: process.stdin, salida: process.stdout }, (codigo) => ejecutar(compilar(virtual, conEste(codigo))));
+    await cambiarContrasena(esServidor(args[0]) ? args[0] : resolve(args[0]), args[1], { entrada: process.stdin, salida: process.stdout }, (codigo) => ejecutar(compilar(virtual, conEste(codigo))));
   } catch (e) { console.error(`Error: ${(e as Error).message}`); process.exitCode = 1; }
 } else {
   const entrada = resolve(args[0]);

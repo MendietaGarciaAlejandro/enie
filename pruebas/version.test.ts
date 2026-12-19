@@ -14,3 +14,10 @@ test("la versión es la misma en todas partes, y las notas hablan de ella", () =
   for (const [, a] of notas.matchAll(/\]\(([^)]+)\)/g)) assert.match(a, /^https:/);
   for (const [, v] of notas.matchAll(/enie-(\d+\.\d+\.\d+)/g)) assert.equal(v, version);
 });
+
+test("el nombre de la app de Mac está escrito como sus archivos", () => {
+  // Mac guarda la «Ñ» como «N» más tilde. Si aquí va en una sola letra, la app no encuentra sus programas auxiliares y se cierra.
+  const { build } = JSON.parse(leer("package.json")), nombre = build.mac.extendInfo.CFBundleName;
+  assert.equal(nombre, build.productName.normalize("NFD"));
+  assert.notEqual(nombre, build.productName);
+});

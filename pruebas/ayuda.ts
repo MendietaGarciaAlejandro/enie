@@ -2,6 +2,8 @@ import { matematicas, tiempo } from "../src/biblioteca/comun.ts";
 import { crearMidi } from "../src/biblioteca/midi.ts";
 import { crearMusica, MotorMusical, MUESTRAS, type Ajuste, type Efecto, type Sonado, type Timbre } from "../src/biblioteca/musica.ts";
 import { crearOsc } from "../src/biblioteca/osc.ts";
+import { crearServidor } from "../src/biblioteca/http.ts";
+import { usuarios } from "../src/biblioteca/usuarios.ts";
 import { correrPruebas, crearPruebas, type Prueba } from "../src/biblioteca/pruebas.ts";
 import { datos } from "../src/biblioteca/servidor.ts";
 import { cargar, ejecutarModulos, localizar, type Biblioteca } from "../src/ejecucion/ejecutor.ts";
@@ -14,7 +16,7 @@ import { formatear } from "../src/nucleo/formateador.ts";
 /** Para los programas que usan música sin escucharla. */
 const mudo = new MotorMusical({ ahora: () => 0, nota() {}, golpe() {}, duracion: () => 1, muestras: () => MUESTRAS }, { alFallar() {} });
 let pruebas: Prueba[] = [];
-const base: Record<string, Biblioteca> = { "ñ/motor": crearMusica(() => mudo), "ñ/motor_midi": crearMidi(() => mudo, { salidas: () => [], entradas: () => [], enviar() {}, alRecibir() {} }), "ñ/motor_osc": crearOsc(() => mudo), "ñ/pruebas": crearPruebas((p) => pruebas.push(p)), "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/datos": datos };
+const base: Record<string, Biblioteca> = { "ñ/motor": crearMusica(() => mudo), "ñ/motor_midi": crearMidi(() => mudo, { salidas: () => [], entradas: () => [], enviar() {}, alRecibir() {} }), "ñ/motor_osc": crearOsc(() => mudo), "ñ/pruebas": crearPruebas((p) => pruebas.push(p)), "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/datos": datos, "ñ/motor_usuarios": usuarios, "ñ/servidor": crearServidor(() => ({ carpeta: ".", fallar() {} })) };
 
 export function preparar(fuente: string, libs = base, otros: Record<string, string> = {}, vigilar = false): Programa {
   const archivos: Record<string, string> = { principal: fuente, ...otros };

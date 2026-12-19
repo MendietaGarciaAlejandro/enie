@@ -78,7 +78,7 @@ completa("ñ/midi", [...MIDI.matchAll(/^(?:exportar función| {4}función) ([\p{
 
 completa("ñ/osc", [...OSC.matchAll(/^(?:exportar función| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]));
 
-completa("ñ/usuarios", [...USUARIOS.matchAll(/^(?:exportar (?:función|estructura)| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]));
+completa("ñ/usuarios", [...USUARIOS.matchAll(/^(?:exportar (?:función|estructura)| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]).filter((n) => n !== "añadir"));
 
 test("están todas las palabras del lenguaje", () => {
   const lista = doc.slice(doc.indexOf("No pueden ser nombres de variables ni de funciones:")).split("\n")[2];

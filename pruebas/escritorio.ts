@@ -184,6 +184,15 @@ paso("abre un programa que usa base de datos, archivos, módulos y Node", async 
   assert.ok(existsSync(join(carpeta, "sale.txt")) && existsSync(join(carpeta, "t.db")));
 });
 
+paso("lleva dentro las librerías de PostgreSQL y MySQL", async () => {
+  const antes = await app.texto(), [puerto] = await puertosLibres(1);
+  await app.poner(`usar "ñ/datos"\npara s en ["postgres", "mysql"] {\n  intentar { abrir("{s}://ana:secreta@127.0.0.1:${puerto}/t") } capturar e { mostrar(s, e.mensaje) }\n}\nmostrar("fin")`);
+  await app.ejecutar();
+  const s = await hasta(async () => { const s = await app.salida(); return s.includes("fin") ? s : undefined; }, "que termine");
+  for (const x of ["postgres", "mysql"]) assert.ok(s.includes(`${x} No se puede conectar con la base de datos de 127.0.0.1:${puerto}`), s);
+  await app.poner(antes);
+});
+
 paso("toca música y la para", async () => {
   await app.poner(`usar "ñ/música"\nen_vivo "a" { nota(Do4)\n esperar(0.5)\n mostrar(pulso()) }`);
   await app.ejecutar();

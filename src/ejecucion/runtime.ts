@@ -359,6 +359,7 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
     const t = tipoDe(v);
     if (t === forma) return v;
     if (forma === "decimal" && (t === "numero" || t === "texto")) { const d = Decimal.leer(String(v)); if (d) return d; }
+    if (forma === "numero" && deFila && t === "decimal") return Number(v.toString());
     if (forma === "logico" && deFila && (v === 0 || v === 1)) return v === 1;
     const nombres: Record<string, string> = { numero: "Número", texto: "Texto", logico: "Lógico", decimal: "Decimal", nulo: "nulo" };
     return fallo(`Esperaba ${nombres[forma]}, pero el valor es ${nombreTipo(v)}${v == null || typeof v === "object" ? "" : ` (${aTexto(v, true)})`}`);

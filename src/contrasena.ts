@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { basename } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable, type Readable } from "node:stream";
+import { esServidor, nombreDe } from "./biblioteca/servidores.ts";
 import { unificado } from "./biblioteca/usuarios.ts";
 
 /**
@@ -40,19 +41,46 @@ intentar {
     abrir_cuentas(abrir(orden.bd)).cambiar_contraseña(orden.id, orden.nueva)
 } capturar e { orden.fallar(e.mensaje) }
 `;
+/** En un servidor, quién hay también se pregunta con Ñ. */
+const LISTAR = `usar "ñ/datos"
+usar "ñ/usuarios"
+usar "js" como js
 
-/** `ejecutar` pasa un programa de Ñ. Lanza un error, para leer, si no se puede cambiar. */
-export async function cambiarContrasena(bd: string, quien: string | undefined, consola: Consola, ejecutar: (programa: string) => Promise<void>): Promise<void> {
-  const decir = (s: string) => consola.salida.write(`${s}\n`), archivo = basename(bd);
+constante orden = js.enie_orden
+intentar {
+    constante bd = abrir(orden.bd)
+    para c en abrir_cuentas(bd).todas() { orden.apuntar(c.id, c.nombre, c.administrador) }
+    bd.cerrar()
+} capturar e { orden.fallar(e.mensaje) }
+`;
+
+function delArchivo(bd: string, archivo: string): Cuenta[] {
   // Abrir una que no existe la crearía.
   if (!existsSync(bd)) throw new Error(`no encuentro la base de datos ${archivo}`);
   const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
-  let cuentas: Cuenta[];
   try {
     const db = new DatabaseSync(bd, { readOnly: true });
-    try { cuentas = db.prepare("SELECT id, nombre, único, administrador FROM enie_usuarios ORDER BY único").all() as unknown as Cuenta[]; } finally { db.close(); }
+    try { return db.prepare("SELECT id, nombre, único, administrador FROM enie_usuarios ORDER BY único").all() as unknown as Cuenta[]; } finally { db.close(); }
   } catch (e) {
     throw new Error(/no such table/.test(String(e)) ? `en ${archivo} no hay cuentas de ñ/usuarios` : `${archivo} no es una base de datos que se pueda leer`);
+  }
+}
+
+/** `ejecutar` pasa un programa de Ñ. Lanza un error, para leer, si no se puede cambiar. */
+export async function cambiarContrasena(bd: string, quien: string | undefined, consola: Consola, ejecutar: (programa: string) => Promise<void>): Promise<void> {
+  const decir = (s: string) => consola.salida.write(`${s}\n`), archivo = esServidor(bd) ? nombreDe(bd) : basename(bd), minuscula = (s: string) => `${s[0].toLowerCase()}${s.slice(1)}`;
+  /** Pasa uno de los programas de arriba. Devuelve lo que haya fallado. */
+  const pasar = async (programa: string, mas: object) => {
+    let fallo: string | undefined;
+    const global = globalThis as { enie_orden?: unknown };
+    global.enie_orden = { bd, fallar: (m: string) => { fallo = m; }, ...mas };
+    try { await ejecutar(programa); } finally { delete global.enie_orden; }
+    return fallo;
+  };
+  const cuentas = esServidor(bd) ? [] as Cuenta[] : delArchivo(bd, archivo);
+  if (esServidor(bd)) {
+    const fallo = await pasar(LISTAR, { apuntar: (id: number, nombre: string, administrador: boolean) => cuentas.push({ id, nombre, único: unificado(nombre), administrador: Number(administrador) }) });
+    if (fallo) throw new Error(minuscula(fallo));
   }
   if (!cuentas.length) throw new Error(`en ${archivo} todavía no hay ninguna cuenta`);
 
@@ -68,11 +96,8 @@ export async function cambiarContrasena(bd: string, quien: string | undefined, c
     const nueva = await p.preguntar(`Contraseña nueva para ${cuenta.nombre}: `, true);
     if (nueva !== await p.preguntar("Otra vez, para comprobarla: ", true)) throw new Error("las dos no son iguales. No se ha cambiado nada");
 
-    let fallo: string | undefined;
-    const global = globalThis as { enie_orden?: unknown };
-    global.enie_orden = { bd, id: cuenta.id, nueva, fallar: (m: string) => { fallo = m; } };
-    try { await ejecutar(CAMBIAR); } finally { delete global.enie_orden; }
-    if (fallo) throw new Error(`${fallo[0].toLowerCase()}${fallo.slice(1)}. No se ha cambiado nada`);
+    const fallo = await pasar(CAMBIAR, { id: cuenta.id, nueva });
+    if (fallo) throw new Error(`${minuscula(fallo)}. No se ha cambiado nada`);
     decir(`Hecho: ${cuenta.nombre} ya puede entrar con la nueva. Se han cerrado las sesiones que tuviera abiertas.`);
   } finally { p.cerrar(); }
 }

@@ -47,7 +47,7 @@ function interfaz(): string {
   }
 }
 
-const comun = { bundle: true, minify: true, platform: "node", external: ["electron"], charset: "utf8", target: "es2024" } satisfies BuildOptions;
+const comun = { bundle: true, minify: true, platform: "node", external: ["electron", "pg-native"], charset: "utf8", target: "es2024" } satisfies BuildOptions;
 await Promise.all([
   build({ ...comun, entryPoints: [`${raiz}escritorio/principal.ts`], outfile: `${salida}principal.cjs`, format: "cjs" }),
   build({ ...comun, entryPoints: [`${raiz}escritorio/red.ts`], outfile: `${salida}red.cjs`, format: "cjs" }),

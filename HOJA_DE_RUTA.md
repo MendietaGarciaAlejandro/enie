@@ -38,7 +38,7 @@ Está hecho o configurado, pero nadie lo ha probado todavía:
 - [ ] Ejecutar el instalador de Windows y abrir un `.enie` con doble clic
 - [ ] Crear y probar el `.dmg` en un Mac
 - [ ] Crear y probar el `.AppImage` en Linux
-- [ ] Usar PostgreSQL o MySQL con sus librerías de npm
+- [x] Usar PostgreSQL o MySQL con sus librerías de npm
 
 ## Fase 1: el lenguaje
 
@@ -101,7 +101,7 @@ De los dos proyectos se toman ideas, no código.
 - [x] Música dentro de las páginas
 - [x] Servidores y peticiones a otros servicios
 - [x] Usuarios y contraseñas en los servidores
-- [ ] `ñ/datos` con PostgreSQL y MySQL
+- [x] `ñ/datos` con PostgreSQL, MySQL y MariaDB
 - [x] Compilar un proyecto de Ñ como página web
 - [ ] Compilarlo como app
 - [x] Reescribir la interfaz de Ñ en vivo con el propio lenguaje

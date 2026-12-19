@@ -838,15 +838,16 @@ mostrar(f.escrita(), f.nombre_día()) // → 31 de enero de 2026 sábado
 
 ### ñ/datos
 
-Bases de datos SQLite. No funciona en el navegador.
+Bases de datos: SQLite, en un archivo, y PostgreSQL, MySQL o MariaDB, en un servidor. No funciona en el navegador.
 
 | Función | Qué hace |
 |---|---|
-| `abrir(ruta)` | Abre o crea la base de datos. Con `":memoria:"` no se guarda |
+| `abrir(ruta)` | Abre o crea el archivo de SQLite. Con `":memoria:"` no se guarda. Para un servidor, `postgres://usuario:contraseña@servidor/base` o `mysql://…` |
 | `bd.ejecutar("…")` | Cambia datos y devuelve cuántas filas |
 | `bd.consultar("…")` | Devuelve las filas |
 | `bd.transacción { … }` | O se guardan todos los cambios del bloque, o ninguno |
-| `bd.cerrar()` | |
+| `bd.cerrar()` | Un programa termina aunque no se cierre |
+| `bd.motor` | `"sqlite"`, `"postgresql"` o `"mysql"` (también MariaDB), por si una consulta se escribe distinta en cada una |
 
 ```enie
 usar "ñ/datos"
@@ -861,7 +862,21 @@ constante cs: Lista<Cliente> = bd.consultar("SELECT * FROM clientes WHERE nombre
 mostrar(cs) // → [Cliente(nombre: "O'Hara", alta: verdadero)]
 ```
 
-La consulta se escribe siempre en el sitio, entre comillas. Los valores entre llaves viajan aparte, así que no se pueden confundir con SQL. Un `Decimal` se guarda bien en una columna `TEXT`.
+La consulta se escribe siempre en el sitio, entre comillas. Los valores entre llaves viajan aparte, así que no se pueden confundir con SQL. En SQLite, un `Decimal` se guarda bien en una columna `TEXT`.
+
+**En un servidor** se usa todo igual, con lo que cambia de una base de datos a otra:
+
+- Cada una tiene su SQL. En PostgreSQL, un id que se pone solo es `GENERATED ALWAYS AS IDENTITY`; en MySQL, `AUTO_INCREMENT`, y no tiene `RETURNING`.
+- Los `Decimal` van en columnas `DECIMAL`, los `Lógico` en `BOOLEAN`, las `Fecha` en `DATE`, y los `Momento` en `TIMESTAMP` (PostgreSQL) o `DATETIME` (MySQL).
+- Mientras una consulta espera, el resto del programa sigue. Una transacción es de quien la empieza: a lo demás no le afecta hasta que termina.
+- En MySQL, crear o cambiar una tabla dentro de una transacción la da por terminada.
+
+La contraseña no conviene escribirla en el programa. Se puede leer de una variable del sistema:
+
+```
+usar "js" como js
+constante bd = abrir(js.process.env.BASE_DE_DATOS)
+```
 
 ### ñ/archivos
 
@@ -1194,6 +1209,7 @@ Quién puede usar un servidor, con su contraseña. Se explica en el [README](REA
 | `cuentas.es_su_contraseña(id, contraseña)` | Para volver a preguntarla antes de algo importante |
 | `cuentas.borrar(id)` | Siempre tiene que quedar alguien que administre |
 | `cuentas.todas()`, `cuentas.hay_alguna()` | |
+| `cuentas.buscar(nombre)` | Quien se llama así, o `nulo` |
 
 Un `Usuario` tiene `id`, `nombre` y `administrador`. Las contraseñas tienen al menos 10 letras y se guardan cifradas con scrypt: ni el programa puede leerlas.
 

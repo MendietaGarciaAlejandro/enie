@@ -23,9 +23,13 @@
     "pruebas:vscode": "node vscode/construir.ts && node vscode/probar.ts"
   },
   "dependencies": {
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "mysql2": "^3.27.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
     "@types/node": "^26.6.12",
     "@types/vscode": "^1.150.0",
     "@vscode/vsce": "^4.1.1",

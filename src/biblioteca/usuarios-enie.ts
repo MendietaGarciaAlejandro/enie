@@ -54,18 +54,31 @@ exportar estructura Cuentas {
     función todas(): Lista<Usuario> { devolver este.bd.consultar("SELECT id, nombre, administrador FROM enie_usuarios ORDER BY único") }
     función hay_alguna(): Lógico { devolver no este.todas().está_vacía() }
 
+    función buscar(nombre: Texto): Usuario? {
+        constante suyos: Lista<Usuario> = este.bd.consultar("SELECT id, nombre, administrador FROM enie_usuarios WHERE único = {unificado(nombre)}")
+        devolver suyos.primero()
+    }
+    función añadir(nombre: Texto, cifrada: Texto, administrador: Lógico): Usuario {
+        constante repetido = "Ya hay alguien que se llama {nombre.recortar()}"
+        si este.buscar(nombre) != nulo { lanzar repetido }
+        intentar {
+            este.bd.ejecutar("INSERT INTO enie_usuarios (nombre, único, administrador, cifrada) VALUES ({nombre.recortar()}, {unificado(nombre)}, {administrador}, {cifrada})")
+        } capturar e {
+            // Puede que alguien lo haya creado justo entonces.
+            lanzar si este.buscar(nombre) != nulo entonces repetido sino e.mensaje
+        }
+        devolver este.buscar(nombre) ?? lanzar "No se ha podido crear la cuenta"
+    }
     función crear(nombre: Texto, contraseña: Texto, administrador: Lógico = falso): Usuario {
         comprobar_que_vale(nombre, contraseña)
-        constante cifrada = cifrar(contraseña)
-        constante nuevos: Lista<Usuario> = este.bd.consultar("INSERT INTO enie_usuarios (nombre, único, administrador, cifrada) VALUES ({nombre.recortar()}, {unificado(nombre)}, {administrador}, {cifrada}) ON CONFLICT DO NOTHING RETURNING id, nombre, administrador")
-        devolver nuevos.primero() ?? lanzar "Ya hay alguien que se llama {nombre.recortar()}"
+        devolver este.añadir(nombre, cifrar(contraseña), administrador)
     }
     // Solo si no hay ninguna, aunque la pidan dos a la vez. Es la de quien administra.
     función crear_primera(nombre: Texto, contraseña: Texto): Usuario {
         comprobar_que_vale(nombre, contraseña)
         constante cifrada = cifrar(contraseña)
         si este.hay_alguna() { lanzar "Ya hay una cuenta: entra con ella" }
-        devolver este.bd.consultar("INSERT INTO enie_usuarios (nombre, único, administrador, cifrada) VALUES ({nombre.recortar()}, {unificado(nombre)}, {verdadero}, {cifrada}) RETURNING id, nombre, administrador")[0]
+        devolver este.añadir(nombre, cifrada, verdadero)
     }
     función borrar(id: Número) {
         constante quedan = este.todas().filtrar(u => u.id != id)
@@ -130,8 +143,21 @@ exportar estructura Cuentas {
 
 // «días» es lo que dura una sesión sin volver a pedir la contraseña.
 exportar función abrir_cuentas(bd: Conexión, días: Número = 30): Cuentas {
-    bd.ejecutar("CREATE TABLE IF NOT EXISTS enie_usuarios (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, único TEXT NOT NULL UNIQUE, administrador INTEGER NOT NULL, cifrada TEXT NOT NULL)")
-    bd.ejecutar("CREATE TABLE IF NOT EXISTS enie_sesiones (huella TEXT PRIMARY KEY, usuario INTEGER NOT NULL REFERENCES enie_usuarios, caduca REAL NOT NULL)")
+    según bd.motor {
+        "postgresql" => {
+            bd.ejecutar("CREATE TABLE IF NOT EXISTS enie_usuarios (id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY, nombre TEXT NOT NULL, único TEXT NOT NULL UNIQUE, administrador BOOLEAN NOT NULL, cifrada TEXT NOT NULL)")
+            bd.ejecutar("CREATE TABLE IF NOT EXISTS enie_sesiones (huella TEXT PRIMARY KEY, usuario INTEGER NOT NULL REFERENCES enie_usuarios, caduca DOUBLE PRECISION NOT NULL)")
+        }
+        // Sin «bin», MySQL diría que Peña y Pena son el mismo nombre, y no distinguiría mayúsculas en las huellas.
+        "mysql" => {
+            bd.ejecutar("CREATE TABLE IF NOT EXISTS enie_usuarios (id INTEGER PRIMARY KEY AUTO_INCREMENT, nombre VARCHAR(100) NOT NULL, único VARCHAR(100) NOT NULL UNIQUE, administrador BOOLEAN NOT NULL, cifrada VARCHAR(200) NOT NULL) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+            bd.ejecutar("CREATE TABLE IF NOT EXISTS enie_sesiones (huella VARCHAR(50) PRIMARY KEY, usuario INTEGER NOT NULL, caduca DOUBLE PRECISION NOT NULL, FOREIGN KEY (usuario) REFERENCES enie_usuarios (id)) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin")
+        }
+        sino => {
+            bd.ejecutar("CREATE TABLE IF NOT EXISTS enie_usuarios (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, único TEXT NOT NULL UNIQUE, administrador INTEGER NOT NULL, cifrada TEXT NOT NULL)")
+            bd.ejecutar("CREATE TABLE IF NOT EXISTS enie_sesiones (huella TEXT PRIMARY KEY, usuario INTEGER NOT NULL REFERENCES enie_usuarios, caduca REAL NOT NULL)")
+        }
+    }
     devolver Cuentas(bd, días)
 }
 `;

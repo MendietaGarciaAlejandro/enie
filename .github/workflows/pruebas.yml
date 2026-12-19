@@ -15,6 +15,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  bases:
+    name: PostgreSQL, MySQL y MariaDB
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Solo existen mientras duran las pruebas, así que sus contraseñas no protegen nada.
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: pruebas }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: pruebas, MYSQL_DATABASE: pruebas }
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -ppruebas" --health-interval 5s --health-retries 30
+      mariadb:
+        image: mariadb:11
+        env: { MARIADB_ROOT_PASSWORD: pruebas, MARIADB_DATABASE: pruebas }
+        ports: ["3307:3306"]
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node --test pruebas/bases.test.ts
+        env:
+          ENIE_POSTGRES: postgres://postgres:pruebas@127.0.0.1:5432/postgres
+          ENIE_MYSQL: mysql://root:pruebas@127.0.0.1:3306/pruebas
+          ENIE_MARIADB: mariadb://root:pruebas@127.0.0.1:3307/pruebas
+
   probar:
     name: ${{ matrix.sistema }}
     strategy:

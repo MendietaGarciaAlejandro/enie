@@ -10,6 +10,8 @@ cpSync(`${aqui}/../escritorio/icono.png`, `${dist}/icono.png`);
 await Promise.all([
   build({ ...comun, entryPoints: [`${aqui}/src/extension.ts`], outfile: `${dist}/extension.cjs`, format: "cjs", minify: true, external: ["vscode"] }),
   // La orden «enie», para ejecutar programas. Compilar a un archivo necesita esbuild, que no va incluido.
-  build({ ...comun, entryPoints: [`${aqui}/../src/cli.ts`], outfile: `${dist}/enie.mjs`, format: "esm", minify: true, external: ["esbuild"] }),
+  build({ ...comun, entryPoints: [`${aqui}/../src/cli.ts`], outfile: `${dist}/enie.mjs`, format: "esm", minify: true, external: ["esbuild", "pg-native"],
+    // Las librerías de bases de datos usan «require», que en un módulo no existe.
+    banner: { js: 'import { createRequire as $requerir } from "node:module"; const require = $requerir(import.meta.url);' } }),
   build({ ...comun, entryPoints: [`${aqui}/src/prueba.ts`], outfile: `${aqui}/dist-prueba/prueba.cjs`, format: "cjs", external: ["vscode"] }),
 ]);

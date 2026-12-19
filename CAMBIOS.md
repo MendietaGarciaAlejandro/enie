@@ -1,5 +1,9 @@
 # Cambios
 
+## Sin publicar
+
+- `ñ/datos` y `ñ/usuarios` con PostgreSQL, MySQL y MariaDB, además de SQLite: `abrir("postgres://…")`.
+
 ## 0.3.0
 
 Para quien empieza: Ñ en vivo ahora enseña Ñ, y ayuda mientras escribes.

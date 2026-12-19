@@ -247,7 +247,7 @@ La app de escritorio y la orden `enie` los tienen todos; el navegador, solo algu
 | `ñ/fechas` | `Fecha`, `Hora`, `Momento`, `hoy`, `fecha`, `hora`… Escrita en Ñ | sí |
 | `ñ/pruebas` | `prueba`, `comprobar`, `comprobar_error` | sí |
 | `ñ/archivos` | `leer`, `escribir`, `existe` | no |
-| `ñ/datos` | SQLite: `abrir`, `consultar`, `ejecutar`, `transaccion` | no |
+| `ñ/datos` | SQLite, PostgreSQL y MySQL: `abrir`, `consultar`, `ejecutar`, `transacción` | no |
 
 ```
 usar "ñ/musica"                  // todo
@@ -630,7 +630,7 @@ Así todo está cerrado menos lo que se nombra, también lo que añadas después
 node src/cli.ts contraseña datos.db
 ```
 
-No pide la de antes, porque quien puede tocar ese archivo ya puede hacer lo que quiera con él: guárdalo donde solo llegues tú.
+No pide la de antes, porque quien puede tocar ese archivo ya puede hacer lo que quiera con él: guárdalo donde solo llegues tú. Con un servidor, en vez del archivo va su dirección, entre comillas: `"postgres://usuario:contraseña@servidor/base"`.
 
 **Lo que se manda no va cifrado.** En tu equipo da igual, pero en una red o en internet alguien podría leer la contraseña por el camino: ponle delante algo que dé `https`, como Caddy, y déjalo atendiendo solo a tu equipo.
 
