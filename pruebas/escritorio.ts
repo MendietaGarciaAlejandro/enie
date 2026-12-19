@@ -150,7 +150,7 @@ paso("toca música y la para", async () => {
   await app.poner(`usar "ñ/música"\nen_vivo "a" { nota(Do4)\n esperar(0.5)\n mostrar(pulso()) }`);
   await app.ejecutar();
   await hasta(async () => (await app.salida()).split("\n").length > 3, "que avance el compás");
-  assert.equal(await app.bucles(), 1);
+  await hasta(async () => (await app.bucles()) === 1, "que aparezca en la lista");
   await app.parar();
   await hasta(async () => (await app.bucles()) === 0, "que pare");
 });

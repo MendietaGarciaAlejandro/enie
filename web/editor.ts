@@ -244,7 +244,7 @@ addEventListener("drop", (e) => {
 
 const lienzo = $<HTMLCanvasElement>("tilde"), dibujo = lienzo.getContext("2d")!;
 const puntos = [...$("pulsos").children], onda = new Float32Array(1024);
-let pulsoVisto = -1, buclesVistos = "-";
+let pulsoVisto = -1;
 function dibujar() {
   const { width: w, height: h } = lienzo;
   audio.analizador.getFloatTimeDomainData(onda);
@@ -265,17 +265,21 @@ function dibujar() {
 
   const p = motor.sonando ? Math.floor(motor.pulsoEn(audio.ahora())) : -1;
   if (p !== pulsoVisto) { pulsoVisto = p; puntos.forEach((li, i) => li.classList.toggle("ya", p >= 0 && i === p % 4)); }
-  const nombres = [...motor.bucles.keys()], firma = nombres.join("\n");
-  if (firma !== buclesVistos) {
-    buclesVistos = firma;
-    $("bucles").replaceChildren(...(nombres.length ? nombres : ["Nada todavía"]).map((n) => {
-      const li = document.createElement("li");
-      li.textContent = n;
-      li.classList.toggle("nada", !nombres.length);
-      return li;
-    }));
-  }
   requestAnimationFrame(dibujar);
+}
+
+let buclesVistos = "-";
+/** Va con el reloj y no con el dibujo, que se detiene cuando la ventana está tapada. */
+function listarBucles() {
+  const nombres = [...motor.bucles.keys()], firma = nombres.join("\n");
+  if (firma === buclesVistos) return;
+  buclesVistos = firma;
+  $("bucles").replaceChildren(...(nombres.length ? nombres : ["Nada todavía"]).map((n) => {
+    const li = document.createElement("li");
+    li.textContent = n;
+    li.classList.toggle("nada", !nombres.length);
+    return li;
+  }));
 }
 
 const ejemplos = $<HTMLSelectElement>("ejemplos");
@@ -308,5 +312,6 @@ export function iniciar(p: Plataforma, cambiar: () => void): void {
   alCambiar = cambiar;
   pintar();
   dibujar();
-  arrancarReloj(() => motor.tic());
+  listarBucles();
+  arrancarReloj(() => { motor.tic(); listarBucles(); });
 }
