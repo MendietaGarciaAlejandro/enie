@@ -1,0 +1,33 @@
+// Ampliar: añadir métodos a tipos que ya existen, para encadenar transformaciones.
+usar "ñ/música"
+
+ampliar<T> Lista<T> {
+    // [1, 2, 3] → [1, 2, 3, 2, 1]
+    función espejo(): Lista<T> {
+        devolver este + este.parte(0, -1).invertida()
+    }
+    función girar(pasos: Número): Lista<T> {
+        constante n = pasos % este.longitud()
+        devolver este.parte(n) + este.parte(0, n - este.longitud())
+    }
+}
+
+// Solo para listas de notas.
+ampliar Lista<Número> {
+    función subir(semitonos: Número): Lista<Número> {
+        devolver este.mapear(n => n + semitonos)
+    }
+    función sonar(duración: Número = 0.5) {
+        para n en este {
+            nota(n, duración)
+            esperar(duración)
+        }
+    }
+}
+
+tempo(140)
+constante tema = [Do4, Mi4, Sol4, Si4]
+
+tema.espejo().sonar()
+tema.subir(5).girar(1).espejo().sonar(0.25)
+tema.invertida().subir(12).sonar()

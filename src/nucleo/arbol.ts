@@ -40,7 +40,7 @@ export type Expr =
   | (Base & { k: "texto"; partes: (string | Expr)[] })
   | (Base & { k: "logico"; valor: boolean })
   | (Base & { k: "nulo" })
-  | (Base & { k: "este" })
+  | (Base & { k: "este"; sim?: Simbolo })
   | (Base & { k: "nombre"; nombre: string; original: string; sim?: Simbolo })
   | (Base & { k: "lista"; elementos: Expr[] })
   | (Base & { k: "mapa"; pares: { clave: string; valor: Expr }[] })
@@ -60,6 +60,8 @@ export type PlanLlamada = { args: (Expr | undefined)[] } & (
   | { c: "funcion"; info: InfoFuncion }
   | { c: "metodo"; info: InfoFuncion; obj: Expr; nombre: string }
   /** Método de un tipo del lenguaje; `llama` es la función que recibe, si recibe una. */
+  /** Método añadido con `ampliar`: una función que recibe el objeto. */
+  | { c: "ampliado"; info: InfoFuncion; js: string; obj: Expr }
   | { c: "propio"; de: string; obj: Expr; nombre: string; llama?: InfoFuncion | "desconocida"; ceroDecimal?: boolean }
   | { c: "construir"; fn: Expr }
   | { c: "caso"; fn: Expr }
@@ -76,6 +78,8 @@ export type Sent =
   | { k: "interfaz"; pos: Posicion; nombre: string; original: string; genericos: string[]; campos: Parametro[]; metodos: Funcion[]; exportar: boolean; def?: DefEstructura; sim?: Simbolo }
   | { k: "enumeracion"; pos: Posicion; nombre: string; original: string; genericos: string[]; casos: Caso[]; exportar: boolean; enumeracion?: DefEnumeracion; sim?: Simbolo }
   | (Segun & { k: "segun" })
+  /** `js`: el nombre de la función de cada método. */
+  | { k: "ampliar"; pos: Posicion; tipo: TipoEscrito; genericos: string[]; metodos: Funcion[]; exportar: boolean; js?: string[] }
   | { k: "usar"; pos: Posicion; modulo: string; alias?: Nombre; nombres?: Nombre[]; id?: string; js?: string }
   | { k: "si"; pos: Posicion; cond: Expr; siSi: Sent[]; siNo?: Sent[] }
   | { k: "mientras"; pos: Posicion; cond: Expr; cuerpo: Sent[] }

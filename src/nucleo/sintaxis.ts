@@ -93,7 +93,7 @@ class Analizador {
           this.tomar();
           if (!raiz) throw new ErrorEnie("Solo se puede exportar desde el nivel principal del archivo", pos);
           const s = this.sentencia(true);
-          if (s.k === "definir" || s.k === "estructura" || s.k === "enumeracion" || s.k === "interfaz" || (s.k === "declarar" && s.constante)) s.exportar = true;
+          if (s.k === "definir" || s.k === "estructura" || s.k === "enumeracion" || s.k === "interfaz" || s.k === "ampliar" || (s.k === "declarar" && s.constante)) s.exportar = true;
           else throw new ErrorEnie("Solo se pueden exportar funciones, constantes y tipos", pos);
           return s;
         }
@@ -109,6 +109,7 @@ class Analizador {
           if (this.es("(", this.sig)) break;
           return { k: "definir", pos, fn: this.funcion(true), exportar: this.nativo };
         case "estructura": return this.estructura(raiz);
+        case "ampliar": return this.ampliar(raiz);
         case "interfaz": return this.interfaz(raiz);
         case "enumeracion": return this.enumeracion(raiz);
         case "segun": this.tomar(); return { k: "segun", ...this.segun(pos, true) };
@@ -236,6 +237,24 @@ class Analizador {
       }
     });
     return { k: "interfaz", ...n, genericos, campos, metodos, exportar: false };
+  }
+
+  /** Añade métodos a un tipo que ya existe: `ampliar<T> Lista<T> { … }`. */
+  ampliar(raiz: boolean): Sent {
+    const pos = this.tomar().pos;
+    if (!raiz) throw new ErrorEnie("«ampliar» va en el nivel principal del archivo", pos);
+    const genericos = this.genericos(), tipo = this.tipo();
+    const abre = this.pedir("{", "para empezar los métodos");
+    const metodos: Funcion[] = [];
+    this.aislado(0, () => {
+      while (!this.si("}")) {
+        if (this.t.tipo === "fin") throw new ErrorEnie("Falta cerrar el «ampliar»", abre.pos, "Añade una } al final");
+        if (!this.es("funcion")) throw new ErrorEnie(`Esperaba un método, pero encontré ${this.describir()}`, this.t.pos, "«ampliar» solo puede añadir funciones");
+        metodos.push(this.funcion(true));
+        this.finSentencia();
+      }
+    });
+    return { k: "ampliar", pos, tipo, genericos, metodos, exportar: false };
   }
 
   enumeracion(raiz: boolean): Sent {

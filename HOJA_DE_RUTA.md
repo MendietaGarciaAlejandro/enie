@@ -49,7 +49,7 @@ Es la prioridad actual. Las bibliotecas se apoyan en él, así que va primero.
 - [x] Genéricos en estructuras, interfaces y enumeraciones
 
 ### Expresividad
-- [ ] Añadir métodos a tipos que ya existen, para encadenar: `patrón.rápido(2).al_revés()`
+- [x] Añadir métodos a tipos que ya existen, para encadenar: `patrón.rápido(2).al_revés()`
 - [ ] Operadores propios para las estructuras
 - [ ] Secuencias que se calculan sobre la marcha, incluso infinitas
 - [ ] Tuplas, y separar listas y estructuras en variables

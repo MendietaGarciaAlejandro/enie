@@ -119,6 +119,15 @@ estructura Caja<T> {
 constante caja = Caja(20)                       // Caja<Numero>
 mostrar(caja.cambiar(n => "{n} €").valor)
 
+// Ampliar: añadir métodos a tipos que ya existen, también a los del lenguaje.
+ampliar Lista<Número> {
+    función media(): Número { devolver este.sumar() / este.longitud() }
+}
+ampliar<T> Lista<T> {
+    función espejo(): Lista<T> { devolver este + este.invertida() }
+}
+mostrar([1, 2].espejo().media())
+
 // Según: elige por el caso, y el compilador avisa si falta alguno.
 mostrar(según pago {
     Efectivo => "en efectivo"
@@ -162,7 +171,7 @@ La app de escritorio y la orden `enie` los tienen todos; el navegador, solo algu
 usar "ñ/musica"                  // todo
 usar "ñ/musica" como m           // m.nota(…)
 usar nota, Do4 de "ñ/musica"     // solo eso
-usar "./clientes"                // tu archivo clientes.enie: lo marcado con «exportar»
+usar "./clientes"                // tu archivo clientes.enie: lo marcado con «exportar», incluidos los «ampliar»
 usar "js:node:os" como os        // cualquier módulo de JavaScript o de npm
 usar "js" como js                // js.document, js.Date…
 ```

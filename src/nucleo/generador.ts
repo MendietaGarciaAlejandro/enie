@@ -21,7 +21,7 @@ export function generar(programa: Sent[], opciones: Opciones = {}): CodigoModulo
   const g = new Generador(opciones);
   let s = g.sentencias(programa);
   const exporta: string[] = [];
-  for (const x of programa) if ("exportar" in x && x.exportar) exporta.push(x.sim!.js);
+  for (const x of programa) if ("exportar" in x && x.exportar) exporta.push(...(x.k === "ampliar" ? x.js! : [x.sim!.js]));
   s += `return { ${exporta.join(", ")} };\n`;
 
   const lineas: number[] = [];
@@ -60,6 +60,7 @@ class Generador {
       case "expresion": return `${this.expr(s.expr)};`;
       case "definir": return this.funcion(s.fn, s.sim!.js);
       case "estructura": return this.estructura(s);
+      case "ampliar": return s.metodos.map((m, i) => `\u0001${m.pos.linea}\u0001${this.funcion(m, s.js![i], false, ["$este"])}`).join("\n");
       case "interfaz": return `const ${s.sim!.js} = $.interfaz(${txt(s.def!.id)}, ${txt(s.original)}, class {\n${this.metodos(s.metodos.filter((m) => m.cuerpo))}});`;
       case "enumeracion": {
         const casos = [...s.enumeracion!.casos].map(([n, c]) => `[${txt(n)}, ${txt(c.original)}, [${c.campos.map((p) => `[${txt(p.nombre)}, ${txt(p.original)}, ${this.forma(p.tipo, s.enumeracion!.genericos)}]`).join(", ")}]]`);
@@ -143,8 +144,8 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
   }
   metodos(ms: Funcion[]): string { return ms.map((m) => `${this.funcion(m, nombreMetodo(m.nombre!), true)}\n`).join(""); }
 
-  funcion(f: Funcion, nombre: string, metodo = false): string {
-    const params = f.params.map((p) => `${p.sim!.js}${p.defecto ? ` = ${this.expr(p.defecto)}` : ""}`).join(", ");
+  funcion(f: Funcion, nombre: string, metodo = false, antes: string[] = []): string {
+    const params = [...antes, ...f.params.map((p) => `${p.sim!.js}${p.defecto ? ` = ${this.expr(p.defecto)}` : ""}`)].join(", ");
     const pausa = f.info!.suspende;
     const este = metodo ? "const $este = this;\n" : "";
     if (metodo) return `${pausa ? "*" : ""}${nombre}(${params}) ${this.bloque(f.cuerpo!, este)}`;
@@ -253,6 +254,7 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
     switch (p.c) {
       case "funcion": return pausar(p.info, `${this.expr(e.fn)}(${args.join(", ")})`);
       case "metodo": return pausar(p.info, `${this.expr(p.obj)}.${nombreMetodo(p.nombre)}(${args.join(", ")})`);
+      case "ampliado": return pausar(p.info, `${p.js}(${[this.expr(p.obj), ...args].join(", ")})`);
       case "propio": {
         if (p.ceroDecimal) args.push('$.dec("0")');
         const pausa = p.llama === "desconocida" || p.llama?.suspende;
