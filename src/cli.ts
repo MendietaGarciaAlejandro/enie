@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { compilar, type Entorno, type Programa } from "./nucleo/compilador.ts";
 import { dibujarError, ErroresCompilacion, ErrorEnie } from "./nucleo/errores.ts";
+import { formatear } from "./nucleo/formateador.ts";
 import { correrPruebas } from "./biblioteca/pruebas.ts";
 import { cargar, localizar } from "./ejecucion/ejecutor.ts";
 import { BIBLIOTECAS, iniciar, pruebas } from "./terminal.ts";
@@ -14,6 +15,7 @@ const AYUDA = `Ñ 0.1
   enie programa.enie                     ejecuta un programa
   enie revisar programa.enie             busca errores sin ejecutarlo
   enie probar [archivo o carpeta]        pasa las pruebas escritas con ñ/pruebas
+  enie formatear [archivo o carpeta]     ordena el código; con --comprobar, solo dice cuál lo necesita
   enie compilar programa.enie [salida]   crea un archivo .mjs que funciona con Node, sin Ñ`;
 
 const nombre = (id: string) => relative(process.cwd(), id) || id;
@@ -54,17 +56,41 @@ async function ejecutar(p: Programa, alAcabar?: () => Promise<void>) {
   await iniciar(cargar(p), externos, p.bibliotecas.includes("ñ/musica"), (e, bucle) => mostrarFallo(e, p, bucle && `en «${bucle}»: `), alAcabar);
 }
 
-/** Los archivos de una carpeta que usan ñ/pruebas. */
-function conPruebas(ruta: string): string[] {
+/** Los programas de una carpeta, o el propio archivo si se indica uno. */
+function programas(ruta: string): string[] {
   if (statSync(ruta).isFile()) return [ruta];
   return readdirSync(ruta, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name, "es")).flatMap((x) => {
     const r = join(ruta, x.name);
-    if (x.isDirectory()) return x.name === "node_modules" || x.name.startsWith(".") ? [] : conPruebas(r);
-    return x.isFile() && x.name.endsWith(".enie") && /^\s*usar\b.*"ñ\/pruebas"/m.test(readFileSync(r, "utf8").normalize("NFC")) ? [r] : [];
+    if (x.isDirectory()) return x.name === "node_modules" || x.name.startsWith(".") ? [] : programas(r);
+    return x.isFile() && x.name.endsWith(".enie") ? [r] : [];
   });
 }
+/** Da formato y devuelve si todo estaba, o ha quedado, en orden. */
+function ordenar(ruta: string, soloComprobar: boolean): boolean {
+  let cambian = 0, mal = 0;
+  for (const a of programas(ruta)) {
+    try {
+      // Si no es UTF-8, leerlo y volver a escribirlo lo estropearía.
+      const antes = new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(a));
+      const lf = formatear(antes), despues = antes.includes("\r\n") ? lf.replaceAll("\n", "\r\n") : lf;
+      if (antes === despues) continue;
+      cambian++;
+      console.log(nombre(a));
+      if (!soloComprobar) writeFileSync(a, despues);
+    } catch (e) {
+      mal++;
+      if (e instanceof ErrorEnie) mostrarError(e.message, a, e.posicion.linea, e.posicion.columna, e.pista);
+      else console.error(`${nombre(a)}: ${e instanceof TypeError ? "no está en UTF-8" : (e as Error).message}`);
+    }
+  }
+  const cuantos = `${cambian} ${cambian === 1 ? "archivo" : "archivos"}`;
+  console.log(!cambian ? (mal ? "No he cambiado nada" : "Todo está en orden") : soloComprobar ? `Falta dar formato a ${cuantos}` : `He dado formato a ${cuantos}`);
+  return !mal && !(soloComprobar && cambian);
+}
+
 async function probar(ruta: string) {
-  const archivos = conPruebas(ruta);
+  const usaPruebas = (a: string) => /^\s*usar\b.*"ñ\/pruebas"/m.test(fuente(a)!.normalize("NFC"));
+  const archivos = statSync(ruta).isFile() ? [ruta] : programas(ruta).filter(usaPruebas);
   let bien = 0, mal = 0;
   for (const a of archivos) {
     console.log(nombre(a));
@@ -108,14 +134,15 @@ ${p.modulos.map((m, i) => `[${JSON.stringify(`m${i}:${m.id}`)}, function* ($, $m
   console.log(`Creado ${nombre(salida)}`);
 }
 
-const args = process.argv.slice(2);
-const orden = ["ejecutar", "revisar", "compilar", "probar"].includes(args[0]) ? args.shift()! : "ejecutar";
-if (orden === "probar") args[0] ??= ".";
+const args = process.argv.slice(2).filter((a) => a !== "--comprobar"), soloComprobar = process.argv.includes("--comprobar");
+const orden = ["ejecutar", "revisar", "compilar", "probar", "formatear"].includes(args[0]) ? args.shift()! : "ejecutar";
+if (orden === "probar" || orden === "formatear") args[0] ??= ".";
 if (!args.length || args[0] === "--ayuda" || args[0] === "--help") console.log(AYUDA);
 else {
   const entrada = resolve(args[0]);
   if (!existsSync(entrada)) { console.error(`Error: no encuentro el archivo ${args[0]}`); process.exit(1); }
   if (orden === "probar") await probar(entrada);
+  else if (orden === "formatear") { if (!ordenar(entrada, soloComprobar)) process.exitCode = 1; }
   else try {
     const p = compilar(entrada, entorno);
     if (orden === "revisar") console.log("Todo bien: no hay errores");

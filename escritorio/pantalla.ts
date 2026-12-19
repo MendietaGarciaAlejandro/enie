@@ -87,6 +87,7 @@ const ORDENES: Record<string, (dato?: string) => unknown> = {
   "guardar-como": () => guardar(true),
   ejecutar: () => editor.ejecutar(),
   parar: () => editor.parar(),
+  formato: () => editor.darFormato(),
   async cerrar() {
     if (!await seguro()) return;
     grabarSesion(sucio() ? { ruta } : undefined);

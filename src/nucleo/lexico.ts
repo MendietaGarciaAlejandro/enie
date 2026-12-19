@@ -10,6 +10,11 @@ export interface Token {
   /** Hay un salto de línea justo antes. */
   salto: boolean;
   partes?: ParteTexto[];
+  /** Dónde empieza y acaba en el código normalizado. */
+  inicio: number;
+  fin: number;
+  /** Lo que no se sabe hasta analizar la sintaxis; lo usa el formateador. */
+  papel?: "signo" | "angulo" | "operador" | "palabra" | "definido";
 }
 
 export const CLAVES = new Set([
@@ -30,8 +35,10 @@ export function sinTildes(s: string): string {
   return s.normalize("NFC").replace(/[áéíóúüÁÉÍÓÚÜ]/g, (c) => c.normalize("NFD")[0]);
 }
 
+export const normalizar = (fuente: string) => fuente.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").normalize("NFC");
+
 export function analizarLexico(fuente: string): Token[] {
-  const s = fuente.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").normalize("NFC");
+  const s = normalizar(fuente);
   const reNumero = /\d[\d_]*(\.\d[\d_]*)?([eE][+-]?\d+)?/y;
   const reNombre = /[\p{L}_][\p{L}\p{N}_]*/uy;
   let i = 0, linea = 1, inicioLinea = 0, salto = false;
@@ -105,9 +112,9 @@ export function analizarLexico(fuente: string): Token[] {
 
   function leer(): Token {
     saltarBlancos();
-    const p = pos(), antes = salto;
+    const p = pos(), antes = salto, inicio = i;
     salto = false;
-    const crear = (tipo: Token["tipo"], valor: string, original = valor): Token => ({ tipo, valor, original, pos: p, salto: antes });
+    const crear = (tipo: Token["tipo"], valor: string, original = valor): Token => ({ tipo, valor, original, pos: p, salto: antes, inicio, fin: i });
     if (i >= s.length) return crear("fin", "", "el final del archivo");
     const num = casar(reNumero);
     if (num) {

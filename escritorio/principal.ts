@@ -105,8 +105,8 @@ const menu: MenuItemConstructorOptions[] = [
       { role: "paste", label: "Pegar", accelerator: "CmdOrCtrl+V" }, { role: "selectAll", label: "Seleccionar todo", accelerator: "CmdOrCtrl+A" },
     ],
   },
-  // La página ya atiende estas dos teclas: aquí solo se muestran.
-  { label: "&Programa", submenu: [orden("Ejecutar", "CmdOrCtrl+Enter", "ejecutar", false), orden("Parar", "CmdOrCtrl+.", "parar", false)] },
+  // La página ya atiende estas teclas: aquí solo se muestran.
+  { label: "&Programa", submenu: [orden("Ejecutar", "CmdOrCtrl+Enter", "ejecutar", false), orden("Parar", "CmdOrCtrl+.", "parar", false), separador, orden("Dar formato", "Alt+Shift+F", "formato", false)] },
   {
     label: "&Ver", submenu: [
       { role: "zoomIn", label: "Acercar", accelerator: "CmdOrCtrl+Plus" }, { role: "zoomOut", label: "Alejar", accelerator: "CmdOrCtrl+-" }, { role: "resetZoom", label: "Tamaño normal", accelerator: "CmdOrCtrl+0" }, separador,

@@ -12,6 +12,13 @@ export function analizarSintaxis(fuente: string, nativo = false): Sent[] {
   return new Analizador(analizarLexico(fuente), nativo).programa();
 }
 
+/** Los tokens de un programa correcto, con el papel que hace cada uno. */
+export function tokensConPapel(fuente: string): Token[] {
+  const a = new Analizador(analizarLexico(fuente), false);
+  a.programa();
+  return a.tokens;
+}
+
 class Analizador {
   tokens: Token[];
   nativo: boolean;
@@ -31,6 +38,8 @@ class Analizador {
   /** Palabras como `y`, `como` o `de`, que también pueden ser nombres de variables. */
   esPalabra(v: string, t = this.t): boolean { return t.tipo === "nombre" && t.valor === v; }
   tomar(): Token { const t = this.t; if (t.tipo !== "fin") this.i++; return t; }
+  /** Anota el papel del token actual, para el formateador. */
+  papel(p: Token["papel"]): this { this.t.papel = p; return this; }
   si(v: string): boolean { if (this.es(v)) { this.i++; return true; } return false; }
   describir(t = this.t): string { return t.tipo === "fin" || t.tipo === "texto" ? t.original : `«${t.original}»`; }
   pedir(v: string, donde: string, pista?: string): Token {
@@ -127,7 +136,7 @@ class Analizador {
         case "repetir": {
           this.tomar();
           const veces = this.cabecera();
-          if (this.esPalabra("veces")) this.tomar();
+          if (this.esPalabra("veces")) this.papel("palabra").tomar();
           return { k: "repetir", pos, veces, cuerpo: this.bloque("el bucle") };
         }
         case "para": {
@@ -281,8 +290,8 @@ class Analizador {
   /** `operador` solo es especial delante de un símbolo: también puede ser el nombre de un campo. */
   esOperador(): boolean { return this.esPalabra("operador") && this.sig.tipo === "simbolo" && ![":", "(", ".", "="].includes(this.sig.valor); }
   operador(enEstructura = false): Funcion {
-    this.tomar();
-    const t = this.tomar(), pos = t.pos;
+    this.papel("palabra").tomar();
+    const t = this.papel("definido").tomar(), pos = t.pos;
     if (t.valor === "<" && !enEstructura) throw new ErrorEnie("El operador < solo se define dentro de la estructura", pos);
     if (!["+", "-", "*", "/", "%", "**", "<"].includes(t.valor)) {
       throw new ErrorEnie(`No se puede definir el operador ${t.valor}`, pos, [">", "<=", ">="].includes(t.valor) ? "Define solo <, y los demás salen de él" : "Se pueden definir +, -, *, /, %, ** y <");
@@ -394,7 +403,8 @@ class Analizador {
     }
     const literal = (): Expr => {
       const p = this.t.pos;
-      if (this.si("-")) {
+      if (this.es("-")) {
+        this.papel("signo").tomar();
         if (this.t.tipo !== "numero") throw new ErrorEnie(`Esperaba un número, pero encontré ${this.describir()}`, this.t.pos);
         return { k: "unario", pos: p, op: "-", expr: this.primaria() };
       }
@@ -416,13 +426,13 @@ class Analizador {
     if (this.t.tipo === "nombre") {
       do nombres.push(this.nombre("un nombre")); while (this.si(","));
       if (!this.esPalabra("de")) throw new ErrorEnie(`Esperaba «de» y el módulo, pero encontré ${this.describir()}`, this.t.pos, 'Por ejemplo: usar nota de "ñ/musica"');
-      this.tomar();
+      this.papel("palabra").tomar();
     }
     const m = this.t;
     if (m.tipo !== "texto" || !m.valor) throw new ErrorEnie("Esperaba el nombre de un módulo entre comillas", m.pos, 'Por ejemplo: usar "ñ/musica"');
     this.tomar();
     let alias: Nombre | undefined;
-    if (!nombres.length && this.esPalabra("como") && !this.t.salto) { this.tomar(); alias = this.nombre("un nombre"); }
+    if (!nombres.length && this.esPalabra("como") && !this.t.salto) { this.papel("palabra").tomar(); alias = this.nombre("un nombre"); }
     return { k: "usar", pos: m.pos, modulo: m.valor, alias, nombres: nombres.length ? nombres : undefined };
   }
 
@@ -440,9 +450,10 @@ class Analizador {
     let n = this.nombre("un tipo"), modulo: Nombre | undefined;
     if (this.si(".")) { modulo = n; n = this.nombre("un tipo"); }
     const r: TipoEscrito = { ...n, args: [], nulable: false, modulo };
-    if (this.si("<")) {
+    if (this.es("<")) {
+      this.papel("angulo").tomar();
       do r.args.push(this.tipo()); while (this.si(","));
-      this.pedir(">", "al final del tipo");
+      this.papel("angulo").pedir(">", "al final del tipo");
     }
     if (this.si("?")) r.nulable = true;
     return r;
@@ -460,13 +471,14 @@ class Analizador {
   /** `<T, U>`: tipos que se deciden al usar lo que se está definiendo. */
   genericos(): string[] {
     const r: string[] = [];
-    if (!this.si("<")) return r;
+    if (!this.es("<")) return r;
+    this.papel("angulo").tomar();
     do {
       const n = this.nombre("un tipo genérico");
       if (r.includes(n.nombre)) throw new ErrorEnie(`«${n.original}» está repetido`, n.pos);
       r.push(n.nombre);
     } while (this.si(","));
-    this.pedir(">", "después de los tipos genéricos");
+    this.papel("angulo").pedir(">", "después de los tipos genéricos");
     return r;
   }
   parametros(): Parametro[] {
@@ -498,6 +510,7 @@ class Analizador {
       const p = PRECEDENCIA[t.valor];
       if (p === undefined || p < min) return izq;
       if (t.salto && !this.parentesis && t.valor !== "??") return izq;
+      if (palabra) this.papel("operador");
       this.tomar();
       const der = this.binaria(t.valor === "**" ? p : p + 1);
       izq = t.valor === ".." || t.valor === "..<"
@@ -508,7 +521,7 @@ class Analizador {
   prefijo(): Expr {
     const pos = this.t.pos;
     if (this.si("no")) return { k: "unario", pos, op: "no", expr: this.binaria(3) };
-    if (this.si("-")) return { k: "unario", pos, op: "-", expr: this.binaria(10) };
+    if (this.es("-")) { this.papel("signo").tomar(); return { k: "unario", pos, op: "-", expr: this.binaria(10) }; }
     return this.sufijos(this.primaria());
   }
 
@@ -648,7 +661,7 @@ class Analizador {
         this.tomar();
         const cond = this.expr();
         if (!this.esPalabra("entonces")) throw new ErrorEnie(`Esperaba «entonces», pero encontré ${this.describir()}`, this.t.pos, "Como valor se escribe: si x > 0 entonces a sino b");
-        this.tomar();
+        this.papel("palabra").tomar();
         const siSi = this.expr();
         this.pedir("sino", "en este «si … entonces»");
         return { k: "elegir", pos, cond, siSi, siNo: this.expr() };

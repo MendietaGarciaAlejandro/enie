@@ -196,6 +196,14 @@ if (process.platform === "win32") paso("los botones de la ventana funcionan", as
   await app.principal.ev(`${VENTANAS}[0].restore()`);
 });
 
+paso("da formato al código y se puede deshacer", async () => {
+  await app.poner("si verdadero{\nmostrar( 1 )\n}");
+  await app.menu("Dar formato");
+  await hasta(async () => (await app.texto()) === "si verdadero {\n    mostrar(1)\n}\n", "que ordene el código");
+  await app.menu("Deshacer");
+  await hasta(async () => (await app.texto()) === "si verdadero{\nmostrar( 1 )\n}", "que lo deshaga");
+});
+
 paso("pregunta antes de cerrar con cambios, y cancelar no cierra", async () => {
   await app.poner("mostrar(1) // sin guardar");
   await app.responder("showMessageBox", { response: 2 });

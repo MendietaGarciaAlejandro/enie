@@ -7,16 +7,21 @@ import { Hilo } from "../src/ejecucion/hilos.ts";
 import { crearRuntime } from "../src/ejecucion/runtime.ts";
 import { compilar, type Programa } from "../src/nucleo/compilador.ts";
 import { ErroresCompilacion } from "../src/nucleo/errores.ts";
+import { formatear } from "../src/nucleo/formateador.ts";
 
 let pruebas: Prueba[] = [];
 const base: Record<string, Biblioteca> = { "ñ/pruebas": crearPruebas((p) => pruebas.push(p)), "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/datos": datos };
 
 export function preparar(fuente: string, libs = base, otros: Record<string, string> = {}, vigilar = false): Programa {
   const archivos: Record<string, string> = { principal: fuente, ...otros };
-  return compilar("principal", {
+  const p = compilar("principal", {
     leer: (id) => archivos[id], resolver: (_, r) => r,
     firmas: Object.fromEntries(Object.entries(libs).map(([n, b]) => [n, b.firmas])),
   }, { vigilar });
+  // De paso, todo programa correcto de las pruebas comprueba el formateador: no pierde nada y repetirlo no cambia nada.
+  const limpio = formatear(fuente);
+  if (formatear(limpio) !== limpio) throw new Error(`Dar formato dos veces no da lo mismo:\n${limpio}\n---\n${formatear(limpio)}`);
+  return p;
 }
 
 /** Ejecuta un programa y devuelve lo que muestra; si falla, añade `! línea: mensaje`. */

@@ -57,7 +57,7 @@ Es la prioridad actual. Las bibliotecas se apoyan en él, así que va primero.
 
 ### Herramientas
 - [x] Pruebas escritas en Ñ
-- [ ] Formateador de código
+- [x] Formateador de código
 - [ ] Extensión de VS Code: colores, errores y autocompletado
 - [ ] Referencia completa del lenguaje
 

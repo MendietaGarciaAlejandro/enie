@@ -5,7 +5,8 @@ import { cargar, ejecutarModulos, localizar, type Biblioteca } from "../src/ejec
 import { Hilo } from "../src/ejecucion/hilos.ts";
 import { crearRuntime } from "../src/ejecucion/runtime.ts";
 import { compilar, type Programa } from "../src/nucleo/compilador.ts";
-import { ErroresCompilacion } from "../src/nucleo/errores.ts";
+import { ErroresCompilacion, ErrorEnie } from "../src/nucleo/errores.ts";
+import { formatear } from "../src/nucleo/formateador.ts";
 import { CLAVES, sinTildes } from "../src/nucleo/lexico.ts";
 import { Audio } from "./audio.ts";
 import { EJEMPLOS } from "./ejemplos.ts";
@@ -179,7 +180,27 @@ function parar() { suelto?.cancelar(); motor.parar(); audio.callar(); }
 
 $("tocar").onclick = ejecutar;
 $("parar").onclick = parar;
+function darFormato() {
+  const antes = codigo.value, hasta = antes.slice(0, codigo.selectionStart).split("\n");
+  let despues: string;
+  lineasMal.clear();
+  try { despues = formatear(antes); } catch (e) {
+    salida.replaceChildren();
+    if (e instanceof ErrorEnie) mostrarError(e.message, e.posicion.linea, e.posicion.columna, e.pista);
+    else mostrarError((e as Error).message);
+    return;
+  }
+  if (antes === despues) { pintar(); codigo.focus(); return; }
+  codigo.focus();
+  codigo.select();
+  insertar(despues);
+  // El cursor vuelve a la misma línea, al final de lo que tenía delante.
+  const linea = despues.split("\n")[hasta.length - 1] ?? "";
+  irA(hasta.length, Math.min(linea.length, /^\s*/.exec(linea)![0].length + hasta.at(-1)!.trimStart().length) + 1);
+}
+$("formato").onclick = darFormato;
 addEventListener("keydown", (e) => {
+  if (e.altKey && e.shiftKey && e.code === "KeyF") { e.preventDefault(); darFormato(); return; }
   if (!e.ctrlKey && !e.metaKey) return;
   if (e.key === "Enter") { e.preventDefault(); ejecutar(); }
   if (e.key === ".") { e.preventDefault(); parar(); }
@@ -313,7 +334,7 @@ export const editor = {
     pintar();
   },
   renombrar(id: string) { entrada = id; },
-  ejecutar, parar, mostrarError,
+  ejecutar, parar, darFormato, mostrarError,
 };
 export function iniciar(p: Plataforma, cambiar: () => void): void {
   plataforma = p;

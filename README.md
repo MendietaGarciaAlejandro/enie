@@ -25,6 +25,7 @@ npm run web                                   editor musical en http://localhost
 node src/cli.ts ejemplos/hola.enie            ejecutar un programa
 node src/cli.ts revisar ejemplos/hola.enie    buscar errores sin ejecutar
 node src/cli.ts probar ejemplos               pasar las pruebas que haya en una carpeta
+node src/cli.ts formatear ejemplos            ordenar el código; con --comprobar no cambia nada
 node src/cli.ts compilar ejemplos/hola.enie   crear un .mjs que funciona con Node, sin Ñ
 npm run escritorio                            app de escritorio
 npm run escritorio:instalador                 la app para este sistema, en instaladores/
@@ -159,7 +160,7 @@ mostrar(paso[0])
 // Separar un valor en varias variables: tuplas, listas y estructuras.
 constante (tono, duración) = paso
 constante [primera, ...demás] = [1, 2, 3]
-constante {x, y: altura} = Vector(4, 5)
+constante { x, y: altura } = Vector(4, 5)
 para (clave, valor) en edades.pares() { mostrar(clave, valor) }
 variable a = 1
 variable b = 2
