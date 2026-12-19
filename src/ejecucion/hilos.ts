@@ -1,0 +1,76 @@
+import { ErrorEjecucion } from "./errores.ts";
+
+export type Gen = Generator<unknown, unknown, unknown>;
+
+/** Algo por lo que un hilo puede esperar. Cada biblioteca define las suyas (un pulso, un tiempo…). */
+export interface Espera {
+  suscribir(hilo: Hilo, seguir: (valor?: unknown) => void, fallar: (error: unknown) => void): void;
+}
+export const esEspera = (v: unknown): v is Espera => typeof (v as Espera | null)?.suscribir === "function";
+
+const LIMITE_MS = 2000;
+let inicioTramo = 0, cuenta = 0;
+
+/** Se llama en cada vuelta de los bucles vigilados. */
+export function pulso(): void {
+  if ((++cuenta & 255) === 0 && performance.now() - inicioTramo > LIMITE_MS) {
+    throw new ErrorEjecucion("Este bucle lleva demasiado tiempo sin pausa y bloquearía el programa");
+  }
+}
+
+/** Un hilo de Ñ: una función que puede pausarse y seguir después. Nunca corren dos a la vez. */
+export class Hilo {
+  static actual: Hilo | undefined;
+  /** Datos de las bibliotecas. Un hilo hereda los de quien lo lanzó. */
+  datos: Record<symbol, unknown>;
+  cancelado = false;
+  terminado = false;
+  readonly fin: Promise<unknown>;
+  private gen: Gen;
+  private activo = false;
+  private resolver!: (v: unknown) => void;
+  private rechazar!: (e: unknown) => void;
+
+  constructor(gen: Gen, datos: Record<symbol, unknown> = Hilo.actual?.datos ?? {}) {
+    this.gen = gen;
+    this.datos = { ...datos };
+    this.fin = new Promise((a, b) => { this.resolver = a; this.rechazar = b; });
+  }
+
+  iniciar(): this { this.avanzar("next"); return this; }
+
+  cancelar(): void {
+    if (this.cancelado || this.terminado) return;
+    this.cancelado = true;
+    if (!this.activo) this.cerrar();
+  }
+  private cerrar() {
+    this.terminado = true;
+    try { this.gen.return(undefined); } catch { /* ya no importa */ }
+    this.resolver(null);
+  }
+
+  private avanzar(modo: "next" | "throw", valor?: unknown) {
+    if (this.terminado) return;
+    const previo = Hilo.actual, tramo = inicioTramo;
+    Hilo.actual = this;
+    this.activo = true;
+    inicioTramo = performance.now();
+    let r: IteratorResult<unknown>;
+    try { r = this.gen[modo](valor); } catch (e) {
+      this.terminado = true;
+      this.rechazar(e);
+      return;
+    } finally {
+      Hilo.actual = previo;
+      this.activo = false;
+      inicioTramo = tramo;
+    }
+    if (r.done) { this.terminado = true; this.resolver(r.value ?? null); return; }
+    if (this.cancelado) { this.cerrar(); return; }
+    let usado = false;
+    const una = (modo: "next" | "throw") => (v?: unknown) => { if (!usado) { usado = true; this.avanzar(modo, v); } };
+    if (esEspera(r.value)) r.value.suscribir(this, una("next"), una("throw"));
+    else Promise.resolve(r.value).then(una("next"), una("throw"));
+  }
+}

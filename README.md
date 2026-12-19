@@ -1,0 +1,179 @@
+# Ñ
+
+Lenguaje de programación de propósito general con sintaxis en español. Se traduce a JavaScript, así que el mismo lenguaje sirve para el navegador y para el ordenador. La música en directo es una biblioteca, no una parte especial del lenguaje.
+
+```
+usar "ñ/música"
+
+en_vivo "batería" {
+    tocar(bombo)
+    esperar(1)
+    tocar(caja)
+    esperar(1)
+}
+```
+
+## Empezar
+
+Necesitas Node 24 o posterior.
+
+```
+npm install
+npm run web                                   editor musical en http://localhost:4321
+node src/cli.ts ejemplos/hola.enie            ejecutar un programa
+node src/cli.ts revisar ejemplos/hola.enie    buscar errores sin ejecutar
+node src/cli.ts compilar ejemplos/hola.enie   crear un .mjs que funciona con Node, sin Ñ
+npm run escritorio                            app de escritorio
+npm run escritorio:instalador                 instalador para este sistema, en instaladores/
+npm run web:construir                         página estática en sitio/
+npm run pruebas
+```
+
+En la terminal, la música se escribe en lugar de sonar.
+
+## App de escritorio
+
+Es el mismo editor, con archivos `.enie` y todos los módulos. Las rutas de un programa se cuentan desde su carpeta. Si se cierra de golpe, recupera lo que no habías guardado.
+
+Cada instalador se crea en su propio sistema: `.exe` en Windows, `.dmg` en Mac y `.AppImage` en Linux. No están firmados, así que Windows y Mac avisan al abrirlos.
+
+Un programa de Ñ tiene en la app los mismos permisos que tú: no ejecutes los de alguien en quien no confíes.
+
+## El lenguaje
+
+```
+// Variables y constantes. El tipo se deduce, o se escribe.
+variable contador = 0
+constante nombre: Texto = "Ñ"
+contador += 1
+
+// Funciones, con valores por defecto y argumentos con nombre.
+función saludar(nombre: Texto, veces: Número = 1): Texto {
+    devolver "¡Hola, {nombre}! ".repetido(veces)
+}
+mostrar(saludar("Ana", veces: 2))
+constante doble = x => x * 2
+
+// Condiciones y bucles. Los operadores lógicos son y, o, no.
+si contador > 0 y no (nombre == "") { mostrar("sí") }
+sino si contador == 0 { mostrar("cero") }
+sino { mostrar("no") }
+constante signo = si contador < 0 entonces "-" sino "+"
+
+para i en 1..3 { mostrar(i) }              // 1, 2, 3 (con ..< se excluye el final)
+para i, x en ["a", "b"] { mostrar(i, x) }  // posición y valor
+repetir 2 veces { mostrar("otra") }
+mientras contador < 5 { contador += 1 }    // romper, continuar
+
+// Listas (desde 0) y mapas.
+constante notas = [7, 9, 5]
+mostrar(notas[0], notas.filtrar(n => n > 6).mapear(n => n + 1).sumar())
+constante edades: Mapa<Número> = { Ana: 31 }
+mostrar(edades["Ana"], edades.obtener("Luis") ?? 0)
+
+// Estructuras.
+estructura Factura {
+    cliente: Texto
+    base: Decimal
+    pagada: Lógico = falso
+
+    función total(): Decimal { devolver (este.base * 1.21).redondear(2) }
+}
+mostrar(Factura("Ana", 19.99).total())
+
+// Errores.
+intentar { lanzar "No hay stock" }
+capturar e { mostrar(e.mensaje) }
+```
+
+Detalles que conviene saber:
+
+- **Tildes:** no distinguen nombres (`función` y `funcion` son lo mismo). La ñ sí: `año` y `ano` son distintos.
+- **Decimal:** es exacto, para dinero. No se mezcla con `Numero` sin convertirlo, salvo que el número esté escrito en el código.
+- **Nulos:** solo un tipo con `?` admite `nulo`, y hay que comprobarlo antes de usarlo.
+- **Pausas:** `esperar`, `dormir` o una promesa de JavaScript detienen la función sin escribir nada especial. El compilador deduce qué funciones se pausan.
+- **Bloques:** `f(x) { … }` pasa el bloque a `f` como último argumento. Así está hecho `en_vivo`.
+- **`Cualquiera`:** desactiva la comprobación de tipos. Al pasar a un tipo concreto, el valor se comprueba al ejecutar.
+
+## Módulos
+
+La app de escritorio y la orden `enie` los tienen todos; el navegador, solo algunos.
+
+| Módulo | Contenido | Navegador |
+|---|---|---|
+| `ñ/musica` | `nota`, `tocar`, `con_efecto`, `esperar`, `tempo`, `en_vivo`, `vuelta`, `elegir`, `acorde`, `escala` | sí |
+| `ñ/matematicas` | `PI`, `raiz`, `seno`, `minimo`, `maximo`, `azar`, `azar_entero`… | sí |
+| `ñ/tiempo` | `dormir`, `ahora`, `hoy`, `hilo` | sí |
+| `ñ/archivos` | `leer`, `escribir`, `existe` | no |
+| `ñ/datos` | SQLite: `abrir`, `consultar`, `ejecutar`, `transaccion` | no |
+
+```
+usar "ñ/musica"                  // todo
+usar "ñ/musica" como m           // m.nota(…)
+usar nota, Do4 de "ñ/musica"     // solo eso
+usar "./clientes"                // tu archivo clientes.enie: lo marcado con «exportar»
+usar "js:node:os" como os        // cualquier módulo de JavaScript o de npm
+usar "js" como js                // js.document, js.Date…
+```
+
+En `ñ/datos`, los valores entre llaves de una consulta viajan aparte del SQL, así que no hay inyección posible. El compilador rechaza las consultas hechas juntando textos.
+
+## Música
+
+El tiempo va en pulsos. Cada `en_vivo` tiene su propio reloj, que solo avanza con `esperar`.
+
+Al volver a ejecutar sin parar la música:
+
+- los bucles que ya sonaban cambian al empezar su siguiente vuelta;
+- los nuevos entran en el siguiente compás;
+- los borrados terminan su vuelta y se van;
+- si una versión nueva falla, vuelve la anterior.
+
+Las notas van de `Do0` a `Si8`, con `s` para sostenido y `b` para bemol (`Fa3s`, `Si4b`). Son números MIDI: `Do4 + 12` es `Do5`.
+
+Sintetizadores: `seno`, `triangulo`, `cuadrada`, `sierra`, `bajo`, `campana`. Percusión: `bombo`, `caja`, `charles`, `charles_abierto`, `palmas`, `tom`, `aro`, `cencerro`, `platillo`.
+
+### Sonidos propios
+
+Arrastra archivos de audio al editor. Se guardan en ese navegador y se tocan por su nombre: `Mi Loop.wav` es `"mi_loop"`. Si se llama como uno de fábrica, lo sustituye.
+
+```
+tocar("mi_loop")
+tocar("mi_loop", velocidad: -1)            // al revés; 2 es el doble de rápido y de agudo
+tocar("mi_loop", desde: 0.5, hasta: 0.75)  // solo un trozo
+tocar("mi_loop", pulsos: 4)                // ajustado para durar 4 pulsos (cambia el tono)
+esperar(pulsos_de("mi_loop"))              // lo que dura
+```
+
+### Efectos
+
+```
+con_efecto("eco", 0.6, pulsos: 0.5) {
+    nota(Do4)
+    esperar(1)
+}
+```
+
+El primer número es la cantidad, de 0 a 1. Con `mezcla` se elige cuánto se oye el efecto frente al sonido original. Los bloques se pueden anidar o poner alrededor de un `en_vivo`.
+
+| Efecto | Qué cambia la cantidad |
+|---|---|
+| `eco` | cuántas veces se repite (`pulsos`: cada cuánto) |
+| `reverberacion` | el tamaño de la sala |
+| `paso_bajo`, `paso_alto` | cuántos agudos o graves quita |
+| `distorsion` | la suciedad |
+| `coro` | la anchura |
+| `tremolo` | la profundidad (`pulsos`: cada cuánto) |
+
+## Por dentro
+
+```
+src/nucleo       léxico → sintaxis → comprobador de tipos → generador de JavaScript
+src/ejecucion    lo que necesita un programa en marcha: hilos, Decimal, operaciones
+src/biblioteca   los módulos ñ/…: sus firmas se escriben en Ñ y su código en TypeScript
+src/cli.ts       la orden enie
+web              el editor en vivo (editor.ts) y su versión web (app.ts)
+escritorio       la app: principal.ts (ventana, menús) y pantalla.ts (archivos, sesión)
+```
+
+Las funciones que pueden pausarse se traducen a generadores; las demás, a funciones normales, que son más rápidas.

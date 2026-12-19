@@ -1,0 +1,15 @@
+usar "ñ/música"
+
+tempo(120)
+
+en_vivo "batería" {
+    tocar(bombo)
+    esperar(1)
+    tocar(caja)
+    esperar(1)
+}
+
+en_vivo "melodía" {
+    nota(elegir([Do4, Mi4, Sol4]), duración: 0.5)
+    esperar(0.5)
+}

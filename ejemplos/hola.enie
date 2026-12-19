@@ -1,0 +1,26 @@
+función saludar(nombre: Texto) {
+    si nombre == "" { mostrar("Hola, mundo") }
+    sino { mostrar("Hola, {nombre}") }
+}
+
+saludar("")
+saludar("Ñ")
+
+// Las tildes no distinguen nombres: función = funcion, número = numero.
+función factorial(número: Número): Número {
+    devolver si número < 2 entonces 1 sino número * factorial(numero - 1)
+}
+para i en 1..5 {
+    mostrar("{i}! = {factorial(i)}")
+}
+
+constante edades: Mapa<Número> = { Ana: 31, Íñigo: 27 }
+para nombre, edad en edades {
+    mostrar("{nombre} tiene {edad} años")
+}
+
+intentar {
+    lanzar "algo salió mal"
+} capturar e {
+    mostrar("Capturado: {e.mensaje}")
+}

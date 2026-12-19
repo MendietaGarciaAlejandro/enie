@@ -1,0 +1,38 @@
+// Un trocito de ERP: facturas con dinero exacto y base de datos.
+usar "ñ/datos"
+
+estructura Factura {
+    cliente: Texto
+    base: Decimal
+    pagada: Lógico = falso
+
+    función total(): Decimal {
+        devolver (este.base * 1.21).redondear(2)
+    }
+}
+
+función pendientes(bd: Conexión): Lista<Factura> {
+    devolver bd.consultar("SELECT cliente, base, pagada FROM facturas WHERE pagada = {falso} ORDER BY cliente")
+}
+
+constante bd = abrir(":memoria:")
+bd.ejecutar("CREATE TABLE facturas (cliente TEXT, base TEXT, pagada INTEGER)")
+
+constante nuevas = [
+    Factura("Librería Ñandú", 120.50),
+    Factura("O'Donnell; DROP TABLE facturas", 19.99),
+    Factura(cliente: "Peña e Hijos", base: 300, pagada: verdadero),
+]
+
+// O se guardan todas, o ninguna.
+bd.transacción() {
+    para f en nuevas {
+        bd.ejecutar("INSERT INTO facturas VALUES ({f.cliente}, {f.base}, {f.pagada})")
+    }
+}
+
+constante lista = pendientes(bd)
+para f en lista {
+    mostrar("{f.cliente.rellenar(32)} {f.total()} €")
+}
+mostrar("Por cobrar: {lista.mapear(f => f.total()).sumar()} €")

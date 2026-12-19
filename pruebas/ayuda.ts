@@ -1,0 +1,62 @@
+import { matematicas, tiempo } from "../src/biblioteca/comun.ts";
+import { crearMusica, MotorMusical, MUESTRAS, type Efecto } from "../src/biblioteca/musica.ts";
+import { datos } from "../src/biblioteca/servidor.ts";
+import { cargar, ejecutarModulos, localizar, type Biblioteca } from "../src/ejecucion/ejecutor.ts";
+import { Hilo } from "../src/ejecucion/hilos.ts";
+import { crearRuntime } from "../src/ejecucion/runtime.ts";
+import { compilar, type Programa } from "../src/nucleo/compilador.ts";
+import { ErroresCompilacion } from "../src/nucleo/errores.ts";
+
+const base: Record<string, Biblioteca> = { "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/datos": datos };
+
+export function preparar(fuente: string, libs = base, otros: Record<string, string> = {}, vigilar = false): Programa {
+  const archivos: Record<string, string> = { principal: fuente, ...otros };
+  return compilar("principal", {
+    leer: (id) => archivos[id], resolver: (_, r) => r,
+    firmas: Object.fromEntries(Object.entries(libs).map(([n, b]) => [n, b.firmas])),
+  }, { vigilar });
+}
+
+/** Ejecuta un programa y devuelve lo que muestra; si falla, añade `! línea: mensaje`. */
+export async function correr(fuente: string, otros?: Record<string, string>, vigilar?: boolean): Promise<string[]> {
+  const p = preparar(fuente, base, otros, vigilar), sale: string[] = [];
+  const anotar = (e: unknown) => { const l = localizar(e, p); sale.push(`! ${l.linea}: ${l.mensaje}`); };
+  const $ = crearRuntime({ escribir: (l) => sale.push(l), fallar: anotar });
+  try { await new Hilo(ejecutarModulos($, cargar(p), base, { js: globalThis })).iniciar().fin; } catch (e) { anotar(e); }
+  return sale;
+}
+
+export function errores(fuente: string, otros?: Record<string, string>): string[] {
+  try { preparar(fuente, base, otros); return []; } catch (e) {
+    if (!(e instanceof ErroresCompilacion)) throw e;
+    return e.errores.map((x) => `${x.posicion.linea}: ${x.message}${x.pista ? ` | ${x.pista}` : ""}`);
+  }
+}
+
+/** Escenario con un reloj manual: avanza la música sin esperar de verdad. */
+export function escenario() {
+  let t = 0;
+  const sonidos: string[] = [], fallos: string[] = [], anotar = (c: number, s: string) => sonidos.push(`${+(c - 0.1).toFixed(3)} ${s}`);
+  const con = (es: Efecto[]) => es.map((x) => ` +${x.nombre}`).join("");
+  const duraciones: Record<string, number> = { ...Object.fromEntries(MUESTRAS.map((m) => [m, 0.5])), loop: 4 };
+  const motor = new MotorMusical({
+    ahora: () => t, nota: (c, tono, _d, _v, _s, es) => anotar(c, tono + con(es)),
+    golpe: (c, m, g) => anotar(c, m + (g.velocidad === 1 ? "" : ` x${+g.velocidad.toFixed(3)}`) + con(g.efectos)),
+    duracion: (m) => duraciones[m], muestras: () => Object.keys(duraciones),
+  }, { anticipo: 0.1, alFallar: (b, e, sigue) => fallos.push(`${b}: ${localizar(e, { modulos: [] } as never).mensaje}${sigue ? " (sigue)" : ""}`) });
+  const libs = { ...base, "ñ/musica": crearMusica(() => motor) };
+  return {
+    motor, sonidos, fallos,
+    evaluar(fuente: string) {
+      const $ = crearRuntime({ escribir: () => {}, fallar: (e) => fallos.push(String(e)) });
+      motor.evaluar(ejecutarModulos($, cargar(preparar(`usar "ñ/musica"\n${fuente}`, libs, {}, true)), libs, {})).catch((e) => fallos.push(e.message));
+    },
+    /** Avanza hasta el segundo indicado y devuelve lo que ha sonado. */
+    async hasta(fin: number): Promise<string[]> {
+      while (t < fin - 1e-9) { t = Math.min(fin, t + 0.02); motor.tic(); await null; await null; await null; }
+      await new Promise((r) => setImmediate(r));
+      return sonidos.splice(0);
+    },
+    saltar(s: number) { t += s; },
+  };
+}

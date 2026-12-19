@@ -1,0 +1,230 @@
+import type { Expr, Funcion, Llamada, Sent } from "./arbol.ts";
+import type { InfoFuncion, Tipo } from "./tipos.ts";
+
+export interface Opciones {
+  /** Corta los bucles que bloquean el programa (para el editor en vivo). */
+  vigilar?: boolean;
+}
+export interface CodigoModulo {
+  codigo: string;
+  /** Línea de Ñ de cada línea de JavaScript (la primera es la 0). */
+  lineas: number[];
+}
+
+/**
+ * Escribe el JavaScript de un módulo ya comprobado: el cuerpo de una función generadora
+ * que recibe `$` (el runtime) y `$m` (para obtener otros módulos).
+ *
+ * Las funciones que se pausan son generadoras; las demás, funciones normales.
+ */
+export function generar(programa: Sent[], opciones: Opciones = {}): CodigoModulo {
+  const g = new Generador(opciones);
+  let s = g.sentencias(programa);
+  const exporta: string[] = [];
+  for (const x of programa) if ("exportar" in x && x.exportar) exporta.push(x.sim!.js);
+  s += `return { ${exporta.join(", ")} };\n`;
+
+  const lineas: number[] = [];
+  let actual = 1;
+  const codigo = s.split("\n").map((l) => {
+    const limpia = l.replace(/\u0001(\d+)\u0001/g, (_, n) => { actual = Number(n); return ""; });
+    lineas.push(actual);
+    return limpia;
+  }).join("\n");
+  return { codigo, lineas };
+}
+
+const PRIMITIVOS = new Set(["numero", "texto", "logico"]);
+const OPERACIONES: Record<string, string> = { "+": "sumar", "-": "restar", "*": "multiplicar", "/": "dividir", "%": "resto", "**": "elevar" };
+const txt = (s: string) => JSON.stringify(s);
+/** `constructor` es una palabra normal en español, pero no en una clase de JavaScript. */
+export const nombreMetodo = (n: string) => (n === "constructor" ? "constructor$" : n);
+
+class Generador {
+  opciones: Opciones;
+  constructor(opciones: Opciones) { this.opciones = opciones; }
+
+  sentencias(ss: Sent[]): string {
+    // Las clases de JavaScript no se pueden usar antes de definirlas.
+    const orden = (s: Sent) => (s.k === "usar" ? 0 : s.k === "estructura" ? 1 : 2);
+    return ss.toSorted((a, b) => orden(a) - orden(b)).map((s) => `\u0001${s.pos.linea}\u0001${this.sentencia(s)}\n`).join("");
+  }
+  bloque(ss: Sent[], antes = ""): string { return `{\n${antes}${this.sentencias(ss)}}`; }
+  bucle(ss: Sent[], antes = ""): string { return this.bloque(ss, (this.opciones.vigilar ? "$.pulso();\n" : "") + antes); }
+
+  sentencia(s: Sent): string {
+    switch (s.k) {
+      case "usar": return `const ${s.js} = $m(${txt(s.id!)});`;
+      case "declarar": return `${s.constante ? "const" : "let"} ${s.sim!.js} = ${this.expr(s.valor)};`;
+      case "expresion": return `${this.expr(s.expr)};`;
+      case "definir": return this.funcion(s.fn, s.sim!.js);
+      case "estructura": return this.estructura(s);
+      case "si": return `if (${this.expr(s.cond)}) ${this.bloque(s.siSi)}${s.siNo ? ` else ${this.bloque(s.siNo)}` : ""}`;
+      case "mientras": return `while (${this.expr(s.cond)}) ${this.bucle(s.cuerpo)}`;
+      case "repetir": return `for (let $i = 0, $n = ${this.expr(s.veces)}; $i < $n; $i++) ${this.bucle(s.cuerpo)}`;
+      case "para": {
+        const v = s.vars.map((x) => x.sim!.js);
+        if (v.length === 2) return `for (const [${v.join(", ")}] of $.pares(${this.expr(s.en)})) ${this.bucle(s.cuerpo)}`;
+        if (s.en.k === "rango" && !s.en.conv) {
+          return `for (let ${v[0]} = ${this.expr(s.en.desde)}, $h = ${this.expr(s.en.hasta)}; ${v[0]} ${s.en.excluye ? "<" : "<="} $h; ${v[0]}++) ${this.bucle(s.cuerpo)}`;
+        }
+        return `for (const ${v[0]} of $.recorrer(${this.expr(s.en)})) ${this.bucle(s.cuerpo)}`;
+      }
+      case "devolver": return s.valor ? `return ${this.expr(s.valor)};` : "return null;";
+      case "romper": return "break;";
+      case "continuar": return "continue;";
+      case "lanzar": return `throw $.error(${this.expr(s.valor)});`;
+      case "intentar": {
+        let r = `try ${this.bloque(s.cuerpo)}`;
+        if (s.captura) r += ` catch ($e) ${this.bloque(s.captura, s.error ? `const ${s.error.sim!.js} = $.capturar($e);\n` : "")}`;
+        if (s.finalmente) r += ` finally ${this.bloque(s.finalmente)}`;
+        return r;
+      }
+      case "asignar": return this.asignar(s);
+    }
+  }
+
+  asignar(s: Extract<Sent, { k: "asignar" }>): string {
+    const d = s.destino;
+    if (d.k === "nombre") return `${d.sim!.js} = ${this.expr(s.suma ?? s.valor)};`;
+    if (d.k !== "miembro" && d.k !== "indice") throw new Error("destino no válido");
+    // El objeto se calcula una sola vez, aunque se lea y se escriba.
+    const obj: Expr = { k: "nombre", pos: d.pos, nombre: "$o", original: "$o", tipo: d.obj.tipo, sim: { js: "$o" } as never };
+    const antes = `const $o = ${this.expr(d.obj)}`;
+    if (d.k === "miembro") {
+      if (s.suma?.k === "binario") s.suma.izq = { ...d, obj };
+      const v = this.expr(s.suma ?? s.valor);
+      return `{ ${antes}; ${d.obj.tipo!.c === "cualquiera" ? `$.ponerMiembro($o, ${this.claves(d)}, ${v})` : `$o.${d.nombre} = ${v}`}; }`;
+    }
+    const indice: Expr = { k: "nombre", pos: d.pos, nombre: "$x", original: "$x", tipo: d.indice.tipo, sim: { js: "$x" } as never };
+    if (s.suma?.k === "binario") s.suma.izq = { ...d, obj, indice };
+    return `{ ${antes}, $x = ${this.expr(d.indice)}; $.poner($o, $x, ${this.expr(s.suma ?? s.valor)}); }`;
+  }
+
+  estructura(s: Extract<Sent, { k: "estructura" }>): string {
+    const def = s.def!;
+    const campos = def.campos.map((c) => `[${txt(c.nombre)}, ${txt(c.original)}, ${this.forma(c.tipo)}, ${c.opcional}]`);
+    const params = s.campos.map((c, i) => `$${i}${c.defecto ? ` = ${this.expr(c.defecto)}` : ""}`);
+    const metodos = s.metodos.map((m) => `${this.funcion(m, nombreMetodo(m.nombre!), true)}\n`).join("");
+    return `class ${s.sim!.js} {
+static $nombre = ${txt(s.original)};
+static $campos = [${campos.join(", ")}];
+constructor(${params.join(", ")}) {
+${s.campos.map((c, i) => `this.${c.nombre} = $${i};\n`).join("")}}
+${metodos}}
+$.registrar(${txt(def.id)}, ${s.sim!.js});`;
+  }
+
+  funcion(f: Funcion, nombre: string, metodo = false): string {
+    const params = f.params.map((p) => `${p.sim!.js}${p.defecto ? ` = ${this.expr(p.defecto)}` : ""}`).join(", ");
+    const pausa = f.info!.suspende;
+    const este = metodo ? "const $este = this;\n" : "";
+    if (metodo) return `${pausa ? "*" : ""}${nombre}(${params}) ${this.bloque(f.cuerpo!, este)}`;
+    if (!nombre && !pausa) return `((${params}) => ${this.bloque(f.cuerpo!)})`;
+    return nombre ? `function${pausa ? "*" : ""} ${nombre}(${params}) ${this.bloque(f.cuerpo!)}` : `(function* (${params}) ${this.bloque(f.cuerpo!)})`;
+  }
+
+  /** Descripción de un tipo para comprobar valores al ejecutar. */
+  forma(t: Tipo): string {
+    switch (t.c) {
+      case "numero": case "texto": case "logico": case "decimal": case "nulo": return txt(t.c);
+      case "lista": case "mapa": case "nulable": return `[${txt(t.c)}, ${this.forma(t.de)}]`;
+      case "estructura": return t.def.nativa ? "null" : txt(`#${t.def.id}`);
+      default: return "null";
+    }
+  }
+
+  // ── Expresiones ──────────────────────────────────────────────
+
+  expr(e: Expr): string {
+    if (e.conv?.c === "decimal") return `$.dec(${txt(e.k === "unario" && e.expr.k === "numero" ? `-${e.expr.valor}` : (e as { valor: string }).valor)})`;
+    if (e.conv?.c === "sql" && e.k === "texto") {
+      const textos: string[] = [""], valores: string[] = [];
+      for (const p of e.partes) {
+        if (typeof p === "string") textos[textos.length - 1] += p;
+        else { valores.push(this.expr(p)); textos.push(""); }
+      }
+      return `$.sql([${textos.map(txt).join(", ")}], [${valores.join(", ")}])`;
+    }
+    const s = this.base(e);
+    return e.conv?.c === "comprobar" ? `$.a(${s}, ${this.forma(e.conv.a)})` : s;
+  }
+
+  claves(e: { nombre: string; original: string }): string { return `${txt(e.nombre)}, ${txt(e.original)}`; }
+
+  base(e: Expr): string {
+    switch (e.k) {
+      case "numero": return String(Number(e.valor));
+      case "logico": return String(e.valor);
+      case "nulo": return "null";
+      case "este": return "$este";
+      case "nombre": return e.sim!.js;
+      case "texto": {
+        const p = e.partes.map((x) => (typeof x === "string" ? txt(x) : x.tipo!.c === "texto" ? this.expr(x) : `$.aTexto(${this.expr(x)})`));
+        return p.length === 1 ? p[0] : `(${p.join(" + ")})`;
+      }
+      case "lista": return `[${e.elementos.map((x) => this.expr(x)).join(", ")}]`;
+      case "mapa": return `$.mapa([${e.pares.map((p) => `[${txt(p.clave)}, ${this.expr(p.valor)}]`).join(", ")}])`;
+      case "unario":
+        if (e.op === "no") return `(!${this.expr(e.expr)})`;
+        return e.expr.tipo!.c === "numero" ? `(-${this.expr(e.expr)})` : `$.negar(${this.expr(e.expr)})`;
+      case "binario": return this.binario(e);
+      case "rango": return `$.rango(${this.expr(e.desde)}, ${this.expr(e.hasta)}, ${e.excluye})`;
+      case "elegir": return `(${this.expr(e.cond)} ? ${this.expr(e.siSi)} : ${this.expr(e.siNo)})`;
+      case "miembro": {
+        const t = e.obj.tipo!;
+        if (t.c === "modulo") return e.sim!.js;
+        if (t.c === "cualquiera") return `$.miembro(${this.expr(e.obj)}, ${this.claves(e)})`;
+        return `${this.expr(e.obj)}.${e.nombre}`;
+      }
+      case "indice": return `$.indice(${this.expr(e.obj)}, ${this.expr(e.indice)})`;
+      case "funcion": return this.funcion(e, "");
+      case "llamada": return this.llamada(e);
+    }
+  }
+
+  binario(e: Extract<Expr, { k: "binario" }>): string {
+    const a = this.expr(e.izq), b = this.expr(e.der);
+    const ta = e.izq.conv ? undefined : e.izq.tipo!.c, tb = e.der.conv ? undefined : e.der.tipo!.c;
+    const iguales = ta !== undefined && ta === tb;
+    switch (e.op) {
+      case "y": return `(${a} && ${b})`;
+      case "o": return `(${a} || ${b})`;
+      case "??": return `(${a} ?? ${b})`;
+      case "==": case "!=": {
+        const no = e.op === "!=";
+        if (ta === "nulo" || tb === "nulo") return `(${a} ${e.op} ${b})`;
+        if (iguales && PRIMITIVOS.has(ta)) return `(${a} ${e.op}= ${b})`;
+        return `${no ? "(!" : ""}$.igual(${a}, ${b})${no ? ")" : ""}`;
+      }
+      case "<": case ">": case "<=": case ">=":
+        return iguales && ta === "numero" ? `(${a} ${e.op} ${b})` : `($.comparar(${a}, ${b}) ${e.op} 0)`;
+    }
+    const directo = iguales && ((ta === "numero" && e.op !== "/" && e.op !== "%") || (ta === "texto" && e.op === "+"));
+    if (!directo) return `$.${OPERACIONES[e.op]}(${a}, ${b})`;
+    return `(${a} ${e.op} ${b})`;
+  }
+
+  llamada(e: Llamada): string {
+    const p = e.plan!;
+    const args = p.args.map((a) => (a ? this.expr(a) : "undefined"));
+    const pausar = (info: InfoFuncion, s: string) => (!info.suspende ? s : info.nativa ? `(yield* $.esperar(${s}))` : `(yield* ${s})`);
+    switch (p.c) {
+      case "funcion": return pausar(p.info, `${this.expr(e.fn)}(${args.join(", ")})`);
+      case "metodo": return pausar(p.info, `${this.expr(p.obj)}.${nombreMetodo(p.nombre)}(${args.join(", ")})`);
+      case "propio": {
+        if (p.ceroDecimal) args.push('$.dec("0")');
+        const pausa = p.llama === "desconocida" || p.llama?.suspende;
+        const s = `.${p.de}.${p.nombre}(${[this.expr(p.obj), ...args].join(", ")})`;
+        return pausa ? `(yield* $.metodosPausa${s})` : `$.metodos${s}`;
+      }
+      case "construir": return `new ${this.expr(e.fn)}(${args.join(", ")})`;
+      case "convertir": return p.args[0]!.conv?.c === "decimal" ? args[0] : `$.convertir(${args[0]}, ${txt(p.a.c)})`;
+      case "dinamica":
+        if (e.fn.k === "miembro" && e.fn.obj.tipo!.c === "cualquiera") {
+          return `(yield* $.llamarMetodo(${[this.expr(e.fn.obj), this.claves(e.fn), ...args].join(", ")}))`;
+        }
+        return `(yield* $.llamar(${[this.expr(e.fn), ...args].join(", ")}))`;
+    }
+  }
+}

@@ -1,0 +1,71 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import type { Biblioteca } from "../ejecucion/ejecutor.ts";
+import { ErrorEjecucion } from "../ejecucion/errores.ts";
+import type { SQL } from "../ejecucion/runtime.ts";
+
+/** Bibliotecas que necesitan Node: no existen en el navegador. */
+
+export const archivos: Biblioteca = {
+  firmas: `
+función leer(ruta: Texto): Texto
+función escribir(ruta: Texto, contenido: Texto)
+función existe(ruta: Texto): Logico
+`,
+  crear: () => ({
+    leer: (r: string) => { if (!existsSync(r)) throw new ErrorEjecucion(`No existe el archivo ${r}`); return readFileSync(r, "utf8"); },
+    escribir: (r: string, c: string) => { writeFileSync(r, c); return null; },
+    existe: existsSync,
+  }),
+};
+
+export const datos: Biblioteca = {
+  firmas: `
+estructura Conexion {
+  función consultar(consulta: SQL): Lista<Cualquiera>
+  función ejecutar(consulta: SQL): Numero
+  suspende función transaccion(bloque: () => Nada)
+  función cerrar()
+}
+/* Abre una base de datos SQLite. Con ":memoria:" no se guarda en disco. */
+función abrir(ruta: Texto): Conexion
+`,
+  crear: ($) => ({
+    abrir(ruta: string) {
+      const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+      const bd = new DatabaseSync(ruta === ":memoria:" ? ":memory:" : ruta);
+      const preparar = (c: SQL) => ({
+        orden: bd.prepare(c.textos.join("?")),
+        valores: c.valores.map((v) => {
+          if (v == null) return null;
+          if (typeof v === "boolean") return Number(v);
+          if (typeof v === "number" || typeof v === "string") return v;
+          if (v instanceof $.Decimal) return v.toString();
+          throw new ErrorEjecucion(`No se puede guardar ${$.aTexto(v)} en una base de datos`);
+        }),
+      });
+      const enSql = <T>(f: () => T): T => {
+        try { return f(); } catch (e) {
+          if (e instanceof ErrorEjecucion) throw e;
+          throw new ErrorEjecucion(`La base de datos no acepta la consulta: ${(e as Error).message}`, e);
+        }
+      };
+      return {
+        consultar: (c: SQL) => enSql(() => {
+          const { orden, valores } = preparar(c);
+          const filas = orden.all(...valores);
+          for (const f of filas) $.filas.add(f);
+          return filas;
+        }),
+        ejecutar: (c: SQL) => enSql(() => { const { orden, valores } = preparar(c); return Number(orden.run(...valores).changes); }),
+        /** O se guardan todos los cambios del bloque, o ninguno. */
+        *transaccion(bloque: unknown) {
+          bd.exec("BEGIN");
+          let bien = false;
+          try { yield* $.llamar(bloque); bd.exec("COMMIT"); bien = true; } finally { if (!bien) bd.exec("ROLLBACK"); }
+          return null;
+        },
+        cerrar: () => { bd.close(); return null; },
+      };
+    },
+  }),
+};

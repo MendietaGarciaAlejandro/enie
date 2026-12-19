@@ -1,0 +1,115 @@
+export const EJEMPLOS: Record<string, string> = {
+  "Primer ritmo": `usar "ñ/música"
+
+tempo(120)
+
+// Cambia algo y pulsa Ctrl + Intro sin parar la música.
+en_vivo "batería" {
+    tocar(bombo)
+    esperar(1)
+    tocar(caja)
+    esperar(1)
+}
+
+en_vivo "charles" {
+    esperar(0.5)
+    tocar(charles)
+    esperar(0.5)
+}
+
+en_vivo "melodía" {
+    nota(elegir([Do4, Mi4, Sol4, La4]), duración: 0.5)
+    esperar(0.5)
+}
+`,
+  "Noche en Granada": `usar "ñ/música"
+usar "ñ/matemáticas"
+
+tempo(96)
+
+constante modo = escala(Mi3, "flamenca", octavas: 2)
+constante bajos = [La2, Sol2, Fa2, Mi2]
+
+en_vivo "palmas" {
+    para golpe en [1, 0.4, 0.7, 0.4] {
+        tocar(palmas, golpe * 0.5)
+        esperar(0.5)
+    }
+}
+
+en_vivo "bajo" {
+    constante raíz = bajos[vuelta() % 4]
+    nota(raíz, 1.5, sinte: "bajo")
+    esperar(1.5)
+    nota(raíz + 12, 0.5, 0.5, "bajo")
+    esperar(2.5)
+}
+
+// La melodía pasea por la escala, subiendo o bajando un poco cada vez.
+variable paso = 7
+en_vivo "melodía" {
+    paso = máximo(0, mínimo(modo.longitud() - 1, paso + azar_entero(-2, 2)))
+    nota(modo[paso], 0.8, sinte: "campana")
+    esperar(elegir([0.5, 0.5, 0.25, 1]))
+}
+`,
+  "Efectos": `usar "ñ/música"
+
+tempo(110)
+
+// Los bloques con_efecto se pueden poner uno dentro de otro,
+// dentro de un bucle o alrededor de él.
+con_efecto("reverberación", 0.6) {
+    en_vivo "campanas" {
+        con_efecto("eco", pulsos: 0.75) {
+            nota(elegir(escala(La4, "pentatónica_menor")), 0.5, sinte: "campana")
+            esperar(elegir([0.5, 1, 1.5]))
+        }
+    }
+}
+
+// El filtro se abre un poco en cada vuelta.
+en_vivo "bajo" {
+    constante cierre = [0.8, 0.65, 0.5, 0.35][vuelta() % 4]
+    con_efecto("paso_bajo", cierre) {
+        para n en [La2, La2, Do3, Sol2] {
+            nota(n, 0.5, sinte: "sierra")
+            esperar(0.5)
+        }
+    }
+}
+
+// Una muestra a otra velocidad cambia de tono, y en negativo va al revés.
+en_vivo "ritmo" {
+    tocar(bombo)
+    esperar(1)
+    tocar(caja, velocidad: 0.8)
+    tocar(platillo, 0.3, velocidad: -2)
+    esperar(1)
+}
+`,
+  "Solo lenguaje": `// Ñ también sirve para todo lo demás.
+estructura Producto {
+    nombre: Texto
+    precio: Decimal
+    unidades: Número = 1
+
+    función total(): Decimal {
+        devolver este.precio * Decimal(este.unidades)
+    }
+}
+
+constante carrito = [
+    Producto("Piña", 2.35, 2),
+    Producto("Cuaderno", 0.1, 3),
+    Producto("Micrófono", 89.90),
+]
+
+para p en carrito.ordenada(p => p.nombre) {
+    mostrar("{p.nombre.rellenar(12)} {p.total()} €")
+}
+
+constante suma = carrito.mapear(p => p.total()).sumar()
+mostrar("Total con IVA: {(suma * 1.21).redondear(2)} €")
+`,
+};

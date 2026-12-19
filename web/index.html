@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ñ en vivo</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <h1 aria-label="Ñ en vivo"><canvas id="tilde" width="168" height="56" aria-hidden="true"></canvas><span aria-hidden="true">N</span></h1>
+  <div class="controles">
+    <button id="tocar" class="principal" title="Ctrl + Intro">Ejecutar</button>
+    <button id="parar" title="Ctrl + punto">Parar</button>
+    <label>Ejemplo <select id="ejemplos"></select></label>
+  </div>
+  <ol id="pulsos" aria-hidden="true"><li></li><li></li><li></li><li></li></ol>
+</header>
+<main>
+  <section class="editor" aria-label="Editor">
+    <div id="numeros" aria-hidden="true"></div>
+    <div class="capas">
+      <pre id="pintado" aria-hidden="true"></pre>
+      <textarea id="codigo" aria-label="Código en Ñ" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+    </div>
+  </section>
+  <aside>
+    <section>
+      <h2>Sonando</h2>
+      <ul id="bucles"></ul>
+    </section>
+    <section>
+      <div class="titulo"><h2>Tus sonidos</h2><button id="anadir">Añadir</button></div>
+      <input id="archivo" type="file" accept="audio/*" multiple hidden>
+      <ul id="sonidos"></ul>
+    </section>
+    <section class="crece">
+      <h2>Salida</h2>
+      <div id="salida" role="log" aria-live="polite"></div>
+    </section>
+  </aside>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

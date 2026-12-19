@@ -1,0 +1,309 @@
+import { matematicas, tiempo } from "../src/biblioteca/comun.ts";
+import { crearMusica, MotorMusical } from "../src/biblioteca/musica.ts";
+import { cargar, ejecutarModulos, localizar, type Biblioteca } from "../src/ejecucion/ejecutor.ts";
+import { Hilo } from "../src/ejecucion/hilos.ts";
+import { crearRuntime } from "../src/ejecucion/runtime.ts";
+import { compilar, type Programa } from "../src/nucleo/compilador.ts";
+import { ErroresCompilacion } from "../src/nucleo/errores.ts";
+import { CLAVES, sinTildes } from "../src/nucleo/lexico.ts";
+import { Audio } from "./audio.ts";
+import { EJEMPLOS } from "./ejemplos.ts";
+import { borrar, guardados, guardar, nombreDe, problema } from "./sonidos.ts";
+
+/** Lo que cambia entre la web y el escritorio. */
+export interface Plataforma {
+  bibliotecas: Record<string, Biblioteca>;
+  ausentes?: Record<string, string>;
+  /** Otros archivos de Ñ. */
+  leer(id: string): string | undefined;
+  resolver(desde: string, ruta: string): string;
+  /** Módulos de JavaScript, como "node:os". */
+  cargarJs(nombre: string): Promise<unknown>;
+  antesDeEjecutar?(): void;
+  /** Un archivo soltado en la ventana; devuelve si se ha hecho cargo de él. */
+  soltar?(archivo: File): boolean;
+}
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const codigo = $<HTMLTextAreaElement>("codigo"), pintado = $("pintado"), numeros = $("numeros"), salida = $("salida");
+let plataforma: Plataforma, alCambiar: () => void = () => {};
+/** Cómo se identifica el programa que hay en el editor: su ruta, si la tiene. */
+let entrada = "tu programa";
+
+// ── Editor ─────────────────────────────────────────────────────
+
+const PALABRAS = new Set([...CLAVES, "y", "o", "veces", "entonces", "como", "de"]);
+const PIEZAS = /(\/\/.*|\/\*[\s\S]*?(?:\*\/|$))|("""[\s\S]*?(?:"""|$)|"(?:\\.|[^"\\\n])*"?)|(\d[\d_]*(?:\.\d+)?)|([\p{L}_][\p{L}\p{N}_]*)/gu;
+const escapar = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
+
+function colorear(s: string): string {
+  let r = "", ultimo = 0;
+  for (const m of s.matchAll(PIEZAS)) {
+    r += escapar(s.slice(ultimo, m.index));
+    ultimo = m.index + m[0].length;
+    const clase = m[1] ? "comentario" : m[2] ? "texto" : m[3] ? "numero"
+      : PALABRAS.has(sinTildes(m[4])) ? "clave" : /^\s?[("]/.test(s.slice(ultimo, ultimo + 2)) ? "funcion" : /^\p{Lu}/u.test(m[4]) ? "constante" : "";
+    r += clase ? `<span class="${clase}">${escapar(m[0])}</span>` : escapar(m[0]);
+  }
+  return r + escapar(s.slice(ultimo));
+}
+let lineasMal = new Set<number>();
+function pintar() {
+  pintado.innerHTML = `${colorear(codigo.value)}\n`;
+  numeros.innerHTML = codigo.value.split("\n").map((_, i) => (lineasMal.has(i + 1) ? `<span class="mal">${i + 1}</span>` : i + 1)).join("\n");
+}
+/** Cambia texto conservando el historial de deshacer. */
+function insertar(texto: string) {
+  if (!document.execCommand("insertText", false, texto)) codigo.setRangeText(texto, codigo.selectionStart, codigo.selectionEnd, "end");
+}
+codigo.addEventListener("input", () => {
+  lineasMal.clear();
+  pintar();
+  alCambiar();
+});
+codigo.addEventListener("keydown", (e) => {
+  const { value, selectionStart: a, selectionEnd: b } = codigo;
+  const inicio = value.lastIndexOf("\n", a - 1) + 1;
+  if (e.key === "Tab" && !e.shiftKey && a === b) { e.preventDefault(); insertar("    "); }
+  else if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    const margen = /^[ \t]*/.exec(value.slice(inicio, a))![0];
+    insertar(`\n${margen}${value[a - 1] === "{" ? "    " : ""}`);
+  } else if (e.key === "}" && a === b && /^ {4,}$/.test(value.slice(inicio, a))) {
+    e.preventDefault();
+    codigo.setSelectionRange(a - 4, a);
+    insertar("}");
+  }
+});
+function irA(linea: number, columna = 1) {
+  const p = codigo.value.split("\n").slice(0, linea - 1).reduce((n, l) => n + l.length + 1, 0) + columna - 1;
+  codigo.focus();
+  codigo.setSelectionRange(p, p);
+}
+
+// ── Salida ─────────────────────────────────────────────────────
+
+const MAX_LINEAS = 300;
+function agregar(nodo: HTMLElement) {
+  salida.append(nodo);
+  while (salida.childElementCount > MAX_LINEAS) salida.firstElementChild!.remove();
+  salida.scrollTop = salida.scrollHeight;
+}
+function escribir(s: string) { const d = document.createElement("div"); d.textContent = s || " "; agregar(d); }
+function mostrarError(mensaje: string, linea?: number, columna?: number, pista?: string, modulo = entrada) {
+  const d = document.createElement("div");
+  d.className = "error";
+  if (linea && modulo !== entrada) mensaje = `En ${modulo.split(/[\\/]/).at(-1)}, línea ${linea}: ${mensaje}`;
+  else if (linea) {
+    const b = document.createElement("button");
+    b.textContent = `Línea ${linea}`;
+    b.onclick = () => irA(linea, columna);
+    d.append(b, " ");
+    lineasMal.add(linea);
+    pintar();
+  }
+  d.append(mensaje);
+  if (pista) { const p = document.createElement("div"); p.className = "pista"; p.textContent = pista; d.append(p); }
+  agregar(d);
+}
+function mostrarFallo(e: unknown, p: Programa, antes = "", pista?: string) {
+  const l = localizar(e, p);
+  mostrarError(antes + l.mensaje, l.linea, undefined, pista, l.modulo);
+}
+
+// ── Ejecución ──────────────────────────────────────────────────
+
+const audio = new Audio();
+const motor = new MotorMusical(audio, {
+  alFallar: (bucle, e, sigue) => mostrarFallo(e, programa!, `En «${bucle}»: `, sigue ? "Sigue sonando la versión anterior" : "Este bucle se ha parado"),
+});
+let programa: Programa | undefined, suelto: Hilo | undefined;
+const comunes: Record<string, Biblioteca> = { "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/musica": crearMusica(() => motor) };
+
+/** Un reloj aparte, porque el navegador frena los temporizadores de las pestañas ocultas. */
+function arrancarReloj(tic: () => void) {
+  const w = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 25)"], { type: "text/javascript" })));
+  w.onmessage = tic;
+}
+
+async function ejecutar() {
+  lineasMal.clear();
+  salida.replaceChildren();
+  pintar();
+  const bibliotecas = { ...comunes, ...plataforma.bibliotecas };
+  let p: Programa;
+  try {
+    p = compilar(entrada, {
+      leer: (id) => (id === entrada ? codigo.value : plataforma.leer(id)),
+      resolver: plataforma.resolver,
+      firmas: Object.fromEntries(Object.entries(bibliotecas).map(([n, b]) => [n, b.firmas])),
+      ausentes: plataforma.ausentes,
+    }, { vigilar: true });
+  } catch (e) {
+    if (!(e instanceof ErroresCompilacion)) throw e;
+    for (const x of e.errores) mostrarError(x.message, x.posicion.linea, x.posicion.columna, x.pista, x.modulo);
+    return;
+  }
+  const externos: Record<string, unknown> = { js: globalThis };
+  for (const x of p.externos) {
+    if (x === "js") continue;
+    try { externos[x] = await plataforma.cargarJs(x.slice(3)); } catch (e) { mostrarError(`No se pudo cargar "${x}": ${(e as Error).message}`); return; }
+  }
+  plataforma.antesDeEjecutar?.();
+
+  programa = p;
+  const runtime = crearRuntime({ escribir, fallar: (e) => mostrarFallo(e, p) });
+  const gen = ejecutarModulos(runtime, cargar(p), bibliotecas, externos);
+  suelto?.cancelar();
+  try {
+    if (!p.bibliotecas.includes("ñ/musica")) {
+      motor.parar();
+      audio.callar();
+      await (suelto = new Hilo(gen)).iniciar().fin;
+      return;
+    }
+    await audio.ctx.resume();
+    await Promise.all([audio.listo, sonidosListos]);
+    await motor.evaluar(gen);
+  } catch (e) { mostrarFallo(e, p); }
+}
+function parar() { suelto?.cancelar(); motor.parar(); audio.callar(); }
+
+$("tocar").onclick = ejecutar;
+$("parar").onclick = parar;
+addEventListener("keydown", (e) => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  if (e.key === "Enter") { e.preventDefault(); ejecutar(); }
+  if (e.key === ".") { e.preventDefault(); parar(); }
+});
+
+// ── Sonidos propios ────────────────────────────────────────────
+
+const propios = new Set<string>();
+function pintarSonidos() {
+  const lista = $("sonidos");
+  if (!propios.size) {
+    const li = document.createElement("li");
+    li.className = "nada";
+    li.textContent = "Arrastra aquí un archivo de audio";
+    lista.replaceChildren(li);
+    return;
+  }
+  lista.replaceChildren(...[...propios].sort().map((n) => {
+    const li = document.createElement("li"), oir = document.createElement("button"), quitar = document.createElement("button");
+    oir.className = "oir";
+    oir.textContent = `"${n}"`;
+    oir.title = `Escuchar ${n}`;
+    oir.onclick = async () => {
+      await audio.ctx.resume();
+      audio.golpe(audio.ahora(), n, { volumen: 1, velocidad: 1, desde: 0, hasta: 1, efectos: [] });
+    };
+    quitar.className = "quitar";
+    quitar.textContent = "Quitar";
+    quitar.setAttribute("aria-label", `Quitar ${n}`);
+    quitar.onclick = async () => {
+      audio.quitar(n);
+      propios.delete(n);
+      pintarSonidos();
+      await borrar(n).catch(() => {});
+    };
+    li.append(oir, quitar);
+    return li;
+  }));
+}
+async function agregarSonidos(archivos: Iterable<File>) {
+  for (const f of archivos) {
+    const mal = problema(f);
+    if (mal) { mostrarError(`${f.name} ${mal}`); continue; }
+    const n = nombreDe(f.name), datos = await f.arrayBuffer();
+    // decodeAudioData se queda con los datos que recibe, así que se le da una copia.
+    try { await audio.agregar(n, datos.slice(0)); } catch { mostrarError(`No se puede leer ${f.name}`, undefined, undefined, "Usa un archivo de audio, como WAV, MP3 u OGG"); continue; }
+    propios.add(n);
+    pintarSonidos();
+    escribir(`Sonido nuevo: tocar("${n}")`);
+    try { await guardar(n, datos); } catch { mostrarError(`«${n}» funciona, pero no se ha podido guardar para la próxima vez`); }
+  }
+}
+const sonidosListos = guardados().then((l) => Promise.all(l.map(async ([n, d]) => { await audio.agregar(n, d); propios.add(n); })))
+  .catch(() => mostrarError("No se han podido recuperar tus sonidos")).then(pintarSonidos);
+
+const archivo = $<HTMLInputElement>("archivo");
+$("anadir").onclick = () => archivo.click();
+archivo.onchange = async () => { const fs = [...archivo.files!]; archivo.value = ""; await agregarSonidos(fs); };
+const traeArchivos = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
+addEventListener("dragover", (e) => { if (traeArchivos(e)) { e.preventDefault(); document.body.classList.add("soltar"); } });
+addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("soltar"); });
+addEventListener("drop", (e) => {
+  if (!traeArchivos(e)) return;
+  e.preventDefault();
+  document.body.classList.remove("soltar");
+  agregarSonidos([...e.dataTransfer!.files].filter((f) => !plataforma.soltar?.(f)));
+});
+
+// ── La tilde de la Ñ es un osciloscopio ────────────────────────
+
+const lienzo = $<HTMLCanvasElement>("tilde"), dibujo = lienzo.getContext("2d")!;
+const puntos = [...$("pulsos").children], onda = new Float32Array(1024);
+let pulsoVisto = -1, buclesVistos = "-";
+function dibujar() {
+  const { width: w, height: h } = lienzo;
+  audio.analizador.getFloatTimeDomainData(onda);
+  dibujo.clearRect(0, 0, w, h);
+  dibujo.beginPath();
+  for (let i = 0; i <= 60; i++) {
+    const x = i / 60, borde = Math.sin(Math.PI * x);
+    const y = h / 2 - Math.sin(x * 2 * Math.PI) * 8 - onda[Math.floor(x * 1023)] * borde * 34;
+    dibujo.lineTo(30 + x * (w - 60), Math.max(5, Math.min(h - 5, y)));
+  }
+  dibujo.strokeStyle = "#ff7452";
+  dibujo.lineWidth = 9;
+  dibujo.lineCap = dibujo.lineJoin = "round";
+  dibujo.stroke();
+
+  const p = motor.sonando ? Math.floor(motor.pulsoEn(audio.ahora())) : -1;
+  if (p !== pulsoVisto) { pulsoVisto = p; puntos.forEach((li, i) => li.classList.toggle("ya", p >= 0 && i === p % 4)); }
+  const nombres = [...motor.bucles.keys()], firma = nombres.join("\n");
+  if (firma !== buclesVistos) {
+    buclesVistos = firma;
+    $("bucles").replaceChildren(...(nombres.length ? nombres : ["Nada todavía"]).map((n) => {
+      const li = document.createElement("li");
+      li.textContent = n;
+      li.classList.toggle("nada", !nombres.length);
+      return li;
+    }));
+  }
+  requestAnimationFrame(dibujar);
+}
+
+const ejemplos = $<HTMLSelectElement>("ejemplos");
+ejemplos.append(new Option("Elige uno", ""), ...Object.keys(EJEMPLOS).map((n) => new Option(n, n)));
+ejemplos.onchange = () => {
+  if (!ejemplos.value) return;
+  codigo.focus();
+  codigo.select();
+  insertar(EJEMPLOS[ejemplos.value]);
+  codigo.setSelectionRange(0, 0);
+  ejemplos.value = "";
+};
+
+export const editor = {
+  get texto(): string { return codigo.value; },
+  /** Cambia el programa entero, por ejemplo al abrir un archivo. */
+  abrir(texto: string, id: string) {
+    entrada = id;
+    codigo.value = texto;
+    codigo.setSelectionRange(0, 0);
+    codigo.focus();
+    lineasMal.clear();
+    pintar();
+  },
+  renombrar(id: string) { entrada = id; },
+  ejecutar, parar, mostrarError,
+};
+export function iniciar(p: Plataforma, cambiar: () => void): void {
+  plataforma = p;
+  alCambiar = cambiar;
+  pintar();
+  dibujar();
+  arrancarReloj(() => motor.tic());
+}

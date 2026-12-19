@@ -1,0 +1,73 @@
+{
+  "name": "enie",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ñ: lenguaje de programación de propósito general con sintaxis en español",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "enie": "src/cli.ts"
+  },
+  "scripts": {
+    "enie": "node src/cli.ts",
+    "web": "node web/servidor.ts",
+    "web:construir": "node web/construir.ts",
+    "tipos": "tsc",
+    "pruebas": "node --test \"pruebas/*.test.ts\"",
+    "escritorio": "node escritorio/construir.ts && electron .",
+    "escritorio:instalador": "node escritorio/construir.ts && electron-builder"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.1.2"
+  },
+  "main": "construido/principal.cjs",
+  "author": "Proyecto Ñ",
+  "build": {
+    "appId": "es.enie.envivo",
+    "productName": "Ñ en vivo",
+    "artifactName": "enie-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "instaladores",
+      "buildResources": "escritorio"
+    },
+    "files": [
+      "construido/**",
+      "!node_modules/**"
+    ],
+    "icon": "escritorio/icono.png",
+    "fileAssociations": [
+      {
+        "ext": "enie",
+        "name": "Programa de Ñ",
+        "role": "Editor"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "executableName": "enie-en-vivo"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "language": "3082"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.music"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "AudioVideo",
+      "executableName": "enie-en-vivo"
+    }
+  }
+}

@@ -1,0 +1,322 @@
+import { Decimal } from "./decimal.ts";
+import { ErrorEjecucion, traducir } from "./errores.ts";
+import { esEspera, Hilo, pulso, type Gen } from "./hilos.ts";
+
+type F = (...a: any[]) => any;
+type Clase = { new (...a: any[]): any; $nombre: string; $campos: [string, string, Forma, boolean][] };
+/** Tipo con el que se comprueba un valor: "numero", ["lista", "texto"], "#modulo#Factura"… */
+type Forma = null | string | [string, Forma];
+
+/** Una consulta con los valores aparte, para que nunca se confundan con el SQL. */
+export class SQL {
+  textos: string[];
+  valores: unknown[];
+  constructor(textos: string[], valores: unknown[]) { this.textos = textos; this.valores = valores; }
+}
+
+const ProtoGeneradora = Object.getPrototypeOf(function* () {});
+const esGeneradora = (f: unknown) => typeof f === "function" && Object.getPrototypeOf(f) === ProtoGeneradora;
+const esGen = (v: any): v is Gen => v != null && typeof v === "object" && typeof v.next === "function" && typeof v.throw === "function" && typeof v[Symbol.iterator] === "function";
+const esPromesa = (v: any): v is PromiseLike<unknown> => v != null && typeof v === "object" && typeof v.then === "function";
+const esMapa = (v: any): v is Record<string, unknown> => v != null && typeof v === "object" && (Object.getPrototypeOf(v) === null || Object.getPrototypeOf(v) === Object.prototype);
+const fallo = (m: string): never => { throw new ErrorEjecucion(m); };
+
+const originales = new WeakMap<Function, Function>(), envueltas = new WeakMap<Function, Function>();
+/** Prepara una función de Ñ que se pausa para que JavaScript pueda llamarla. */
+function haciaJs(f: unknown): unknown {
+  if (!esGeneradora(f)) return f;
+  let e = envueltas.get(f as F);
+  if (!e) {
+    e = (...a: unknown[]) => new Hilo((f as F)(...a)).iniciar().fin;
+    envueltas.set(f as F, e);
+    originales.set(e, f as F);
+  }
+  return e;
+}
+
+/** Espera el resultado si hace falta: de otra función de Ñ o de una promesa. */
+export function* esperar(r: unknown): Gen {
+  if (esGen(r)) r = yield* r;
+  if (esPromesa(r) || esEspera(r)) r = yield r;
+  return r ?? null;
+}
+export function* llamar(f: unknown, ...args: unknown[]): Gen {
+  if (typeof f !== "function") return fallo(f == null ? "Se intentó llamar a un valor nulo" : `Esto no es una función: ${aTexto(f)}`);
+  return yield* esperar((originales.get(f) ?? f as any)(...args));
+}
+
+export function tipoDe(v: unknown): string {
+  if (v == null) return "nulo";
+  switch (typeof v) {
+    case "number": return "numero";
+    case "string": return "texto";
+    case "boolean": return "logico";
+    case "function": return "funcion";
+  }
+  if (Array.isArray(v)) return "lista";
+  if (v instanceof Decimal) return "decimal";
+  return esMapa(v) ? "mapa" : "otro";
+}
+function nombreTipo(v: unknown): string {
+  const t = tipoDe(v);
+  const n: Record<string, string> = { numero: "Numero", texto: "Texto", logico: "Logico", decimal: "Decimal", lista: "una Lista", mapa: "un Mapa", nulo: "nulo", funcion: "una función" };
+  return n[t] ?? (v as any).constructor?.$nombre ?? "un objeto";
+}
+
+export function aTexto(v: unknown, dentro = false): string {
+  if (v == null) return "nulo";
+  if (typeof v === "string") return dentro ? JSON.stringify(v) : v;
+  if (typeof v === "boolean") return v ? "verdadero" : "falso";
+  if (typeof v === "function") return "función";
+  if (typeof v !== "object") return String(v);
+  if (v instanceof Decimal || v instanceof Date) return v.toString();
+  if (v instanceof ErrorEjecucion) return v.mensaje;
+  if (v instanceof Error) return v.message;
+  if (Array.isArray(v)) return `[${v.map((x) => aTexto(x, true)).join(", ")}]`;
+  const clase = v.constructor as Clase | undefined;
+  if (clase?.$campos) return `${clase.$nombre}(${clase.$campos.map(([n, o]) => `${o}: ${aTexto((v as any)[n], true)}`).join(", ")})`;
+  if (esMapa(v)) return `{ ${Object.entries(v).map(([k, x]) => `${/^[\p{L}_][\p{L}\p{N}_]*$/u.test(k) ? k : JSON.stringify(k)}: ${aTexto(x, true)}`).join(", ")} }`.replace("{  }", "{}");
+  return String(v);
+}
+
+export function igual(a: any, b: any): boolean {
+  if (a === b || (a == null && b == null)) return true;
+  if (a == null || b == null || typeof a !== "object" || typeof b !== "object") return false;
+  if (a instanceof Decimal && b instanceof Decimal) return a.comparar(b) === 0;
+  if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
+  if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => igual(x, b[i]));
+  if (!esMapa(a) && !a.constructor?.$campos) return false;
+  const ka = Object.keys(a);
+  return ka.length === Object.keys(b).length && ka.every((k) => Object.hasOwn(b, k) && igual(a[k], b[k]));
+}
+const orden = new Intl.Collator("es");
+export function comparar(a: any, b: any): number {
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  if (typeof a === "string" && typeof b === "string") return orden.compare(a, b);
+  if (a instanceof Decimal && b instanceof Decimal) return a.comparar(b);
+  if (typeof a === "boolean" && typeof b === "boolean") return Number(a) - Number(b);
+  return fallo(`No se puede comparar ${nombreTipo(a)} con ${nombreTipo(b)}`);
+}
+
+function operacion(verbo: string, num: (a: number, b: number) => number, dec: (a: Decimal, b: Decimal) => Decimal) {
+  return (a: any, b: any): any => {
+    if (typeof a === "number" && typeof b === "number") return num(a, b);
+    if (a instanceof Decimal && b instanceof Decimal) return dec(a, b);
+    return fallo(`No se puede ${verbo} ${nombreTipo(a)} y ${nombreTipo(b)}`);
+  };
+}
+const noCero = (b: number) => (b === 0 ? fallo("No se puede dividir entre cero") : b);
+const sumarNumeros = operacion("sumar", (a, b) => a + b, (a, b) => a.mas(b));
+export const sumar = (a: any, b: any): any => {
+  if (typeof a === "string" && typeof b === "string") return a + b;
+  if (Array.isArray(a) && Array.isArray(b)) return [...a, ...b];
+  return sumarNumeros(a, b);
+};
+
+const hay = (l: ArrayLike<unknown>, i: number) => {
+  if (Number.isInteger(i) && i >= 0 && i < l.length) return i;
+  return fallo(l.length ? `No existe la posición ${i}: hay ${l.length} y se cuentan desde 0 (de 0 a ${l.length - 1})` : `No existe la posición ${i}: no hay ningún elemento`);
+};
+const numero = (l: string | unknown[], n: number) => (n <= 0 ? l.length + n : n);
+
+// ── Métodos de los tipos del lenguaje ──────────────────────────
+
+const metodos: Record<string, Record<string, F>> = {
+  texto: {
+    longitud: (s: string) => s.length,
+    mayusculas: (s: string) => s.toUpperCase(),
+    minusculas: (s: string) => s.toLowerCase(),
+    recortar: (s: string) => s.trim(),
+    dividir: (s: string, sep: string) => s.split(sep),
+    contiene: (s: string, t: string) => s.includes(t),
+    empieza_con: (s: string, t: string) => s.startsWith(t),
+    termina_con: (s: string, t: string) => s.endsWith(t),
+    posicion: (s: string, t: string) => { const i = s.indexOf(t); return i < 0 ? null : i; },
+    reemplazar: (s: string, a: string, b: string) => s.replaceAll(a, () => b),
+    parte: (s: string, a: number, b = 0) => s.slice(a, numero(s, b)),
+    repetido: (s: string, n: number) => (n >= 0 ? s.repeat(n) : fallo("No se puede repetir un texto menos de 0 veces")),
+    rellenar: (s: string, n: number, con = " ") => s.padEnd(n, con),
+  },
+  numero: {
+    redondear: (n: number, d = 0) => { const r = Decimal.leer(String(n)); return r ? Number(r.redondear(d).toString()) : n; },
+    absoluto: Math.abs, piso: Math.floor, techo: Math.ceil, es_entero: Number.isInteger,
+  },
+  decimal: {
+    redondear: (n: Decimal, d = 0) => n.redondear(d),
+    absoluto: (n: Decimal) => (n.n < 0n ? n.negado() : n),
+    fijo: (n: Decimal, d: number) => n.fijo(d),
+  },
+  lista: {
+    longitud: (l: any[]) => l.length,
+    esta_vacia: (l: any[]) => l.length === 0,
+    agregar: (l: any[], x: any) => { l.push(x); return null; },
+    insertar: (l: any[], i: number, x: any) => { if (i !== l.length) hay(l, i); l.splice(i, 0, x); return null; },
+    quitar: (l: any[], i: number) => l.splice(hay(l, i), 1)[0],
+    vaciar: (l: any[]) => { l.length = 0; return null; },
+    contiene: (l: any[], x: any) => l.some((y) => igual(x, y)),
+    posicion: (l: any[], x: any) => { const i = l.findIndex((y) => igual(x, y)); return i < 0 ? null : i; },
+    primero: (l: any[]) => l[0] ?? null,
+    ultimo: (l: any[]) => l.at(-1) ?? null,
+    parte: (l: any[], a: number, b = 0) => l.slice(a, numero(l, b)),
+    unida: (l: any[], m: any[]) => [...l, ...m],
+    unir: (l: any[], sep = ", ") => l.map((x) => aTexto(x)).join(sep),
+    invertida: (l: any[]) => l.toReversed(),
+    sumar: (l: any[], cero?: any) => (l.length ? l.reduce(sumar) : cero ?? 0),
+    mapear: (l: any[], f: F) => l.map((x) => f(x)),
+    filtrar: (l: any[], f: F) => l.filter((x) => f(x)),
+    buscar: (l: any[], f: F) => l.find((x) => f(x)) ?? null,
+    alguno: (l: any[], f: F) => l.some((x) => f(x)),
+    todos: (l: any[], f: F) => l.every((x) => f(x)),
+    reducir: (l: any[], ini: any, f: F) => l.reduce((a, x) => f(a, x), ini),
+    ordenada: (l: any[], f: F) => ordenar(l, l.map((x) => f(x))),
+  },
+  mapa: {
+    longitud: (m: any) => Object.keys(m).length,
+    tiene: (m: any, k: string) => Object.hasOwn(m, k),
+    obtener: (m: any, k: string) => (Object.hasOwn(m, k) ? m[k] : null),
+    quitar: (m: any, k: string) => { delete m[k]; return null; },
+    claves: (m: any) => Object.keys(m),
+    valores: (m: any) => Object.values(m),
+  },
+};
+const ordenar = (l: any[], claves: any[]) => l.map((x, i) => [x, claves[i]]).sort((a, b) => comparar(a[1], b[1])).map(([x]) => x);
+
+/** Los mismos métodos cuando la función que reciben puede pausarse. */
+const metodosPausa: Record<string, Record<string, (...a: any[]) => Gen>> = {
+  lista: {
+    *mapear(l: any[], f) { const r = []; for (const x of l) r.push(yield* llamar(f, x)); return r; },
+    *filtrar(l: any[], f) { const r = []; for (const x of l) if (yield* llamar(f, x)) r.push(x); return r; },
+    *buscar(l: any[], f) { for (const x of l) if (yield* llamar(f, x)) return x; return null; },
+    *alguno(l: any[], f) { for (const x of l) if (yield* llamar(f, x)) return true; return false; },
+    *todos(l: any[], f) { for (const x of l) if (!(yield* llamar(f, x))) return false; return true; },
+    *reducir(l: any[], a, f) { for (const x of l) a = yield* llamar(f, a, x); return a; },
+    *ordenada(l: any[], f) { return ordenar(l, (yield* metodosPausa.lista.mapear(l, f)) as any[]); },
+  },
+};
+
+export interface OpcionesRuntime {
+  escribir: (linea: string) => void;
+  /** Recibe los errores de los hilos que nadie espera. */
+  fallar: (error: unknown) => void;
+}
+
+/** Crea el objeto `$` que usa el código generado. */
+export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
+  const clases = new Map<string, Clase>();
+  /** Filas de una base de datos: ahí un Logico se guarda como 0 o 1. */
+  const filas = new WeakSet<object>();
+
+  /** Comprueba que un valor de tipo Cualquiera es lo que se espera, y lo adapta si se puede. */
+  function a(v: any, forma: Forma, deFila = false): any {
+    if (forma === null) return v;
+    if (Array.isArray(forma)) {
+      const [c, de] = forma;
+      if (c === "nulable") return v == null ? null : a(v, de, deFila);
+      if (c === "lista" ? !Array.isArray(v) : !esMapa(v)) return fallo(`Esperaba ${c === "lista" ? "una Lista" : "un Mapa"}, pero el valor es ${nombreTipo(v)}`);
+      let cambia = false;
+      const pares = Object.entries(v).map(([k, x]) => { const y = a(x, de, filas.has(v)); cambia ||= y !== x; return [k, y] as const; });
+      return !cambia ? v : c === "lista" ? pares.map((p) => p[1]) : mapa(pares);
+    }
+    if (forma[0] === "#") {
+      const clase = clases.get(forma.slice(1))!;
+      if (v instanceof clase) return v;
+      if (!esMapa(v)) return fallo(`Esperaba ${clase.$nombre}, pero el valor es ${nombreTipo(v)}`);
+      const fila = filas.has(v);
+      return new clase(...clase.$campos.map(([n, original, de, opcional]) => {
+        const k = [original, n].find((k) => Object.hasOwn(v, k));
+        if (k === undefined) return opcional || (Array.isArray(de) && de[0] === "nulable") ? undefined : fallo(`Para crear ${clase.$nombre} falta «${original}»`);
+        try { return a(v[k], de, fila); } catch (e) { return fallo(`En «${original}» de ${clase.$nombre}: ${traducir(e).mensaje}`); }
+      }).map((x, i) => (x === undefined && !clase.$campos[i][3] ? null : x)));
+    }
+    const t = tipoDe(v);
+    if (t === forma) return v;
+    if (forma === "decimal" && (t === "numero" || t === "texto")) { const d = Decimal.leer(String(v)); if (d) return d; }
+    if (forma === "logico" && deFila && (v === 0 || v === 1)) return v === 1;
+    const nombres: Record<string, string> = { numero: "Numero", texto: "Texto", logico: "Logico", decimal: "Decimal", nulo: "nulo" };
+    return fallo(`Esperaba ${nombres[forma]}, pero el valor es ${nombreTipo(v)}${v == null || typeof v === "object" ? "" : ` (${aTexto(v, true)})`}`);
+  }
+
+  function mapa(pares: (readonly [string, unknown])[]): Record<string, unknown> {
+    const m = Object.create(null);
+    for (const [k, v] of pares) m[k] = v;
+    return m;
+  }
+  const miembro = (o: any, n: string, original: string) => {
+    if (o == null) return fallo(`Se intentó leer «${original}» de un valor nulo`);
+    return (n in Object(o) ? o[n] : o[original]) ?? null;
+  };
+
+  return {
+    a, mapa, miembro, filas, aTexto, igual, comparar, sumar, llamar, esperar, pulso, metodos, metodosPausa,
+    Hilo, SQL, Decimal, fallar, ErrorEjecucion,
+    restar: operacion("restar", (a, b) => a - b, (a, b) => a.menos(b)),
+    multiplicar: operacion("multiplicar", (a, b) => a * b, (a, b) => a.por(b)),
+    dividir: operacion("dividir", (a, b) => a / noCero(b), (a, b) => a.entre(b)),
+    resto: operacion("calcular el resto de", (a, b) => a % noCero(b), (a, b) => a.resto(b)),
+    elevar: operacion("elevar", (a, b) => a ** b, (a, b) => a.elevado(b)),
+    negar: (v: any) => (v instanceof Decimal ? v.negado() : typeof v === "number" ? -v : fallo(`No se puede cambiar el signo de ${nombreTipo(v)}`)),
+    dec: (s: string) => Decimal.leer(s)!,
+    sql: (textos: string[], valores: unknown[]) => new SQL(textos, valores),
+    registrar: (id: string, c: Clase) => { clases.set(id, c); },
+    error: (v: unknown) => (v instanceof ErrorEjecucion ? v : new ErrorEjecucion(aTexto(v))),
+    capturar: traducir,
+    mostrar: (...v: unknown[]) => { escribir(v.map((x) => aTexto(x)).join(" ")); return null; },
+    nuevo: (C: any, ...args: unknown[]) => new C(...args.map(haciaJs)),
+
+    convertir(v: any, t: string): unknown {
+      if (t === "texto") return aTexto(v);
+      if (t === tipoDe(v)) return v;
+      if (t === "numero") {
+        if (v instanceof Decimal) return Number(v.toString());
+        if (typeof v === "boolean") return Number(v);
+        if (typeof v === "string" && v.trim() && Number.isFinite(Number(v))) return Number(v);
+      }
+      if (t === "decimal" && (typeof v === "string" || typeof v === "number")) { const d = Decimal.leer(String(v)); if (d) return d; }
+      if (t === "logico") { if (v === "verdadero" || v === 1) return true; if (v === "falso" || v === 0) return false; }
+      return fallo(`No se puede convertir ${aTexto(v, true)} a ${{ numero: "Numero", decimal: "Decimal", logico: "Logico" }[t]}`);
+    },
+    indice(o: any, i: any): unknown {
+      if (o == null) return fallo("Se intentó usar [ ] con un valor nulo");
+      if (Array.isArray(o) || typeof o === "string") return o[hay(o, i)];
+      if (esMapa(o)) return Object.hasOwn(o, i) ? o[i] ?? null : fallo(`No existe la clave ${aTexto(i, true)}`);
+      return o[i] ?? null;
+    },
+    poner(o: any, i: any, v: unknown): void {
+      if (o == null) fallo("Se intentó usar [ ] con un valor nulo");
+      if (Array.isArray(o)) hay(o, i);
+      o[i] = v;
+    },
+    ponerMiembro(o: any, n: string, original: string, v: unknown): void {
+      if (o == null) fallo(`Se intentó cambiar «${original}» de un valor nulo`);
+      o[n in Object(o) ? n : original] = haciaJs(v);
+    },
+    *llamarMetodo(o: any, n: string, original: string, ...args: unknown[]): Gen {
+      if (o == null) return fallo(`Se intentó usar «${original}» de un valor nulo`);
+      const t = tipoDe(o);
+      if (Object.hasOwn(metodos, t) && Object.hasOwn(metodos[t], n)) {
+        const pausa = metodosPausa[t]?.[n];
+        return pausa ? yield* pausa(o, ...args) : metodos[t][n](o, ...args);
+      }
+      const clase = o.constructor as Clase | undefined;
+      const f = miembro(o, n, original);
+      if (typeof f !== "function") return fallo(`${nombreTipo(o)} no tiene «${original}»`);
+      return yield* esperar(f.apply(o, clase?.$campos ? args : args.map(haciaJs)));
+    },
+    rango(a: number, b: number, excluye: boolean): number[] {
+      const r = [];
+      for (let i = a; excluye ? i < b : i <= b; i++) r.push(i);
+      return r;
+    },
+    recorrer(v: any): Iterable<unknown> {
+      if (esMapa(v)) return Object.keys(v);
+      if (v != null && typeof v[Symbol.iterator] === "function") return v;
+      return fallo(`No se puede recorrer ${nombreTipo(v)}`);
+    },
+    pares(v: any): Iterable<[unknown, unknown]> {
+      if (esMapa(v)) return Object.entries(v);
+      if (v != null && typeof v[Symbol.iterator] === "function") return Array.from(v as Iterable<unknown>).entries();
+      return fallo(`No se puede recorrer ${nombreTipo(v)}`);
+    },
+  };
+}
+export type Runtime = ReturnType<typeof crearRuntime>;

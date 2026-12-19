@@ -1,0 +1,51 @@
+import { matematicas, tiempo } from "./biblioteca/comun.ts";
+import { crearMusica, MotorMusical, MUESTRAS, NOTAS, type Efecto } from "./biblioteca/musica.ts";
+import { archivos, datos } from "./biblioteca/servidor.ts";
+import { ejecutarModulos, type Biblioteca, type CuerpoModulo } from "./ejecucion/ejecutor.ts";
+import { traducir } from "./ejecucion/errores.ts";
+import { Hilo } from "./ejecucion/hilos.ts";
+import { crearRuntime } from "./ejecucion/runtime.ts";
+
+/** Todo lo que necesita un programa de Ñ para funcionar en Node. También va dentro de los programas compilados. */
+
+const ahora = () => performance.now() / 1000;
+const inicio = ahora();
+const nombreNota = new Map(Object.entries(NOTAS).sort(([a], [b]) => b.length - a.length).map(([n, v]) => [v, n]));
+const linea = (cuando: number, s: string) => console.log(`♪ ${Math.max(0, cuando - inicio).toFixed(2).padStart(6)} s  ${s}`);
+
+const con = (efectos: Efecto[]) => (efectos.length ? `  + ${efectos.map((e) => e.nombre).join(" + ")}` : "");
+
+let alFallar = (e: unknown, bucle?: string) => { console.error(`Error${bucle ? ` en «${bucle}»` : ""}: ${traducir(e).mensaje}`); process.exitCode = 1; };
+let motor: MotorMusical | undefined;
+
+/** La terminal no tiene sonido: escribe cada nota en su momento. */
+function obtenerMotor(): MotorMusical {
+  return motor ??= new MotorMusical({
+    ahora,
+    nota: (c, tono, dur, _v, sinte, efectos) => linea(c, `${nombreNota.get(tono) ?? tono} (${dur.toFixed(2)} s, ${sinte})${con(efectos)}`),
+    golpe: (c, muestra, g) => linea(c, muestra + con(g.efectos)),
+    // Aquí no hay sonidos propios que medir: se acepta cualquiera, como si durase un segundo.
+    duracion: () => 1,
+    muestras: () => MUESTRAS,
+  }, { alFallar: (bucle, e) => alFallar(e, bucle) });
+}
+
+export const BIBLIOTECAS: Record<string, Biblioteca> = {
+  "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/archivos": archivos, "ñ/datos": datos, "ñ/musica": crearMusica(obtenerMotor),
+};
+
+export async function iniciar(modulos: [string, CuerpoModulo][], externos: Record<string, unknown>, conMusica: boolean, fallar?: typeof alFallar): Promise<void> {
+  if (fallar) alFallar = fallar;
+  const $ = crearRuntime({ escribir: (l) => console.log(l), fallar: (e) => alFallar(e) });
+  const gen = ejecutarModulos($, modulos, BIBLIOTECAS, { ...externos, js: globalThis });
+  try {
+    if (!conMusica) { await new Hilo(gen).iniciar().fin; return; }
+    const m = obtenerMotor();
+    const fin = m.evaluar(gen);
+    const reloj = setInterval(() => m.tic(), 20);
+    try {
+      await fin;
+      while (m.sonando) await new Promise((r) => setTimeout(r, 50));
+    } finally { clearInterval(reloj); }
+  } catch (e) { alFallar(e); }
+}

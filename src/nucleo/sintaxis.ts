@@ -1,0 +1,443 @@
+import { analizarLexico, type Token } from "./lexico.ts";
+import { ErrorEnie } from "./errores.ts";
+import type { Argumento, Expr, Funcion, Llamada, Nombre, Parametro, Sent, TipoEscrito } from "./arbol.ts";
+
+const PRECEDENCIA: Record<string, number> = {
+  o: 1, y: 2, "==": 4, "!=": 4, "<": 5, ">": 5, "<=": 5, ">=": 5, "??": 6, "..": 7, "..<": 7,
+  "+": 8, "-": 8, "*": 9, "/": 9, "%": 9, "**": 11,
+};
+
+/** Convierte el código en un árbol. Con `nativo`, admite funciones sin cuerpo (firmas de bibliotecas). */
+export function analizarSintaxis(fuente: string, nativo = false): Sent[] {
+  return new Analizador(analizarLexico(fuente), nativo).programa();
+}
+
+class Analizador {
+  tokens: Token[];
+  nativo: boolean;
+  i = 0;
+  /** Dentro de paréntesis, los saltos de línea no terminan la expresión. */
+  parentesis = 0;
+  /** En `si f(x) {`, la llave abre el cuerpo del `si`, no un bloque para `f`. */
+  sinBloque = false;
+
+  constructor(tokens: Token[], nativo: boolean) { this.tokens = tokens; this.nativo = nativo; }
+
+  get t(): Token { return this.tokens[this.i]; }
+  get sig(): Token { return this.tokens[Math.min(this.i + 1, this.tokens.length - 1)]; }
+  es(v: string, t = this.t): boolean { return (t.tipo === "simbolo" || t.tipo === "clave") && t.valor === v; }
+  /** Palabras como `y`, `como` o `de`, que también pueden ser nombres de variables. */
+  esPalabra(v: string, t = this.t): boolean { return t.tipo === "nombre" && t.valor === v; }
+  tomar(): Token { const t = this.t; if (t.tipo !== "fin") this.i++; return t; }
+  si(v: string): boolean { if (this.es(v)) { this.i++; return true; } return false; }
+  describir(t = this.t): string { return t.tipo === "fin" || t.tipo === "texto" ? t.original : `«${t.original}»`; }
+  pedir(v: string, donde: string, pista?: string): Token {
+    if (!this.es(v)) throw new ErrorEnie(`Esperaba «${v}» ${donde}, pero encontré ${this.describir()}`, this.t.pos, pista);
+    return this.tomar();
+  }
+  nombre(que: string): Nombre {
+    const t = this.t;
+    if (t.tipo === "clave") throw new ErrorEnie(`«${t.original}» es una palabra de Ñ y no puede ser ${que}`, t.pos, "Elige otro nombre");
+    if (t.tipo !== "nombre") throw new ErrorEnie(`Esperaba ${que}, pero encontré ${this.describir()}`, t.pos);
+    this.tomar();
+    return { nombre: t.valor, original: t.original, pos: t.pos };
+  }
+  aislado<T>(parentesis: number, f: () => T): T {
+    const p = this.parentesis, s = this.sinBloque;
+    this.parentesis = parentesis; this.sinBloque = false;
+    try { return f(); } finally { this.parentesis = p; this.sinBloque = s; }
+  }
+  cabecera(): Expr {
+    const s = this.sinBloque;
+    this.sinBloque = true;
+    try { return this.expr(); } finally { this.sinBloque = s; }
+  }
+
+  programa(): Sent[] {
+    const r: Sent[] = [];
+    while (this.si(";"));
+    while (this.t.tipo !== "fin") {
+      if (this.es("}")) throw new ErrorEnie("Sobra esta llave", this.t.pos);
+      r.push(this.sentencia(true));
+      this.finSentencia();
+    }
+    return r;
+  }
+  finSentencia() {
+    if (this.si(";")) { while (this.si(";")); return; }
+    if (this.t.tipo === "fin" || this.es("}") || this.t.salto) return;
+    throw new ErrorEnie(`No esperaba ${this.describir()} aquí`, this.t.pos, "Cada instrucción va en su propia línea");
+  }
+  bloque(de: string): Sent[] {
+    const abre = this.pedir("{", `para empezar ${de}`);
+    return this.aislado(0, () => {
+      const r: Sent[] = [];
+      while (this.si(";"));
+      while (!this.es("}")) {
+        if (this.t.tipo === "fin") throw new ErrorEnie(`Falta cerrar ${de}`, abre.pos, "Añade una } al final");
+        r.push(this.sentencia(false));
+        this.finSentencia();
+      }
+      this.tomar();
+      return r;
+    });
+  }
+
+  sentencia(raiz: boolean): Sent {
+    const t = this.t, pos = t.pos;
+    if (t.tipo === "clave") {
+      switch (t.valor) {
+        case "exportar": {
+          this.tomar();
+          if (!raiz) throw new ErrorEnie("Solo se puede exportar desde el nivel principal del archivo", pos);
+          const s = this.sentencia(true);
+          if (s.k === "definir" || s.k === "estructura" || (s.k === "declarar" && s.constante)) s.exportar = true;
+          else throw new ErrorEnie("Solo se pueden exportar funciones, estructuras y constantes", pos);
+          return s;
+        }
+        case "variable": case "constante": {
+          this.tomar();
+          const n = this.nombre("un nombre");
+          const tipo = this.si(":") ? this.tipo() : undefined;
+          if (this.nativo) return { k: "declarar", ...n, constante: true, tipo, valor: { k: "nulo", pos }, exportar: true };
+          this.pedir("=", `para dar valor a «${n.original}»`, `Por ejemplo: ${t.original} ${n.original} = 0`);
+          return { k: "declarar", ...n, constante: t.valor === "constante", tipo, valor: this.expr(), exportar: false };
+        }
+        case "funcion":
+          if (this.es("(", this.sig)) break;
+          return { k: "definir", pos, fn: this.funcion(true), exportar: this.nativo };
+        case "estructura": return this.estructura(raiz);
+        case "usar": return this.usar(raiz);
+        case "si":
+          if (this.esValorCondicional()) break;
+          return this.condicional();
+        case "mientras": this.tomar(); return { k: "mientras", pos, cond: this.cabecera(), cuerpo: this.bloque("el bucle") };
+        case "repetir": {
+          this.tomar();
+          const veces = this.cabecera();
+          if (this.esPalabra("veces")) this.tomar();
+          return { k: "repetir", pos, veces, cuerpo: this.bloque("el bucle") };
+        }
+        case "para": {
+          this.tomar();
+          const vars: Nombre[] = [];
+          do vars.push(this.nombre("una variable")); while (vars.length < 2 && this.si(","));
+          this.pedir("en", "en el «para»", "Por ejemplo: para x en lista { … }");
+          return { k: "para", pos, vars, en: this.cabecera(), cuerpo: this.bloque("el bucle") };
+        }
+        case "devolver": {
+          this.tomar();
+          const vacio = this.t.salto || this.es("}") || this.es(";") || this.t.tipo === "fin";
+          return { k: "devolver", pos, valor: vacio ? undefined : this.expr() };
+        }
+        case "romper": case "continuar": this.tomar(); return { k: t.valor, pos };
+        case "lanzar": this.tomar(); return { k: "lanzar", pos, valor: this.expr() };
+        case "intentar": {
+          this.tomar();
+          const cuerpo = this.bloque("el «intentar»");
+          let error: Nombre | undefined, captura: Sent[] | undefined, finalmente: Sent[] | undefined;
+          if (this.si("capturar")) {
+            if (!this.es("{")) error = this.nombre("un nombre para el error");
+            captura = this.bloque("el «capturar»");
+          }
+          if (this.si("finalmente")) finalmente = this.bloque("el «finalmente»");
+          if (!captura && !finalmente) throw new ErrorEnie("A este «intentar» le falta un «capturar»", pos);
+          return { k: "intentar", pos, cuerpo, error, captura, finalmente };
+        }
+        case "sino": throw new ErrorEnie("Este «sino» no tiene un «si» delante", pos);
+      }
+    }
+    if (this.nativo && this.esPalabra("suspende")) {
+      this.tomar();
+      const fn = this.funcion(true);
+      fn.suspende = true;
+      return { k: "definir", pos, fn, exportar: true };
+    }
+    if (this.es("{")) throw new ErrorEnie("No esperaba una llave aquí", pos, "Un bloque necesita algo delante, como «si» o «repetir»");
+    const e = this.expr();
+    const op = this.t;
+    if (["=", "+=", "-=", "*=", "/="].some((o) => this.es(o))) {
+      if (e.k !== "nombre" && e.k !== "miembro" && e.k !== "indice") throw new ErrorEnie("No se puede guardar un valor aquí", e.pos);
+      this.tomar();
+      return { k: "asignar", pos: e.pos, op: op.valor, destino: e, valor: this.expr() };
+    }
+    return { k: "expresion", pos, expr: e };
+  }
+
+  condicional(): Sent {
+    const pos = this.tomar().pos;
+    const cond = this.cabecera();
+    if (this.es("=")) throw new ErrorEnie("Para comparar se usa ==, no =", this.t.pos);
+    const siSi = this.bloque("el «si»");
+    let siNo: Sent[] | undefined;
+    if (this.si("sino")) siNo = this.es("si") ? [this.condicional()] : this.bloque("el «sino»");
+    return { k: "si", pos, cond, siSi, siNo };
+  }
+  /** Distingue `si x entonces a sino b` (un valor) de `si x { … }` (una instrucción). */
+  esValorCondicional(): boolean {
+    for (let j = this.i + 1, nivel = 0; j < this.tokens.length; j++) {
+      const t = this.tokens[j];
+      if (nivel === 0 && this.esPalabra("entonces", t)) return true;
+      if (nivel === 0 && (this.es("{", t) || t.salto)) return false;
+      if (this.es("(", t) || this.es("[", t)) nivel++;
+      if (this.es(")", t) || this.es("]", t)) nivel--;
+    }
+    return false;
+  }
+
+  estructura(raiz: boolean): Sent {
+    const pos = this.tomar().pos;
+    if (!raiz) throw new ErrorEnie("Las estructuras van en el nivel principal del archivo", pos);
+    const n = this.nombre("un nombre de estructura");
+    const abre = this.pedir("{", "para empezar la estructura");
+    const campos: Parametro[] = [], metodos: Funcion[] = [];
+    this.aislado(0, () => {
+      while (!this.si("}")) {
+        if (this.t.tipo === "fin") throw new ErrorEnie("Falta cerrar la estructura", abre.pos, "Añade una } al final");
+        const suspende = this.nativo && this.esPalabra("suspende");
+        if (suspende) this.tomar();
+        if (this.es("funcion")) metodos.push(Object.assign(this.funcion(true), { suspende }));
+        else {
+          const c = this.nombre("un campo");
+          this.pedir(":", `después del campo «${c.original}»`, `Indica su tipo: ${c.original}: Texto`);
+          const tipo = this.tipo();
+          campos.push({ ...c, tipo, defecto: this.si("=") ? this.expr() : undefined });
+        }
+        if (!this.si(",")) this.finSentencia();
+      }
+    });
+    return { k: "estructura", ...n, campos, metodos, exportar: this.nativo };
+  }
+
+  usar(raiz: boolean): Sent {
+    const pos = this.tomar().pos;
+    if (!raiz) throw new ErrorEnie("«usar» va en el nivel principal del archivo", pos);
+    const nombres: Nombre[] = [];
+    if (this.t.tipo === "nombre") {
+      do nombres.push(this.nombre("un nombre")); while (this.si(","));
+      if (!this.esPalabra("de")) throw new ErrorEnie(`Esperaba «de» y el módulo, pero encontré ${this.describir()}`, this.t.pos, 'Por ejemplo: usar nota de "ñ/musica"');
+      this.tomar();
+    }
+    const m = this.t;
+    if (m.tipo !== "texto" || !m.valor) throw new ErrorEnie("Esperaba el nombre de un módulo entre comillas", m.pos, 'Por ejemplo: usar "ñ/musica"');
+    this.tomar();
+    let alias: Nombre | undefined;
+    if (!nombres.length && this.esPalabra("como") && !this.t.salto) { this.tomar(); alias = this.nombre("un nombre"); }
+    return { k: "usar", pos: m.pos, modulo: m.valor, alias, nombres: nombres.length ? nombres : undefined };
+  }
+
+  tipo(): TipoEscrito {
+    const pos = this.t.pos;
+    if (this.si("(")) {
+      const params: TipoEscrito[] = [];
+      while (!this.es(")")) { params.push(this.tipo()); if (!this.si(",")) break; }
+      this.pedir(")", "en el tipo de la función");
+      this.pedir("=>", "en el tipo de la función", "Por ejemplo: (Numero) => Texto");
+      return { pos, nombre: "", original: "", args: [], nulable: false, params, retorno: this.tipo() };
+    }
+    const r: TipoEscrito = { ...this.nombre("un tipo"), args: [], nulable: false };
+    if (this.si("<")) {
+      do r.args.push(this.tipo()); while (this.si(","));
+      this.pedir(">", "al final del tipo");
+    }
+    if (this.si("?")) r.nulable = true;
+    return r;
+  }
+
+  funcion(conNombre: boolean): Funcion {
+    const pos = this.pedir("funcion", "aquí").pos;
+    const n = conNombre ? this.nombre("un nombre de función") : undefined;
+    const genericos: string[] = [];
+    if (this.si("<")) {
+      do genericos.push(this.nombre("un tipo genérico").nombre); while (this.si(","));
+      this.pedir(">", "después de los tipos genéricos");
+    }
+    const params = this.parametros();
+    const retorno = this.si(":") ? this.tipo() : undefined;
+    const cuerpo = this.nativo ? undefined : this.bloque("la función");
+    return { k: "funcion", pos: n?.pos ?? pos, nombre: n?.nombre, original: n?.original, genericos, params, retorno, cuerpo };
+  }
+  parametros(): Parametro[] {
+    this.pedir("(", "para los parámetros");
+    return this.aislado(1, () => {
+      const r: Parametro[] = [];
+      while (!this.es(")")) {
+        const resto = this.nativo && this.si("...");
+        const n = this.nombre("un parámetro");
+        const tipo = this.si(":") ? this.tipo() : undefined;
+        r.push({ ...n, tipo, defecto: this.si("=") ? this.expr() : undefined, resto });
+        if (!this.si(",")) break;
+      }
+      this.pedir(")", "después de los parámetros");
+      return r;
+    });
+  }
+
+  // ── Expresiones ──────────────────────────────────────────────
+
+  expr(): Expr { return this.binaria(0); }
+
+  binaria(min: number): Expr {
+    let izq = this.prefijo();
+    for (;;) {
+      const t = this.t;
+      const palabra = t.tipo === "nombre" && (t.valor === "y" || t.valor === "o");
+      if (t.tipo !== "simbolo" && !palabra) return izq;
+      const p = PRECEDENCIA[t.valor];
+      if (p === undefined || p < min) return izq;
+      if (t.salto && !this.parentesis && t.valor !== "??") return izq;
+      this.tomar();
+      const der = this.binaria(t.valor === "**" ? p : p + 1);
+      izq = t.valor === ".." || t.valor === "..<"
+        ? { k: "rango", pos: izq.pos, desde: izq, hasta: der, excluye: t.valor === "..<" }
+        : { k: "binario", pos: t.pos, op: t.valor, izq, der };
+    }
+  }
+  prefijo(): Expr {
+    const pos = this.t.pos;
+    if (this.si("no")) return { k: "unario", pos, op: "no", expr: this.binaria(3) };
+    if (this.si("-")) return { k: "unario", pos, op: "-", expr: this.binaria(10) };
+    return this.sufijos(this.primaria());
+  }
+
+  sufijos(e: Expr): Expr {
+    for (;;) {
+      const t = this.t;
+      if (this.es(".")) {
+        this.tomar();
+        // Tras un punto vale cualquier palabra, también las de Ñ.
+        if (this.t.tipo !== "nombre" && this.t.tipo !== "clave") throw new ErrorEnie(`Esperaba un nombre después del punto, pero encontré ${this.describir()}`, this.t.pos);
+        const n = this.tomar();
+        e = { k: "miembro", pos: n.pos, obj: e, nombre: n.valor, original: n.original };
+      } else if (t.salto) return e;
+      else if (this.es("(")) e = this.bloqueFinal({ k: "llamada", pos: e.pos, fn: e, args: this.argumentos() });
+      else if (this.es("[")) {
+        this.tomar();
+        const indice = this.aislado(1, () => this.expr());
+        this.pedir("]", "para cerrar el índice");
+        e = { k: "indice", pos: t.pos, obj: e, indice };
+      } else return e;
+    }
+  }
+  argumentos(): Argumento[] {
+    this.tomar();
+    return this.aislado(1, () => {
+      const r: Argumento[] = [];
+      while (!this.es(")")) {
+        const pos = this.t.pos;
+        let nombre: string | undefined;
+        if (this.t.tipo === "nombre" && this.es(":", this.sig)) { nombre = this.tomar().valor; this.tomar(); }
+        else if (r.at(-1)?.nombre) throw new ErrorEnie("Después de un argumento con nombre, los demás también lo necesitan", pos);
+        r.push({ nombre, pos, valor: this.expr() });
+        if (!this.si(",")) break;
+      }
+      this.pedir(")", "para cerrar los argumentos", "Separa los argumentos con comas");
+      return r;
+    });
+  }
+  /** `f(x) { … }` pasa el bloque a `f` como último argumento. */
+  bloqueFinal(e: Llamada): Expr {
+    if (this.sinBloque || !this.es("{") || this.t.salto) return e;
+    const pos = this.t.pos;
+    e.args.push({ pos, esBloque: true, valor: { k: "funcion", pos, genericos: [], params: [], cuerpo: this.bloque("el bloque") } });
+    return e;
+  }
+
+  texto(t: Token): Expr {
+    return {
+      k: "texto", pos: t.pos,
+      partes: t.partes!.map((p) => {
+        if (typeof p === "string") return p;
+        const a = new Analizador(p, false);
+        a.parentesis = 1;
+        const e = a.expr();
+        if (a.t.tipo !== "fin") throw new ErrorEnie(`No esperaba ${a.describir()} dentro del texto`, a.t.pos);
+        return e;
+      }),
+    };
+  }
+
+  esFlecha(): boolean {
+    for (let j = this.i, nivel = 0; j < this.tokens.length; j++) {
+      const t = this.tokens[j];
+      if (this.es("(", t)) nivel++;
+      if (this.es(")", t) && --nivel === 0) return !!this.tokens[j + 1] && this.es("=>", this.tokens[j + 1]);
+    }
+    return false;
+  }
+  flecha(pos: Token["pos"], params: Parametro[]): Expr {
+    this.pedir("=>", "en la función");
+    if (this.es("{")) return { k: "funcion", pos, genericos: [], params, cuerpo: this.bloque("la función") };
+    const valor = this.expr();
+    return { k: "funcion", pos, genericos: [], params, cuerpo: [{ k: "devolver", pos: valor.pos, valor }] };
+  }
+
+  primaria(): Expr {
+    const t = this.t, pos = t.pos;
+    if (t.tipo === "numero") { this.tomar(); return { k: "numero", pos, valor: t.valor }; }
+    if (t.tipo === "texto") { this.tomar(); return this.texto(t); }
+    if (t.tipo === "nombre") {
+      this.tomar();
+      if (this.es("=>")) return this.flecha(pos, [{ nombre: t.valor, original: t.original, pos }]);
+      const e: Expr = { k: "nombre", pos, nombre: t.valor, original: t.original };
+      if (!this.sinBloque && !this.t.salto) {
+        // Forma corta: `en_vivo "bajo" { … }` y `hilo { … }`.
+        if (this.t.tipo === "texto" && this.es("{", this.sig) && !this.sig.salto) {
+          const x = this.tomar();
+          return this.bloqueFinal({ k: "llamada", pos, fn: e, args: [{ pos: x.pos, valor: this.texto(x) }] });
+        }
+        if (this.es("{")) return this.bloqueFinal({ k: "llamada", pos, fn: e, args: [] });
+      }
+      return e;
+    }
+    if (this.es("(")) {
+      if (this.esFlecha()) return this.flecha(pos, this.parametros());
+      this.tomar();
+      const e = this.aislado(1, () => this.expr());
+      this.pedir(")", "para cerrar el paréntesis");
+      return e;
+    }
+    if (this.si("[")) {
+      const elementos = this.aislado(1, () => {
+        const r: Expr[] = [];
+        while (!this.es("]")) { r.push(this.expr()); if (!this.si(",")) break; }
+        this.pedir("]", "para cerrar la lista", "Separa los elementos con comas");
+        return r;
+      });
+      return { k: "lista", pos, elementos };
+    }
+    if (this.si("{")) {
+      const pares = this.aislado(1, () => {
+        const r: { clave: string; valor: Expr }[] = [];
+        while (!this.es("}")) {
+          const c = this.tomar();
+          if (c.tipo !== "nombre" && c.tipo !== "clave" && !(c.tipo === "texto" && c.partes!.length === 1 && typeof c.partes![0] === "string")) {
+            throw new ErrorEnie(`Esperaba una clave, pero encontré ${this.describir(c)}`, c.pos, 'Por ejemplo: { nombre: "Ana" }');
+          }
+          this.pedir(":", "después de la clave");
+          r.push({ clave: c.tipo === "texto" ? c.valor : c.original, valor: this.expr() });
+          if (!this.si(",")) break;
+        }
+        this.pedir("}", "para cerrar el mapa", "Separa los pares con comas");
+        return r;
+      });
+      return { k: "mapa", pos, pares };
+    }
+    if (t.tipo === "clave") {
+      if (t.valor === "verdadero" || t.valor === "falso") { this.tomar(); return { k: "logico", pos, valor: t.valor === "verdadero" }; }
+      if (t.valor === "nulo") { this.tomar(); return { k: "nulo", pos }; }
+      if (t.valor === "este") { this.tomar(); return { k: "este", pos }; }
+      if (t.valor === "funcion") return this.funcion(false);
+      if (t.valor === "si") {
+        this.tomar();
+        const cond = this.expr();
+        if (!this.esPalabra("entonces")) throw new ErrorEnie(`Esperaba «entonces», pero encontré ${this.describir()}`, this.t.pos, "Como valor se escribe: si x > 0 entonces a sino b");
+        this.tomar();
+        const siSi = this.expr();
+        this.pedir("sino", "en este «si … entonces»");
+        return { k: "elegir", pos, cond, siSi, siNo: this.expr() };
+      }
+    }
+    throw new ErrorEnie(`Esperaba un valor, pero encontré ${this.describir()}`, pos);
+  }
+}
