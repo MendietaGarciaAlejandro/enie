@@ -117,13 +117,13 @@ function mostrarFallo(e: unknown, p: Programa, antes = "", pista?: string) {
 
 const audio = new Audio();
 const motor = new MotorMusical(audio, {
-  alFallar: (bucle, e, sigue) => mostrarFallo(e, programa!, `En «${bucle}»: `, sigue ? "Sigue sonando la versión anterior" : "Este bucle se ha parado"),
+  alFallar: (bucle, e, sigue) => mostrarFallo(e, programa!, bucle && `En «${bucle}»: `, sigue ? "Sigue sonando la versión anterior" : bucle ? "Este bucle se ha parado" : "Se ha parado la música"),
 });
 let programa: Programa | undefined, suelto: Hilo | undefined;
 let pruebas: Prueba[] = [];
 const comunes: Record<string, Biblioteca> = {
   "ñ/pruebas": crearPruebas((x) => pruebas.push(x)),
-  "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/musica": crearMusica(() => motor) };
+  "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/motor": crearMusica(() => motor) };
 
 /** Un reloj aparte, porque el navegador frena los temporizadores de las pestañas ocultas. */
 function arrancarReloj(tic: () => void) {
@@ -163,7 +163,7 @@ async function ejecutar() {
   const gen = ejecutarModulos(runtime, cargar(p), bibliotecas, externos);
   suelto?.cancelar();
   try {
-    if (!p.bibliotecas.includes("ñ/musica")) {
+    if (!p.bibliotecas.includes("ñ/motor")) {
       motor.parar();
       audio.callar();
       await (suelto = new Hilo(gen)).iniciar().fin;

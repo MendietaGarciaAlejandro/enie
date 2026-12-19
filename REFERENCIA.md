@@ -575,7 +575,7 @@ mostrar("hola".gritar(), [1, 2].espejo(), [1, 2].espejo().media()) // → HOLA! 
 ```
 
 - No se puede cambiar un método que el tipo ya tiene.
-- Si sirven varios, gana el más concreto: `Lista<Número>` antes que `Lista<T>`.
+- Si sirven varios, gana el de tu archivo al que llega de otro módulo, y después el más concreto: `Lista<Número>` antes que `Lista<T>`.
 - No funcionan sobre valores de tipo `Cualquiera`.
 
 ### Operadores propios
@@ -619,6 +619,8 @@ exportar estructura Cliente { nombre: Texto }
 exportar función buscar(nombre: Texto): Cliente? { … }
 función interna() { … }          // no se ve desde fuera
 ```
+
+`exportar usar "./otro"` ofrece como propio lo que exporta otro archivo.
 
 Cada archivo se ejecuta una sola vez, aunque lo usen varios. Dos archivos no pueden usarse el uno al otro.
 
@@ -777,7 +779,7 @@ Sin usar ningún módulo están `mostrar(…)`, que escribe uno o varios valores
 
 ### ñ/matemáticas
 
-`PI`, `raíz(n)`, `seno(n)`, `coseno(n)`, `tangente(n)`, `logaritmo(n)`, `mínimo(a, b)`, `máximo(a, b)`, `azar(desde = 0, hasta = 1)` y `azar_entero(desde, hasta)`, que incluye los dos extremos. Los ángulos van en radianes.
+`PI`, `raíz(n)`, `seno(n)`, `coseno(n)`, `tangente(n)`, `logaritmo(n)`, `mínimo(a, b)`, `máximo(a, b)`, `azar(desde = 0, hasta = 1)` y `azar_entero(desde, hasta)`, que incluye los dos extremos. Tras `semilla(n)`, el azar es siempre el mismo. Los ángulos van en radianes.
 
 ### ñ/tiempo
 
@@ -879,8 +881,25 @@ Está explicada en el [README](README.md#música). Estas son sus funciones:
 | `pulsos_de(muestra)` | Lo que dura |
 | `con_efecto(efecto, cantidad = 0.5, mezcla, pulsos = 0.75) { … }` | Aplica el efecto a lo que suena dentro |
 | `elegir(lista)` | Uno al azar |
+| `uno_de_cada(veces)` | Cierto una de cada tantas veces, al azar |
+| `semilla(n)` | Elige qué azar suena |
+| `avisar(aviso, valor = nulo)` | Da un aviso a los demás bucles |
+| `esperar_a(aviso)` | Espera al próximo aviso y devuelve su valor |
+| `contador(nombre = "")` | 0, 1, 2… Una cuenta distinta en cada bucle |
+| `repartir(golpes, pasos, girar = 0)` | Un ritmo: lista de `Lógico` con los golpes lo más separados posible |
 | `acorde(raíz, tipo = "mayor")` | `mayor`, `menor`, `disminuido`, `aumentado`, `septima`, `mayor7`, `menor7`, `sus4` |
 | `escala(raíz, tipo = "mayor", octavas = 1)` | `mayor`, `menor`, `pentatonica`, `pentatonica_menor`, `blues`, `dorica`, `frigia`, `flamenca`, `cromatica` |
+
+Y añade estos métodos a las listas:
+
+| Método | Qué da |
+|---|---|
+| `circular(posición)` | El de esa posición; al pasarse del final, vuelve a empezar |
+| `turno(cuenta = "")` | El siguiente cada vez, en círculo |
+| `girada(pasos = 1)` | `[2, 3, 1]` de `[1, 2, 3]` |
+| `espejo()` | `[1, 2, 3, 2, 1]` de `[1, 2, 3]` |
+| `estirada(veces)` | Cada valor repetido esas veces |
+| `barajada()` | En otro orden, al azar |
 
 ## Palabras del lenguaje
 

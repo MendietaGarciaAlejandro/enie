@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { FECHAS } from "../src/biblioteca/fechas.ts";
+import { MUSICA } from "../src/biblioteca/musica-enie.ts";
 import { formatear } from "../src/nucleo/formateador.ts";
 import { EJEMPLOS } from "../web/ejemplos.ts";
 
@@ -150,7 +151,7 @@ da("vacío", "\n\n", "");
 test("con un error de sintaxis no hace nada", () => assert.throws(() => formatear("si a {"), /Falta cerrar el «si»/));
 
 test("los ejemplos y las bibliotecas en Ñ están en orden", () => {
-  const todos: [string, string][] = [["ñ/fechas", FECHAS.trimStart()], ...Object.entries(EJEMPLOS),
+  const todos: [string, string][] = [["ñ/fechas", FECHAS.trimStart()], ["ñ/música", MUSICA.trimStart()], ...Object.entries(EJEMPLOS),
     ...readdirSync(join(raiz, "ejemplos")).map((f): [string, string] => [f, readFileSync(join(raiz, "ejemplos", f), "utf8").replaceAll("\r\n", "\n")])];
   for (const [nombre, codigo] of todos) assert.equal(formatear(codigo), codigo, nombre);
 });

@@ -1,5 +1,6 @@
 import type { Sent } from "./arbol.ts";
 import { FECHAS } from "../biblioteca/fechas.ts";
+import { MUSICA } from "../biblioteca/musica-enie.ts";
 import { Comprobador, propagar, type Ayuda, type Exportados } from "./comprobador.ts";
 import { ErroresCompilacion, ErrorEnie, parecido } from "./errores.ts";
 import { generar, type CodigoModulo, type Opciones } from "./generador.ts";
@@ -11,7 +12,7 @@ export interface Entorno {
   leer(id: string): string | undefined;
   /** Identifica el archivo `ruta` visto desde el módulo `desde`. */
   resolver(desde: string, ruta: string): string;
-  /** Firmas de cada biblioteca: "ñ/musica" → "función nota(…)". */
+  /** Firmas de cada biblioteca hecha en JavaScript: "ñ/tiempo" → "función dormir(…)". */
   firmas: Record<string, string>;
   /** Bibliotecas que existen, pero no en este entorno. */
   ausentes?: Record<string, string>;
@@ -20,7 +21,9 @@ export interface Modulo extends CodigoModulo { id: string }
 export interface Programa { modulos: Modulo[]; entrada: string; externos: string[]; bibliotecas: string[] }
 
 /** Bibliotecas escritas en Ñ: se compilan con el programa, como un archivo más. */
-const ESCRITAS: Record<string, string> = { "ñ/fechas": FECHAS };
+const ESCRITAS: Record<string, string> = { "ñ/fechas": FECHAS, "ñ/musica": MUSICA };
+/** La parte de una biblioteca que está en JavaScript. Se puede usar, pero no se anuncia. */
+const INTERNAS = new Set(["ñ/motor"]);
 
 const firmasListas = new Map<string, Exportados>();
 function exportaBiblioteca(id: string, firmas: string): Exportados {
@@ -31,7 +34,7 @@ function exportaBiblioteca(id: string, firmas: string): Exportados {
 
 /** Los nombres que admite `usar`, sin contar los archivos propios ni JavaScript. */
 export function modulosDisponibles(entorno: Entorno): string[] {
-  return [...Object.keys(entorno.firmas), ...Object.keys(ESCRITAS)].filter((n) => !entorno.ausentes?.[n]).sort();
+  return [...Object.keys(entorno.firmas), ...Object.keys(ESCRITAS)].filter((n) => !entorno.ausentes?.[n] && !INTERNAS.has(n)).sort();
 }
 
 export interface Revision {

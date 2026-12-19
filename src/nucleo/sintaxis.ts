@@ -103,7 +103,11 @@ class Analizador {
           if (!raiz) throw new ErrorEnie("Solo se puede exportar desde el nivel principal del archivo", pos);
           const s = this.sentencia(true);
           if (s.k === "definir" || s.k === "estructura" || s.k === "enumeracion" || s.k === "interfaz" || s.k === "ampliar" || (s.k === "declarar" && s.constante)) s.exportar = true;
-          else if (s.k === "separar") throw new ErrorEnie("Para exportar, escribe cada constante por separado", pos);
+          else if (s.k === "usar") {
+            // Ofrece como suyo lo que usa de otro módulo.
+            if (s.alias || s.modulo === "js" || s.modulo.startsWith("js:")) throw new ErrorEnie("Para exportar lo de otro módulo, úsalo sin darle nombre", pos, `Escribe: exportar usar "${s.modulo}"`);
+            s.exportar = true;
+          } else if (s.k === "separar") throw new ErrorEnie("Para exportar, escribe cada constante por separado", pos);
           else throw new ErrorEnie("Solo se pueden exportar funciones, constantes y tipos", pos);
           return s;
         }

@@ -18,6 +18,32 @@ export function pulso(): void {
   }
 }
 
+/** Números al azar que se repiten si se parte de la misma semilla. */
+export class Azar {
+  readonly semilla: string;
+  private estado: number;
+  private ramas = 0;
+  constructor(semilla: string, estado = semilla) {
+    this.semilla = semilla;
+    let h = 2166136261;
+    for (let i = 0; i < estado.length; i++) h = Math.imul(h ^ estado.charCodeAt(i), 16777619);
+    this.estado = h >>> 0;
+  }
+  /** Entre 0 y 1, sin incluir el 1 (mulberry32). */
+  siguiente(): number {
+    this.estado = (this.estado + 0x6d2b79f5) | 0;
+    let t = Math.imul(this.estado ^ (this.estado >>> 15), 1 | this.estado);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  /** Para un hilo nuevo: así no depende de en qué orden avancen los dos. */
+  rama(): Azar { return new Azar(this.semilla, `${this.semilla}/${++this.ramas}`); }
+}
+export const AZAR = Symbol("azar");
+/** El azar del hilo actual; si no tiene semilla, uno distinto cada vez. */
+export const alAzar = (): number => (Hilo.actual?.datos[AZAR] as Azar | undefined)?.siguiente() ?? Math.random();
+export const sembrar = (semilla: number): void => { Hilo.actual!.datos[AZAR] = new Azar(String(semilla)); };
+
 /** Un hilo de Ñ: una función que puede pausarse y seguir después. Nunca corren dos a la vez. */
 export class Hilo {
   static actual: Hilo | undefined;
@@ -34,6 +60,8 @@ export class Hilo {
   constructor(gen: Gen, datos: Record<symbol, unknown> = Hilo.actual?.datos ?? {}) {
     this.gen = gen;
     this.datos = { ...datos };
+    const azar = datos[AZAR] as Azar | undefined;
+    if (azar) this.datos[AZAR] = azar.rama();
     this.fin = new Promise((a, b) => { this.resolver = a; this.rechazar = b; });
   }
 

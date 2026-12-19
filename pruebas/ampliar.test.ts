@@ -59,6 +59,10 @@ ampliar Lista<Número> { función lento() { para n en este { dormir(0.002)\n mos
 const MODULO = { "./m": `exportar ampliar Texto { función eco() { devolver este + este } }\nampliar Texto { función privado() { devolver 1 } }\nexportar constante X = "a".eco()` };
 da("llegan con el módulo, se use como se use", `usar "./m"\nusar "./m" como m\nmostrar("b".eco(), m.X)`, ["bb aa"], MODULO);
 da("también al usar solo un nombre", `usar X de "./m"\nmostrar(X.eco())`, ["aaaa"], MODULO);
+da("los de tu archivo ganan a los que llegan", `usar "./m"\nampliar Texto { función eco() { devolver "mío" } }\nmostrar("b".eco())`, ["mío"], MODULO);
+da("exportar lo de otro módulo", `usar "./n"\nmostrar(X, "a".eco(), Y)`, ["aa aa 2"], { ...MODULO, "./n": `exportar usar "./m"\nexportar constante Y = X.longitud()` });
+falla("exportar un módulo con nombre", `exportar usar "ñ/tiempo" como t`, /úsalo sin darle nombre/);
+
 test("error: los métodos sin exportar no salen del módulo", () => {
   assert.match(errores(`usar "./m"\nmostrar("b".privado())`, MODULO)[0], /Texto no tiene «privado»/);
 });

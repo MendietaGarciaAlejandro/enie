@@ -8,6 +8,9 @@ import {
   type DefEnumeracion, type DefEstructura, type InfoFuncion, type Lugar, type Operador, type ParametroTipo, type Simbolo, type Tipo,
 } from "./tipos.ts";
 
+/** Está en varias bibliotecas porque es la misma en todas. */
+const COMPARTIDAS = new Set(["semilla"]);
+
 /** Un método añadido con `ampliar` a los valores de tipo `tipo`. */
 interface Ampliacion { original: string; tipo: Tipo; genericos: string[]; nombre: string; info: InfoFuncion; js: string }
 export class Exportados extends Map<string, Simbolo> { ampliaciones: Ampliacion[] = []; operadores: Operador[] = []; }
@@ -54,6 +57,8 @@ interface Contexto { info: InfoFuncion; retornos: Tipo[]; declarado?: Tipo; este
 const crearInfo = (nombre: string): InfoFuncion => ({ nombre, params: [], genericos: [], suspende: false, llamadas: new Set() });
 /** Para anotar lo que se sabe de `este`, como de cualquier otro nombre. */
 const ESTE: Simbolo = { nombre: "este", original: "este", js: "$este", tipo: CUALQUIERA, clase: "constante" };
+/** Entre lo añadido a un tipo, lo de este archivo gana a lo que llega de otro módulo. */
+const PROPIO = 4;
 let serie = 0;
 /** Cada `T` es distinta de las demás, aunque se llamen igual. */
 const unicos = (genericos: string[]) => genericos.map((g) => `${g}@${++serie}`);
@@ -107,10 +112,14 @@ export class Comprobador {
       const exp = importar(s.id!);
       // Los métodos añadidos llegan con el módulo, se use como se use.
       for (const a of exp.ampliaciones) {
-        if (!this.ampliaciones.some((x) => x.info === a.info)) this.ampliaciones.push({ ...a, js: `${s.js}.${a.js}` });
+        const suya = { ...a, js: `${s.js}.${a.js}` };
+        if (!this.ampliaciones.some((x) => x.info === a.info)) this.ampliaciones.push(suya);
+        if (s.exportar) this.exporta.ampliaciones.push(suya);
       }
       for (const o of exp.operadores) {
-        if (!this.operadores.some((x) => x.info === o.info)) this.operadores.push({ ...o, js: `${s.js}.${o.js}` });
+        const suyo = { ...o, js: `${s.js}.${o.js}` };
+        if (!this.operadores.some((x) => x.info === o.info)) this.operadores.push(suyo);
+        if (s.exportar) this.exporta.operadores.push(suyo);
       }
       if (s.alias) {
         this.ambito.simbolos.set(s.alias.nombre, {
@@ -123,7 +132,8 @@ export class Comprobador {
       }
       for (const [n, sim] of this.enlazar(exp, s.js)) {
         if (s.nombres && !s.nombres.some((x) => x.nombre === n)) continue;
-        if (origen.has(n)) this.error(`«${sim.original}» está en "${origen.get(n)}" y en "${s.modulo}"`, s.pos, `Dale nombre a uno de los dos: usar "${s.modulo}" como m`);
+        if (s.exportar) this.exporta.set(n, sim);
+        if (origen.has(n) && !(COMPARTIDAS.has(n) && s.id!.startsWith("ñ/"))) this.error(`«${sim.original}» está en "${origen.get(n)}" y en "${s.modulo}"`, s.pos, `Dale nombre a uno de los dos: usar "${s.modulo}" como m`);
         origen.set(n, s.modulo);
         this.ambito.simbolos.set(n, sim);
       }
@@ -434,11 +444,12 @@ export class Comprobador {
     const sirven = [...suyos, ...this.operadores].filter((o) => o.simbolo === e.op && o.info.params.length === (der ? 1 : 0)).flatMap((o): { o: Operador; puntos: number; m: Map<string, Tipo>; param?: Tipo }[] => {
       const r = encaja(o.tipo, o.genericos, a);
       if (!r) return [];
-      if (!der) return [{ o, puntos: r.puntos, m: r.m, param: undefined }];
+      const puntos = r.puntos + (o.js.includes(".") ? 0 : PROPIO);
+      if (!der) return [{ o, puntos, m: r.m, param: undefined }];
       const param = sustituir(sustituir(o.info.params[0].tipo, r.abrir), r.m), meta = param.c === "nulable" ? param.de : param;
       const literal = meta.c === "decimal" && b!.c === "numero" && esLiteral(der);
       if (asignable(b!, param) === "no" && !literal) return [];
-      return [{ o, puntos: r.puntos + (iguales(b!, param) ? 8 : 0), m: r.m, param }];
+      return [{ o, puntos: puntos + (iguales(b!, param) ? 8 : 0), m: r.m, param }];
     }).sort((x, y) => y.puntos - x.puntos);
     const [s] = sirven;
     if (!s) return undefined;
@@ -456,7 +467,7 @@ export class Comprobador {
   private ampliacionDe(t: Tipo, nombre: string, pos: Posicion): { a: Ampliacion; tipos: Map<string, Tipo> } | undefined {
     const sirven = this.ampliaciones.filter((a) => a.nombre === nombre).flatMap((a) => {
       const r = encaja(a.tipo, a.genericos, t);
-      return r ? [{ a, puntos: r.puntos, tipos: new Map(a.genericos.map((g) => [g, r.m.get(g) ?? CUALQUIERA])) }] : [];
+      return r ? [{ a, puntos: r.puntos + (a.js.includes(".") ? 0 : PROPIO), tipos: new Map(a.genericos.map((g) => [g, r.m.get(g) ?? CUALQUIERA])) }] : [];
     }).sort((x, y) => y.puntos - x.puntos);
     if (sirven.length > 1 && sirven[0].puntos === sirven[1].puntos) this.error(`Hay varios métodos «${sirven[0].a.info.nombre}» para ${describir(t)}`, pos, "Cambia el nombre de uno, o usa solo uno de los módulos que lo añaden");
     return sirven[0];
@@ -1095,6 +1106,11 @@ export class Comprobador {
     // Un número escrito a mano se adapta a Decimal sin perder exactitud: precio * 1.21
     if (a.c === "decimal" && b.c === "numero" && esLiteral(der)) { der.conv = { c: "decimal" }; b = DECIMAL; }
     if (b.c === "decimal" && a.c === "numero" && esLiteral(izq)) { izq.conv = { c: "decimal" }; a = DECIMAL; }
+    // Una lista vacía es de lo que sea la otra: notas + []
+    if (a.c === "lista" && b.c === "lista") {
+      if (der.k === "lista" && !der.elementos.length) der.tipo = b = a;
+      else if (izq.k === "lista" && !izq.elementos.length) izq.tipo = a = b;
+    }
     const dinamico = a.c === "cualquiera" || b.c === "cualquiera";
 
     if (op === "==" || op === "!=") {

@@ -1,5 +1,6 @@
 import type { Biblioteca } from "../ejecucion/ejecutor.ts";
 import { ErrorEjecucion } from "../ejecucion/errores.ts";
+import { alAzar, sembrar } from "../ejecucion/hilos.ts";
 
 const raiz = (n: number) => { if (n < 0) throw new ErrorEjecucion("No existe la raíz cuadrada de un número negativo"); return Math.sqrt(n); };
 
@@ -16,11 +17,14 @@ función maximo(a: Número, b: Número): Número
 /* Al azar entre los dos, como decimal o como entero (ambos incluidos). */
 función azar(desde: Número = 0, hasta: Número = 1): Número
 función azar_entero(desde: Número, hasta: Número): Número
+/* Desde aquí, el azar es siempre el mismo para la misma semilla. */
+función semilla(n: Número)
 `,
   crear: () => ({
     PI: Math.PI, raiz, seno: Math.sin, coseno: Math.cos, tangente: Math.tan, logaritmo: Math.log, minimo: Math.min, maximo: Math.max,
-    azar: (a = 0, b = 1) => a + Math.random() * (b - a),
-    azar_entero: (a: number, b: number) => Math.floor(a + Math.random() * (b - a + 1)),
+    azar: (a = 0, b = 1) => a + alAzar() * (b - a),
+    azar_entero: (a: number, b: number) => Math.floor(a + alAzar() * (b - a + 1)),
+    semilla: (n: number) => { sembrar(n); return null; },
   }),
 };
 

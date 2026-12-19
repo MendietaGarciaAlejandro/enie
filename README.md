@@ -225,7 +225,7 @@ La app de escritorio y la orden `enie` los tienen todos; el navegador, solo algu
 
 | Módulo | Contenido | Navegador |
 |---|---|---|
-| `ñ/musica` | `nota`, `tocar`, `con_efecto`, `esperar`, `tempo`, `en_vivo`, `vuelta`, `elegir`, `acorde`, `escala` | sí |
+| `ñ/musica` | `nota`, `tocar`, `con_efecto`, `esperar`, `tempo`, `en_vivo`, `avisar`, `semilla`, `repartir`, `acorde`, `escala`… | sí |
 | `ñ/matematicas` | `PI`, `raiz`, `seno`, `minimo`, `maximo`, `azar`, `azar_entero`… | sí |
 | `ñ/tiempo` | `dormir`, `ahora`, `hilo` | sí |
 | `ñ/fechas` | `Fecha`, `Hora`, `Momento`, `hoy`, `fecha`, `hora`… Escrita en Ñ | sí |
@@ -289,6 +289,49 @@ Al volver a ejecutar sin parar la música:
 Las notas van de `Do0` a `Si8`, con `s` para sostenido y `b` para bemol (`Fa3s`, `Si4b`). Son números MIDI: `Do4 + 12` es `Do5`.
 
 Sintetizadores: `seno`, `triangulo`, `cuadrada`, `sierra`, `bajo`, `campana`. Percusión: `bombo`, `caja`, `charles`, `charles_abierto`, `palmas`, `tom`, `aro`, `cencerro`, `platillo`.
+
+### Azar que se repite
+
+`elegir`, `barajada` o `azar` dan siempre lo mismo al volver a empezar, para que una pieza suene igual cada vez. Para oír otra versión, cambia la semilla:
+
+```
+semilla(7)
+en_vivo "melodía" {
+    nota(elegir(escala(La3, "menor")), 0.5)
+    esperar(0.5)
+}
+```
+
+Dentro de un `en_vivo`, `semilla` repite la misma frase en cada vuelta.
+
+### Bucles que se escuchan
+
+Un bucle puede avisar y otro esperar el aviso, con un valor si hace falta. Además, cada `en_vivo` da un aviso con su nombre al empezar cada vuelta.
+
+```
+en_vivo "batería" {
+    avisar("cambio", elegir([Do3, Sol3]))
+    tocar(bombo)
+    esperar(4)
+}
+en_vivo "bajo" {
+    nota(esperar_a("cambio"), 3, sinte: "bajo")
+}
+```
+
+### Ritmos y vueltas
+
+```
+en_vivo "ritmo" {
+    para golpe en repartir(3, 8) {                   // x··x··x·
+        si golpe { tocar(caja) }
+        esperar(0.25)
+    }
+    nota([Do4, Mi4, Sol4].turno(), 2)                // una nota distinta en cada vuelta
+}
+```
+
+Las listas tienen también `espejo`, `girada`, `estirada`, `barajada` y `circular`. Están escritas en Ñ, en [musica-enie.ts](src/biblioteca/musica-enie.ts).
 
 ### Sonidos propios
 

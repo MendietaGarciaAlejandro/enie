@@ -71,9 +71,9 @@ Es la prioridad actual. Tan completa como Sonic Pi y Strudel, con las dos formas
 ### Lo que hace grande a Sonic Pi
 - [ ] Muchos más sintetizadores y efectos, con todos sus parámetros
 - [ ] Cambiar un sonido o un efecto mientras suena
-- [ ] Bucles que se avisan y se esperan entre sí
-- [ ] Azar repetible: la misma semilla da la misma música
-- [ ] Listas circulares y ritmos euclidianos
+- [x] Bucles que se avisan y se esperan entre sí
+- [x] Azar repetible: la misma semilla da la misma música
+- [x] Listas circulares y ritmos euclidianos
 - [ ] Cortar, estirar y ajustar muestras al tempo sin cambiar su tono
 
 ### Lo que hace grande a Strudel

@@ -35,7 +35,7 @@ function obtenerMotor(): MotorMusical {
 export const pruebas: Prueba[] = [];
 
 export const BIBLIOTECAS: Record<string, Biblioteca> = {
-  "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/archivos": archivos, "ñ/datos": datos, "ñ/musica": crearMusica(obtenerMotor),
+  "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/archivos": archivos, "ñ/datos": datos, "ñ/motor": crearMusica(obtenerMotor),
   "ñ/pruebas": crearPruebas((p) => pruebas.push(p)),
 };
 

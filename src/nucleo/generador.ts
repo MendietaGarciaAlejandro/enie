@@ -21,7 +21,7 @@ export function generar(programa: Sent[], opciones: Opciones = {}): CodigoModulo
   const g = new Generador(opciones);
   let s = g.sentencias(programa);
   const exporta: string[] = [];
-  for (const x of programa) if ("exportar" in x && x.exportar) exporta.push(...(x.k === "ampliar" ? x.js! : [x.sim!.js]));
+  for (const x of programa) if ("exportar" in x && x.exportar) exporta.push(...(x.k === "ampliar" ? x.js! : [x.k === "usar" ? x.js! : x.sim!.js]));
   s += `return { ${exporta.join(", ")} };\n`;
 
   const lineas: number[] = [];

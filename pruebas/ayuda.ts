@@ -61,7 +61,7 @@ export function escenario() {
     golpe: (c, m, g) => anotar(c, m + (g.velocidad === 1 ? "" : ` x${+g.velocidad.toFixed(3)}`) + con(g.efectos)),
     duracion: (m) => duraciones[m], muestras: () => Object.keys(duraciones),
   }, { anticipo: 0.1, alFallar: (b, e, sigue) => fallos.push(`${b}: ${localizar(e, { modulos: [] } as never).mensaje}${sigue ? " (sigue)" : ""}`) });
-  const libs = { ...base, "ñ/musica": crearMusica(() => motor) };
+  const libs = { ...base, "ñ/motor": crearMusica(() => motor) };
   return {
     motor, sonidos, fallos,
     evaluar(fuente: string) {

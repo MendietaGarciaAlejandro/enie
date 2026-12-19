@@ -1,6 +1,6 @@
 import type { Biblioteca } from "../ejecucion/ejecutor.ts";
 import { ErrorEjecucion } from "../ejecucion/errores.ts";
-import { Hilo, type Espera, type Gen } from "../ejecucion/hilos.ts";
+import { alAzar, AZAR, Azar, Hilo, sembrar, type Espera, type Gen } from "../ejecucion/hilos.ts";
 import { llamar } from "../ejecucion/runtime.ts";
 import { sinTildes } from "../nucleo/lexico.ts";
 
@@ -23,13 +23,15 @@ export interface OpcionesMotor {
   alFallar(bucle: string, error: unknown, sigueAnterior: boolean): void;
 }
 
-interface Version { bloque: unknown; efectos: Efecto[] }
+interface Version { bloque: unknown; efectos: Efecto[]; semilla: string }
 interface Bucle { nombre: string; actual?: Version; previo?: Version; siguiente?: Version; version: unknown; termina: boolean; vuelta: number; hilo?: Hilo }
 interface Pendiente { pulso: number; hilo: Hilo; seguir: () => void }
 /** Desde `pulso`, que suena en `seg`, el tempo es `bpm`. */
 interface Tramo { pulso: number; seg: number; bpm: number }
 
 const PULSO = Symbol("pulso"), VERSION = Symbol("version"), VUELTA = Symbol("vuelta"), EFECTOS = Symbol("efectos");
+const SEMILLA = Symbol("semilla"), CUENTAS = Symbol("cuentas"), RECIBIDOS = Symbol("recibidos"), SINCRONIZADO = Symbol("sincronizado");
+interface Aviso { id: number; pulso: number; valor: unknown }
 const COMPAS = 4;
 
 /**
@@ -44,6 +46,10 @@ export class MotorMusical {
   private tramos: Tramo[] = [{ pulso: 0, seg: 0, bpm: 120 }];
   private cola: Pendiente[] = [];
   private principal?: Hilo;
+  /** El último aviso de cada nombre, y los hilos que esperan el siguiente. */
+  private avisos = new Map<string, Aviso>();
+  private esperando: { nombre: string; hilo: Hilo; seguir: (valor: unknown) => void }[] = [];
+  private nAvisos = 0;
 
   constructor(salida: Salida, { anticipo = 0.15, alFallar }: OpcionesMotor) {
     this.salida = salida;
@@ -73,11 +79,11 @@ export class MotorMusical {
     if (this.sonando) inicio = Math.ceil(this.pulsoEn(pronto) / COMPAS - 1e-6) * COMPAS;
     else this.tramos = [{ pulso: 0, seg: pronto, bpm: 120 }];
     const version = {};
-    const hilo = this.principal = new Hilo(gen, { [PULSO]: inicio, [VERSION]: version });
+    const hilo = this.principal = new Hilo(gen, { [PULSO]: inicio, [VERSION]: version, [AZAR]: new Azar("0") });
     hilo.iniciar();
     return hilo.fin.then((v) => {
       // Los bucles que ya no están en el programa acaban su vuelta y se van.
-      if (this.principal === hilo && !hilo.cancelado) for (const b of this.bucles.values()) if (b.version !== version) b.termina = true;
+      if (this.principal === hilo && !hilo.cancelado) for (const b of this.bucles.values()) if (b.version !== version) this.terminar(b);
       return v;
     });
   }
@@ -88,9 +94,16 @@ export class MotorMusical {
     const primero = this.cola[0];
     // Tras una parada larga (el equipo suspendido), sigue desde aquí sin soltar todo de golpe.
     if (primero && this.segundos(primero.pulso) < ahora - 0.5) this.nuevoTramo(primero.pulso, ahora + this.anticipo, this.tempoEn(primero.pulso));
+    let parado = 0, pulso = -1;
     while (this.cola.length && this.segundos(this.cola[0].pulso) <= ahora + this.anticipo) {
       const p = this.cola.shift()!;
       if (!p.hilo.cancelado) p.seguir();
+      parado = p.pulso > pulso ? 0 : parado + 1;
+      pulso = p.pulso;
+      if (parado > 10_000) {
+        this.parar();
+        this.alFallar("", new ErrorEjecucion("Hay bucles que se avisan entre sí sin parar: alguno necesita un esperar(…)"), false);
+      }
     }
   }
 
@@ -99,6 +112,8 @@ export class MotorMusical {
     for (const b of this.bucles.values()) b.hilo?.cancelar();
     this.bucles.clear();
     this.cola = [];
+    this.esperando = [];
+    this.avisos.clear();
   }
 
   /** Posición en pulsos del hilo que se está ejecutando. */
@@ -111,14 +126,50 @@ export class MotorMusical {
     return this.hasta(this.pulso() + pulsos);
   }
   private hasta(pulso: number): Espera {
+    return { suscribir: (hilo, seguir) => this.encolar(pulso, hilo, seguir) };
+  }
+  private encolar(pulso: number, hilo: Hilo, seguir: () => void) {
+    hilo.datos[PULSO] = pulso;
+    let i = this.cola.length;
+    while (i > 0 && this.cola[i - 1].pulso > pulso) i--;
+    this.cola.splice(i, 0, { pulso, hilo, seguir });
+  }
+
+  /** Despierta, en este mismo pulso, a quien espere este aviso. */
+  avisar(nombre: string, valor: unknown): void {
+    const a = { id: ++this.nAvisos, pulso: this.pulso(), valor };
+    this.avisos.set(nombre, a);
+    // Un hilo que empieza más adelante, como un bucle nuevo, no atiende avisos de antes.
+    const listos = this.esperando.filter((e) => e.nombre === nombre && a.pulso >= this.pulso(e.hilo) - 1e-6);
+    this.esperando = this.esperando.filter((e) => !listos.includes(e));
+    for (const e of listos) if (!e.hilo.cancelado) this.entregar(nombre, a, e.hilo, e.seguir);
+  }
+  private entregar(nombre: string, a: Aviso, hilo: Hilo, seguir: (valor: unknown) => void) {
+    (hilo.datos[RECIBIDOS] as Map<string, number>).set(nombre, a.id);
+    this.encolar(a.pulso, hilo, () => seguir(a.valor));
+  }
+  esperarA(nombre: string): Espera {
     return {
       suscribir: (hilo, seguir) => {
-        hilo.datos[PULSO] = pulso;
-        let i = this.cola.length;
-        while (i > 0 && this.cola[i - 1].pulso > pulso) i--;
-        this.cola.splice(i, 0, { pulso, hilo, seguir });
+        const recibidos = (hilo.datos[RECIBIDOS] ??= new Map()) as Map<string, number>, a = this.avisos.get(nombre);
+        hilo.datos[SINCRONIZADO] = true;
+        // Si el aviso se dio en este mismo pulso, también vale: da igual qué bucle vaya antes.
+        if (a && Math.abs(a.pulso - this.pulso(hilo)) < 1e-6 && recibidos.get(nombre) !== a.id) { this.entregar(nombre, a, hilo, seguir); return; }
+        // Un bucle que ya se iba no puede quedarse esperando un aviso que quizá no llegue.
+        if ([...this.bucles.values()].some((b) => b.hilo === hilo && b.termina)) { hilo.cancelar(); return; }
+        this.esperando.push({ nombre, hilo, seguir });
       },
     };
+  }
+  private terminar(b: Bucle) {
+    b.termina = true;
+    if (this.espera(b)) b.hilo!.cancelar();
+  }
+  private espera(b: Bucle): boolean { return this.esperando.some((e) => e.hilo === b.hilo); }
+  contador(nombre: string): number {
+    const { datos } = Hilo.actual!, cuentas = (datos[CUENTAS] ??= new Map()) as Map<string, number>, n = cuentas.get(nombre) ?? 0;
+    cuentas.set(nombre, n + 1);
+    return n;
   }
   tempo(bpm: number): void {
     if (!(bpm >= 20 && bpm <= 999)) throw new ErrorEjecucion("El tempo tiene que estar entre 20 y 999");
@@ -135,28 +186,36 @@ export class MotorMusical {
   }
 
   enVivo(nombre: string, bloque: unknown): void {
-    const siguiente = { bloque, efectos: this.efectos };
+    // Cada bucle tiene su azar, que depende de la semilla del programa y de su nombre.
+    const base = (Hilo.actual?.datos[AZAR] as Azar | undefined)?.semilla ?? "0";
+    const siguiente = { bloque, efectos: this.efectos, semilla: `${base}:${nombre}` };
     const version = Hilo.actual?.datos[VERSION];
     const b = this.bucles.get(nombre);
-    if (b) { Object.assign(b, { siguiente, version, termina: false }); return; }
-    const nuevo: Bucle = { nombre, siguiente, version, termina: false, vuelta: 0 };
+    // Si está esperando un aviso, quizá el cambio sea justo ese: empieza de nuevo en vez de seguir esperando.
+    const atascado = b && this.espera(b);
+    if (atascado) b.hilo!.cancelar();
+    else if (b) { Object.assign(b, { siguiente, version, termina: false }); return; }
+    const nuevo: Bucle = { nombre, siguiente, version, termina: false, vuelta: b?.vuelta ?? 0 };
     this.bucles.set(nombre, nuevo);
     const hilo = nuevo.hilo = new Hilo(this.girar(nuevo), { [PULSO]: this.pulso(), [VERSION]: version });
     hilo.iniciar();
     const fuera = () => { if (this.bucles.get(nombre) === nuevo) this.bucles.delete(nombre); };
     hilo.fin.then(fuera, (e) => { fuera(); this.alFallar(nombre, e, false); });
   }
-  detener(nombre: string): void { const b = this.bucles.get(nombre); if (b) b.termina = true; }
+  detener(nombre: string): void { const b = this.bucles.get(nombre); if (b) this.terminar(b); }
   get vuelta(): number { return (Hilo.actual?.datos[VUELTA] as number | undefined) ?? 0; }
 
   private *girar(b: Bucle): Gen {
     while (!b.termina) {
+      const { datos } = Hilo.actual!;
       if (b.siguiente) { b.previo = b.actual; b.actual = b.siguiente; b.siguiente = undefined; }
+      if (datos[SEMILLA] !== b.actual!.semilla) { datos[SEMILLA] = b.actual!.semilla; datos[AZAR] = new Azar(b.actual!.semilla); }
       const antes = this.pulso();
-      Object.assign(Hilo.actual!.datos, { [VUELTA]: b.vuelta++, [EFECTOS]: b.actual!.efectos });
+      Object.assign(datos, { [VUELTA]: b.vuelta++, [EFECTOS]: b.actual!.efectos, [SINCRONIZADO]: false });
+      this.avisar(b.nombre, null);
       try {
         yield* llamar(b.actual!.bloque);
-        if (this.pulso() === antes) throw new ErrorEjecucion(`«${b.nombre}» necesita al menos un esperar(…) para no repetirse sin parar`);
+        if (this.pulso() === antes && !datos[SINCRONIZADO]) throw new ErrorEjecucion(`«${b.nombre}» necesita al menos un esperar(…) para no repetirse sin parar`);
         b.previo = undefined;
       } catch (e) {
         if (!b.previo) throw e;
@@ -226,6 +285,13 @@ función detener(nombre: Texto)
 función vuelta(): Número
 función pulso(): Número
 función elegir<T>(lista: Lista<T>): T
+función semilla(n: Número)
+/* 0 la primera vez, 1 la segunda… Cada bucle lleva sus cuentas. */
+función contador(nombre: Texto = ""): Número
+/* Da un aviso, con un valor si se quiere. Cada en_vivo da uno con su nombre al empezar cada vuelta. */
+función avisar(aviso: Texto, valor: Cualquiera = nulo)
+/* Espera al próximo aviso y sigue en su mismo pulso. Devuelve su valor. */
+suspende función esperar_a(aviso: Texto): Cualquiera
 función acorde(raiz: Número, tipo: Texto = "mayor"): Lista<Número>
 función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lista<Número>
 `,
@@ -272,7 +338,11 @@ función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lis
         detener: (nombre: string) => { m.detener(nombre); return null; },
         vuelta: () => m.vuelta,
         pulso: () => m.pulso(),
-        elegir(l: unknown[]) { if (!l.length) throw new ErrorEjecucion("No se puede elegir de una lista vacía"); return l[Math.floor(Math.random() * l.length)]; },
+        elegir(l: unknown[]) { if (!l.length) throw new ErrorEjecucion("No se puede elegir de una lista vacía"); return l[Math.floor(alAzar() * l.length)]; },
+        semilla: (n: number) => { sembrar(n); return null; },
+        contador: (nombre = "") => m.contador(nombre),
+        avisar: (nombre: string, valor: unknown = null) => { m.avisar(nombre, valor); return null; },
+        esperar_a: (nombre: string) => m.esperarA(nombre),
         acorde: (raiz: number, tipo = "mayor") => uno(ACORDES, tipo, "el acorde").map((x) => raiz + x),
         escala: (raiz: number, tipo = "mayor", octavas = 1) => {
           const e = uno(ESCALAS, tipo, "la escala");

@@ -53,7 +53,7 @@ async function ejecutar(p: Programa, alAcabar?: () => Promise<void>) {
       externos[x] = donde.startsWith("file:node:") ? await import(n) : await import(donde);
     } catch (e) { console.error(`Error: no se pudo cargar el módulo de JavaScript "${n}": ${(e as Error).message}`); process.exitCode = 1; return; }
   }
-  await iniciar(cargar(p), externos, p.bibliotecas.includes("ñ/musica"), (e, bucle) => mostrarFallo(e, p, bucle && `en «${bucle}»: `), alAcabar);
+  await iniciar(cargar(p), externos, p.bibliotecas.includes("ñ/motor"), (e, bucle) => mostrarFallo(e, p, bucle && `en «${bucle}»: `), alAcabar);
 }
 
 /** Los programas de una carpeta, o el propio archivo si se indica uno. */
@@ -125,7 +125,7 @@ import { iniciar } from "./terminal.ts";
 ${externos.map((x, i) => `import * as x${i} from ${JSON.stringify(x.slice(3))};`).join("\n")}
 await iniciar([
 ${p.modulos.map((m, i) => `[${JSON.stringify(`m${i}:${m.id}`)}, function* ($, $m) {\n${m.codigo}\n}]`).join(",\n")}
-], { ${externos.map((x, i) => `${JSON.stringify(x)}: x${i}`).join(", ")} }, ${p.bibliotecas.includes("ñ/musica")});
+], { ${externos.map((x, i) => `${JSON.stringify(x)}: x${i}`).join(", ")} }, ${p.bibliotecas.includes("ñ/motor")});
 `.replace(/"m\d+:((?:[^"\\]|\\.)*)"/g, '"$1"');
   await build({
     stdin: { contents: codigo, resolveDir: dirname(fileURLToPath(import.meta.url)), loader: "js" },

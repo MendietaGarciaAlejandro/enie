@@ -142,3 +142,101 @@ for (const [nombre, codigo] of Object.entries(EJEMPLOS).filter(([, c]) => c.incl
     assert.deepEqual(e.fallos, []);
   });
 }
+
+// ── Azar ──
+
+const MELODIA = `en_vivo "a" { nota(elegir(0..100))\n esperar(0.5) }`;
+async function suena(codigo: string, hasta = 2) {
+  const e = escenario();
+  e.evaluar(codigo);
+  const r = await e.hasta(hasta);
+  assert.deepEqual(e.fallos, []);
+  return r;
+}
+
+test("el azar se repite, y cada semilla y cada bucle tienen el suyo", async () => {
+  const uno = await suena(MELODIA);
+  assert.deepEqual(await suena(MELODIA), uno);
+  assert.ok(new Set(uno.map((s) => s.split(" ")[1])).size > 5);
+  assert.notDeepEqual(await suena(`semilla(1)\n${MELODIA}`), uno);
+  assert.notDeepEqual(await suena(MELODIA.replace('"a"', '"b"')), uno);
+  // Otro bucle al lado no cambia nada.
+  const juntos = await suena(`en_vivo "z" { nota(elegir(200..201) - 100)\n esperar(0.3) }\n${MELODIA}`);
+  assert.deepEqual(juntos.filter((s) => uno.includes(s)).length, uno.length);
+});
+
+test("una semilla dentro del bucle repite la frase", async () => {
+  const s = (await suena(`en_vivo "a" { semilla(3)\n repetir 4 { nota(elegir(0..100))\n esperar(0.5) } }`, 2.2)).map((x) => x.split(" ")[1]);
+  assert.deepEqual(s.slice(4, 8), s.slice(0, 4));
+  assert.ok(new Set(s).size > 1);
+});
+
+test("al cambiar la semilla sin parar, el bucle cambia de azar", async () => {
+  const limpio = (await suena(`semilla(5)\n${MELODIA}`)).map((x) => x.split(" ")[1]);
+  const e = escenario();
+  e.evaluar(MELODIA);
+  await e.hasta(0.1);
+  e.evaluar(`semilla(5)\n${MELODIA}`);
+  assert.deepEqual((await e.hasta(1.5)).map((x) => x.split(" ")[1]).slice(0, 4), limpio.slice(0, 4));
+});
+
+test("ñ/matemáticas usa el mismo azar, y semilla es una sola", async () => {
+  const c = `usar "ñ/matematicas"\nsemilla(2)\nen_vivo "a" { nota(azar_entero(0, 100))\n esperar(0.5) }`;
+  assert.deepEqual(await suena(c), await suena(c));
+});
+
+// ── Avisos ──
+
+test("un bucle espera al aviso de otro y sigue en su pulso, vaya antes o después", async () => {
+  const a = `en_vivo "a" { avisar("ya", 60 + vuelta())\n esperar(2) }`, b = `en_vivo "b" { nota(esperar_a("ya")) }`;
+  assert.deepEqual(await suena(`${a}\n${b}`, 2.05), ["0 60", "1 61", "2 62"]);
+  assert.deepEqual(await suena(`${b}\n${a}`, 2.05), ["0 60", "1 61", "2 62"]);
+});
+
+test("cada en_vivo avisa con su nombre, y el programa también puede esperar", async () => {
+  assert.deepEqual(await suena(`en_vivo "a" { esperar(1.5) }\nesperar(0.5)\nesperar_a("a")\nnota(1)`, 2), ["0.75 1"]);
+  assert.deepEqual(await suena(`en_vivo "a" { esperar(1) }\nen_vivo "b" { esperar_a("a")\n esperar(0.5)\n nota(1) }`, 1.1), ["0.25 1", "0.75 1"]);
+});
+
+test("un bucle que espera un aviso se puede corregir, quitar y detener", async () => {
+  const e = escenario(), a = `en_vivo "a" { esperar(1) }`;
+  e.evaluar(`${a}\nen_vivo "b" { esperar_a("mal")\n nota(1) }`);
+  assert.deepEqual(await e.hasta(1), []);
+  e.evaluar(`${a}\nen_vivo "b" { esperar_a("a")\n nota(1) }`);
+  assert.deepEqual(await e.hasta(2.6), ["2 1", "2.5 1"]);
+  e.evaluar(a);
+  await e.hasta(5);
+  assert.deepEqual([...e.motor.bucles.keys()], ["a"]);
+  e.evaluar(`en_vivo "c" { esperar_a("nunca") }\nesperar(1)\ndetener("c")`);
+  await e.hasta(9);
+  assert.equal(e.motor.sonando, false);
+  assert.deepEqual(e.fallos, []);
+});
+
+test("dos bucles que se avisan sin avanzar se detienen con una explicación", async () => {
+  const e = escenario();
+  e.evaluar(`en_vivo "a" { esperar_a("b") }\nen_vivo "b" { esperar_a("a") }`);
+  await e.hasta(0.2);
+  assert.match(e.fallos[0], /se avisan entre sí sin parar/);
+  assert.equal(e.motor.sonando, false);
+});
+
+// ── Lo escrito en Ñ ──
+
+test("listas circulares, turnos y ritmos", async () => {
+  assert.deepEqual(await suena(`constante l = [1, 2, 3]
+para n en [l.circular(4), l.circular(-1)] + l.girada() + l.girada(-1) + l.espejo() + [1].espejo() + l.estirada(2) { nota(n)\n esperar(0.1) }`, 2).then((s) => s.map((x) => x.split(" ")[1]).join("")),
+    "23" + "231" + "312" + "12321" + "1" + "112233");
+  assert.deepEqual(await suena(`en_vivo "a" { nota([1, 2].turno())\n nota([7, 8, 9].turno("x"))\n esperar(1) }`, 1.1), ["0 1", "0 7", "0.5 2", "0.5 8", "1 1", "1 9"]);
+  const ritmo = async (c: string) => (await suena(`para g en ${c} { nota(si g entonces 1 sino 0)\n esperar(0.1) }`)).map((x) => (x.endsWith("1") ? "x" : "·")).join("");
+  assert.equal(await ritmo("repartir(3, 8)"), "x··x··x·");
+  assert.equal(await ritmo("repartir(2, 5, 1)"), "··x·x");
+  assert.equal((await ritmo("repartir(5, 8)")).replaceAll("·", "").length, 5);
+});
+
+test("barajar no pierde ni repite nada, y no toca la lista", async () => {
+  const s = (await suena(`constante l = 1..9\nconstante b = l.barajada()\npara n en b + l { nota(n)\n esperar(0.1) }`)).map((x) => Number(x.split(" ")[1]));
+  assert.deepEqual(s.slice(0, 9).toSorted((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.notDeepEqual(s.slice(0, 9), s.slice(9));
+  assert.deepEqual(s.slice(9), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+});

@@ -88,6 +88,49 @@ en_vivo "ritmo" {
     esperar(1)
 }
 `,
+  "Banda": `// Una banda que se escucha: la batería marca los cambios y los demás la siguen.
+usar "ñ/música"
+
+tempo(112)
+
+// Cambia este número para oír otra versión. Con el mismo, suena siempre igual.
+semilla(7)
+
+constante acordes = [
+    acorde(La3, "menor"),
+    acorde(Fa3),
+    acorde(Do4),
+    acorde(Sol3),
+]
+
+en_vivo "batería" {
+    // Cada cuatro pulsos avisa de qué acorde toca.
+    avisar("cambio", vuelta() % acordes.longitud())
+    para golpe en repartir(5, 8) {
+        si golpe { tocar(bombo, 0.8) } sino { tocar(charles, 0.5) }
+        esperar(0.5)
+    }
+}
+
+en_vivo "piano" {
+    constante cuál: Número = esperar_a("cambio")
+    nota(acordes[cuál], 3.5, 0.4)
+}
+
+en_vivo "arpegio" {
+    constante cuál: Número = esperar_a("cambio")
+    para n en acordes[cuál].espejo().estirada(2).barajada().parte(0, 8) {
+        nota(n + 12, 0.4, sinte: "campana")
+        esperar(0.4)
+    }
+}
+
+en_vivo "bajo" {
+    // Cada turno da la nota siguiente, y al acabar vuelve a empezar.
+    nota([La2, Fa2, Do2, Sol2].turno(), 1.5, sinte: "bajo")
+    esperar(4)
+}
+`,
   "Solo lenguaje": `// Ñ también sirve para todo lo demás.
 estructura Producto {
     nombre: Texto

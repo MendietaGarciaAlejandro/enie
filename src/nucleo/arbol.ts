@@ -92,7 +92,7 @@ export type Sent =
   | (Segun & { k: "segun" })
   /** `js`: el nombre de la función de cada método, y después el de cada operador. */
   | { k: "ampliar"; pos: Posicion; tipo: TipoEscrito; genericos: string[]; metodos: Funcion[]; operadores: Funcion[]; exportar: boolean; js?: string[] }
-  | { k: "usar"; pos: Posicion; modulo: string; alias?: Nombre; nombres?: Nombre[]; id?: string; js?: string }
+  | { k: "usar"; pos: Posicion; modulo: string; alias?: Nombre; nombres?: Nombre[]; id?: string; js?: string; exportar?: boolean }
   | { k: "si"; pos: Posicion; cond: Expr; siSi: Sent[]; siNo?: Sent[] }
   | { k: "mientras"; pos: Posicion; cond: Expr; cuerpo: Sent[] }
   | { k: "repetir"; pos: Posicion; veces: Expr; cuerpo: Sent[] }
