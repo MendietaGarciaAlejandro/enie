@@ -11,7 +11,7 @@ import type { Programa } from "./nucleo/compilador.ts";
 /** Lo que no hay en un navegador. */
 const SOLO_FUERA = "No se puede usar en una página";
 export const AUSENTES_WEB: Record<string, string> = {
-  "ñ/archivos": SOLO_FUERA, "ñ/datos": SOLO_FUERA, "ñ/osc": SOLO_FUERA, "ñ/servidor": SOLO_FUERA, "ñ/pruebas": "Las pruebas se pasan con «enie probar»",
+  "ñ/archivos": SOLO_FUERA, "ñ/datos": SOLO_FUERA, "ñ/osc": SOLO_FUERA, "ñ/servidor": SOLO_FUERA, "ñ/usuarios": SOLO_FUERA, "ñ/pruebas": "Las pruebas se pasan con «enie probar»",
 };
 
 const escapar = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);

@@ -3,6 +3,7 @@ import { FECHAS } from "../biblioteca/fechas.ts";
 import { MIDI } from "../biblioteca/midi-enie.ts";
 import { MUSICA } from "../biblioteca/musica-enie.ts";
 import { OSC } from "../biblioteca/osc-enie.ts";
+import { USUARIOS } from "../biblioteca/usuarios-enie.ts";
 import { PATRONES } from "../biblioteca/patrones.ts";
 import { Comprobador, propagar, type Ayuda, type Exportados } from "./comprobador.ts";
 import { ErroresCompilacion, ErrorEnie, parecido } from "./errores.ts";
@@ -24,9 +25,9 @@ export interface Modulo extends CodigoModulo { id: string }
 export interface Programa { modulos: Modulo[]; entrada: string; externos: string[]; bibliotecas: string[] }
 
 /** Bibliotecas escritas en Ñ: se compilan con el programa, como un archivo más. */
-const ESCRITAS: Record<string, string> = { "ñ/fechas": FECHAS, "ñ/musica": MUSICA, "ñ/patrones": PATRONES, "ñ/midi": MIDI, "ñ/osc": OSC };
+const ESCRITAS: Record<string, string> = { "ñ/fechas": FECHAS, "ñ/musica": MUSICA, "ñ/patrones": PATRONES, "ñ/midi": MIDI, "ñ/osc": OSC, "ñ/usuarios": USUARIOS };
 /** La parte de una biblioteca que está en JavaScript. Se puede usar, pero no se anuncia. */
-const INTERNAS = new Set(["ñ/motor", "ñ/motor_midi", "ñ/motor_osc"]);
+const INTERNAS = new Set(["ñ/motor", "ñ/motor_midi", "ñ/motor_osc", "ñ/motor_usuarios"]);
 
 const firmasListas = new Map<string, Exportados>();
 function exportaBiblioteca(id: string, firmas: string): Exportados {

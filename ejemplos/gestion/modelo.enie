@@ -150,6 +150,18 @@ exportar función nif_válido(nif: Texto): Lógico {
 }
 función letra_de_dni(n: Número): Texto { devolver "TRWAGMYFPDXBNJZSQVHLCKE"[n % 23] }
 
+// Quien usa el programa. Su contraseña no sale nunca del servidor.
+exportar estructura Persona {
+    id: Número
+    nombre: Texto
+    administrador: Lógico
+}
+exportar estructura Acceso {
+    persona: Persona?
+    // Todavía no hay ninguna cuenta: hay que crear la primera.
+    sin_cuentas: Lógico
+}
+
 // Lo que el servidor manda a la página después de cada cambio. «id» es lo que se acaba de guardar.
 exportar estructura Datos {
     clientes: Lista<Cliente>

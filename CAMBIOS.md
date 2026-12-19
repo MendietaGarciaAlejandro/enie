@@ -2,7 +2,8 @@
 
 ## Sin publicar
 
-- Un programa de gestión de ejemplo, con clientes y facturas que se guardan en PDF.
+- Un programa de gestión de ejemplo, con usuarios, clientes y facturas que se guardan en PDF.
+- `ñ/usuarios`: contraseñas y sesiones para los servidores, y `antes_de_atender` para cerrar el paso.
 - En las páginas, `al_cambiar_ruta`, `cambiar_ruta`, `confirmar` e `imprimir`, para programas con varias pantallas.
 
 ## 0.1.0

@@ -115,7 +115,7 @@ async function probar(ruta: string) {
   console.log(`\n${mal ? `${mal} mal, ` : ""}${bien} bien`);
 }
 
-const entornoWeb: Entorno = { ...entorno, firmas: Object.fromEntries(Object.entries(entorno.firmas).filter(([n]) => !AUSENTES_WEB[n] && n !== "ñ/motor_osc")), ausentes: AUSENTES_WEB };
+const entornoWeb: Entorno = { ...entorno, firmas: Object.fromEntries(Object.entries(entorno.firmas).filter(([n]) => !AUSENTES_WEB[n] && n !== "ñ/motor_osc" && n !== "ñ/motor_usuarios")), ausentes: AUSENTES_WEB };
 const compilarWeb = (entrada: string): Compilar => () => {
   try { return { programa: compilar(entrada, entornoWeb, { vigilar: true }) }; } catch (e) {
     if (!(e instanceof ErroresCompilacion)) throw e;

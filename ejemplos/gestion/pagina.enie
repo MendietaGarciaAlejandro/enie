@@ -8,6 +8,13 @@ variable listo = falso
 variable aviso = ""
 variable ocupado = falso
 
+variable acceso = Acceso(nulo, falso)
+variable nombre = ""
+variable contraseña = ""
+variable nueva = ""
+variable clave_suya = ""
+variable personas: Lista<Persona> = []
+
 // ── Lo que se está escribiendo ──
 
 // Las cantidades son textos mientras se escriben: «12,» está a medias, pero no está mal.
@@ -71,7 +78,56 @@ función intentándolo(bloque: () => Nada) {
     si ocupado { devolver }
     aviso = ""
     ocupado = verdadero
-    intentar { bloque() } capturar e { aviso = e.mensaje } finalmente { ocupado = falso }
+    intentar { bloque() } capturar e {
+        aviso = e.mensaje
+        // Puede que la sesión haya caducado: entonces hay que volver a entrar.
+        si acceso.persona != nulo {
+            intentar { acceso = pedir("/quien") } capturar {}
+        }
+    } finalmente { ocupado = falso }
+}
+
+// ── Entrar y salir ──
+
+función empezar() {
+    acceso = pedir("/quien")
+    si acceso.persona != nulo { datos = pedir("/datos") }
+    nombre = ""
+    contraseña = ""
+    nueva = ""
+    clave_suya = ""
+    listo = verdadero
+    preparar_pantalla(ruta())
+}
+función entrar() {
+    intentándolo {
+        pedir(si acceso.sin_cuentas entonces "/primera" sino "/entrar", "POST", { nombre: nombre, "contraseña": contraseña })
+        empezar()
+    }
+}
+función salir() {
+    intentándolo {
+        pedir("/salir", "POST")
+        // Que no quede nada a la vista para quien venga después.
+        datos = Datos([], [], hoy(), Cliente())
+        personas = []
+        empezar()
+    }
+}
+función cambiar_mi_contraseña() {
+    intentándolo {
+        pedir("/clave", "POST", { actual: contraseña, nueva: nueva })
+        contraseña = ""
+        nueva = ""
+        aviso = "Contraseña cambiada. En los demás equipos habrá que volver a entrar."
+    }
+}
+función añadir_persona() {
+    intentándolo {
+        personas = pedir("/usuarios", "POST", { nombre: nombre, "contraseña": clave_suya })
+        nombre = ""
+        clave_suya = ""
+    }
 }
 
 // También guarda «Mis datos».
@@ -105,12 +161,16 @@ función emitir(e: Edición) {
     }
 }
 
-// ── Las pantallas: #facturas, #factura/3, #factura/nueva, #clientes, #cliente/2 y #empresa ──
+// ── Las pantallas: #facturas, #factura/3, #factura/nueva, #clientes, #cliente/2, #empresa y #cuenta ──
 
 función preparar_pantalla(r: Texto) {
     aviso = ""
     constante [qué, ...resto] = r.dividir("/")
     constante cuál = resto.primero() ?? ""
+    constante yo = acceso.persona
+    si qué == "cuenta" y yo != nulo y yo.administrador {
+        intentar { personas = pedir("/usuarios") } capturar e { aviso = e.mensaje }
+    }
     si qué == "cliente" o qué == "empresa" {
         constante c = si qué == "empresa" entonces datos.empresa sino datos.clientes.buscar(c => "{c.id}" == cuál)
         // Una copia: si se deja a medias, la lista no cambia.
@@ -146,6 +206,49 @@ función resumen(nombre: Texto, fs: Lista<Factura>) {
         elemento("small", "{nombre} ({fs.longitud()})")
         elemento("strong", euros(fs.mapear(f => f.total()).sumar()))
     }.clase("dato")
+}
+
+función campo_secreto(rótulo: Texto, valor: Texto, cuál: Texto, al_escribir: (Texto) => Nada): Elemento {
+    devolver campo(rótulo, valor) { x => al_escribir(x) }.atributo("type", "password").atributo("autocomplete", cuál)
+}
+
+función ver_entrada() {
+    título(si acceso.sin_cuentas entonces "Crea tu cuenta" sino "Entrar")
+    si acceso.sin_cuentas { párrafo("Es la primera, y será la que administre. La contraseña tiene que tener al menos 10 letras.") }
+    campo("Nombre", nombre) { x => nombre = x }.atributo("autocomplete", "username").al_intro { entrar() }
+    campo_secreto("Contraseña", contraseña, si acceso.sin_cuentas entonces "new-password" sino "current-password") { x => contraseña = x }.al_intro { entrar() }
+    botón(si acceso.sin_cuentas entonces "Crear la cuenta" sino "Entrar") { entrar() }.desactivado(ocupado).clase("principal")
+}
+
+función ver_cuenta(yo: Persona) {
+    fila {
+        título(yo.nombre)
+        botón("Salir") { salir() }.desactivado(ocupado)
+    }.clase("cabecera")
+    título("Cambiar la contraseña", 2)
+    campo_secreto("La de ahora", contraseña, "current-password") { x => contraseña = x }
+    campo_secreto("La nueva", nueva, "new-password") { x => nueva = x }
+    botón("Cambiar") { cambiar_mi_contraseña() }.desactivado(ocupado)
+    si no yo.administrador { devolver }
+
+    título("Quién puede entrar", 2)
+    para p en personas {
+        fila {
+            texto(si p.administrador entonces "{p.nombre} (administra)" sino p.nombre)
+            si p.id != yo.id {
+                botón("Quitar") {
+                    si confirmar("¿Quitar a {p.nombre}? No podrá volver a entrar.") {
+                        intentándolo { personas = pedir("/usuarios/{p.id}", "DELETE") }
+                    }
+                }.ayuda("Quitar a {p.nombre}")
+            }
+        }.clave(p.id)
+    }
+    fila {
+        campo("Nombre", nombre) { x => nombre = x }.atributo("autocomplete", "off")
+        campo_secreto("Su contraseña", clave_suya, "new-password") { x => clave_suya = x }
+        botón("Añadir") { añadir_persona() }.desactivado(ocupado o nombre.recortar() == "")
+    }.clase("línea")
 }
 
 función ver_facturas() {
@@ -354,6 +457,8 @@ estilos("nav a", { color: "inherit", text_decoration: "none" })
 estilos("nav .actual", { font_weight: 700, text_decoration: "underline", text_underline_offset: "0.4rem" })
 estilos(".cabecera", { justify_content: "space-between" })
 estilos("h1", { margin: 0, font_size: "1.6rem" })
+estilos("h2", { font_size: "1.15rem" })
+estilos("nav :last-child", { margin_left: "auto" })
 estilos("a.principal, button.principal", { background: "#1f5fbf", color: "white", border: "1px solid #1f5fbf", border_radius: "0.3rem", padding: "0.4rem 0.8rem", text_decoration: "none" })
 estilos("button:disabled", { opacity: 0.5 })
 estilos(".dato", { display: "flex", flex_direction: "column", min_width: "9rem", padding: "0.6rem 0.9rem", border: "1px solid #8884", border_radius: "0.4rem" })
@@ -381,25 +486,30 @@ estilos("td:first-child", { white_space: "normal" }, "print")
 estilos("tr, .totales", { break_inside: "avoid" }, "print")
 estilos("@page", { size: "A4", margin: "18mm" })
 
-página("Gestión") {
-    constante [qué, ...resto] = ruta().dividir("/")
-    constante c = cliente
-    cambiar_título("Gestión")
+función ver_menú(qué: Texto, yo: Persona) {
     elemento("nav") {
         enlace("Facturas", "#facturas").clase("actual", qué == "" o qué.empieza_con("factura"))
         enlace("Clientes", "#clientes").clase("actual", qué.empieza_con("cliente"))
         enlace("Mis datos", "#empresa").clase("actual", qué == "empresa")
+        enlace(yo.nombre, "#cuenta").clase("actual", qué == "cuenta")
     }
+}
+
+página("Gestión") {
+    constante [qué, ...resto] = ruta().dividir("/")
+    constante c = cliente
+    constante yo = acceso.persona
+    cambiar_título("Gestión")
+    si yo != nulo { ver_menú(qué, yo) }
     si aviso != "" { párrafo(aviso).clase("aviso").atributo("role", "alert") }
     si no listo { si aviso == "" { párrafo("Cargando…") } }
+    sino si yo == nulo { ver_entrada() }
+    sino si qué == "cuenta" { ver_cuenta(yo) }
     sino si qué == "factura" { ver_factura(resto.primero() ?? "") }
     sino si qué == "clientes" { ver_clientes() }
     sino si (qué == "cliente" o qué == "empresa") y c != nulo { ver_cliente(c) }
     sino { ver_facturas() }
 }
 
-intentándolo {
-    datos = pedir("/datos")
-    listo = verdadero
-}
+intentándolo { empezar() }
 al_cambiar_ruta { r => preparar_pantalla(r) }

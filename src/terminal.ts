@@ -9,6 +9,7 @@ import { crearServidor, type EntornoServidor } from "./biblioteca/http.ts";
 import { red } from "./biblioteca/red.ts";
 import { crearWeb } from "./biblioteca/web.ts";
 import { archivos, datos } from "./biblioteca/servidor.ts";
+import { usuarios } from "./biblioteca/usuarios.ts";
 import { ejecutarModulos, type Biblioteca, type CuerpoModulo } from "./ejecucion/ejecutor.ts";
 import { traducir } from "./ejecucion/errores.ts";
 import { Hilo } from "./ejecucion/hilos.ts";
@@ -53,7 +54,7 @@ export const servidor: EntornoServidor = { carpeta: dirname(process.argv[1] ?? "
 
 export const BIBLIOTECAS: Record<string, Biblioteca> = {
   "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/archivos": archivos, "ñ/datos": datos, "ñ/motor": crearMusica(obtenerMotor), "ñ/motor_midi": crearMidi(obtenerMotor, puerto), "ñ/motor_osc": crearOsc(obtenerMotor),
-  "ñ/red": red, "ñ/servidor": crearServidor(() => servidor),
+  "ñ/red": red, "ñ/servidor": crearServidor(() => servidor), "ñ/motor_usuarios": usuarios,
   "ñ/enie": enie,
   "ñ/web": crearWeb({ fallar: (e) => alFallar(e) }),
   "ñ/pruebas": crearPruebas((p) => pruebas.push(p)),

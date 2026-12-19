@@ -24,7 +24,7 @@ import { formatear } from "./nucleo/formateador.ts";
 /** La parte de ñ/enie que hay detrás de una página: el compilador, el sonido y el campo donde se escribe. */
 
 const ENTRADA = "tu programa", EN_ESCRITORIO = "Este módulo necesita la app de escritorio o la orden «enie»", CON_ORDEN = "Se abre o se ejecuta con la orden «enie»";
-const AUSENTES = { "ñ/servidor": CON_ORDEN, "ñ/web": CON_ORDEN, "ñ/enie": CON_ORDEN };
+const AUSENTES = { "ñ/servidor": CON_ORDEN, "ñ/usuarios": CON_ORDEN, "ñ/web": CON_ORDEN, "ñ/enie": CON_ORDEN };
 /** Segundos de lo que ya ha sonado que se recuerdan. */
 const MEMORIA = 8;
 

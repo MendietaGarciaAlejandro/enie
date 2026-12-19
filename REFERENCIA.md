@@ -1154,6 +1154,7 @@ No está en las páginas ni en el editor. Se explica en el [README](README.md#se
 | Función | Qué hace |
 |---|---|
 | `atender("GET /ruta/:nombre") { p => … }` | Qué hacer con una petición `GET`, `POST`, `PUT`, `PATCH` o `DELETE`. Se contesta lo que devuelva el bloque: un texto tal cual, lo demás en JSON |
+| `antes_de_atender { p => … }` | Se ejecuta antes de cualquier petición, exista la ruta o no. Si devuelve una respuesta, es la que se da; con `nulo`, se sigue |
 | `responder(contenido, estado = 200, tipo = nulo, cabeceras = nulo)` | Una `Respuesta` a medida |
 | `rechazar(estado, motivo)` | Contesta con un error: `devolver rechazar(404, "No existe")` |
 | `redirigir(dirección)` | Manda a otra dirección |
@@ -1161,7 +1162,27 @@ No está en las páginas ni en el editor. Se explica en el [README](README.md#se
 | `servir_carpeta(ruta, carpeta)` | Los archivos de una carpeta, menos los que empiezan por un punto |
 | `escuchar(puerto = 8080, red = falso)` | Empieza a atender. Con `red`, también a otros equipos |
 
-La `Petición` tiene `método`, `ruta`, `consulta` (lo que va tras `?`), `cabeceras` y `cuerpo`, y estos métodos: `parte(nombre)`, el trozo de la ruta que se llama así, y `datos()`, lo que se ha mandado en JSON. Las rutas de los archivos se cuentan desde la carpeta del programa.
+La `Petición` tiene `método`, `ruta`, `consulta` (lo que va tras `?`), `cabeceras`, `cuerpo` y `equipo` (desde dónde llega), y estos métodos: `parte(nombre)`, el trozo de la ruta que se llama así, y `datos()`, lo que se ha mandado en JSON. Las rutas de los archivos se cuentan desde la carpeta del programa.
+
+### ñ/usuarios
+
+Quién puede usar un servidor, con su contraseña. Se explica en el [README](README.md#usuarios).
+
+| Función | Qué hace |
+|---|---|
+| `abrir_cuentas(bd, días = 30)` | Las `Cuentas` guardadas en esa base de datos. `días` es lo que dura una sesión |
+| `cuentas.quién(petición)` | El `Usuario` que la hace, o `nulo` si no ha entrado |
+| `cuentas.entrar(petición)` | Contesta a una petición con `nombre` y `contraseña`: si son correctos, quien la hace queda dentro. A los cinco fallos seguidos hay que esperar un cuarto de hora |
+| `cuentas.salir(petición)` | Contesta cerrando su sesión |
+| `cuentas.abrir_sesión(petición, usuario)` | Contesta dejándole dentro sin preguntar, por ejemplo tras crear su cuenta |
+| `cuentas.crear(nombre, contraseña, administrador = falso)` | Añade a alguien |
+| `cuentas.crear_primera(nombre, contraseña)` | Añade a quien administra, solo si aún no hay nadie |
+| `cuentas.cambiar_contraseña(id, nueva)` | Y cierra las sesiones que tuviera abiertas |
+| `cuentas.es_su_contraseña(id, contraseña)` | Para volver a preguntarla antes de algo importante |
+| `cuentas.borrar(id)` | Siempre tiene que quedar alguien que administre |
+| `cuentas.todas()`, `cuentas.hay_alguna()` | |
+
+Un `Usuario` tiene `id`, `nombre` y `administrador`. Las contraseñas tienen al menos 10 letras y se guardan cifradas con scrypt: ni el programa puede leerlas.
 
 ## Palabras del lenguaje
 

@@ -1,25 +1,91 @@
 // Un programa de gestión: clientes y facturas con IVA.
 // Para probarlo: node src/cli.ts ejemplos/gestion/servidor.enie
-// Es un ejemplo: no cumple lo que la ley pide a los programas de facturación, y no pregunta quién eres.
+// Es un ejemplo: no cumple lo que la ley pide a los programas de facturación.
 usar "ñ/servidor"
+usar "ñ/usuarios"
 usar "./modelo"
 usar "./datos"
 
 constante bd = abrir("gestion.db")
 preparar(bd)
+constante cuentas = abrir_cuentas(bd)
 
-// Hace un cambio y contesta con todo como ha quedado, o con el motivo de no hacerlo.
-función cambiar(bloque: () => Número): Cualquiera {
-    intentar {
-        constante id = bloque()
-        devolver todo(id)
-    } capturar e {
+// Sin haber entrado solo se llega a esto. Lo demás está cerrado, aunque se añada después.
+constante ABIERTAS = ["/", "/app.js", "/quien", "/entrar", "/primera"]
+antes_de_atender { p =>
+    si ABIERTAS.contiene(p.ruta) o cuentas.quién(p) != nulo { devolver nulo }
+    devolver rechazar(401, "Hay que entrar")
+}
+
+// Lo que dé el bloque, o el motivo de no hacerlo.
+función o_rechazar(bloque: () => Cualquiera): Cualquiera {
+    intentar { devolver bloque() } capturar e {
         mostrar("No se ha hecho:", e.mensaje)
         devolver rechazar(400, e.mensaje)
     }
 }
+// Hace un cambio y contesta con todo como ha quedado.
+función cambiar(bloque: () => Número): Cualquiera {
+    devolver o_rechazar {
+        constante id = bloque()
+        devolver todo(id)
+    }
+}
 función todo(id: Número = 0): Datos { devolver Datos(clientes(bd), facturas(bd), hoy(), empresa(bd), id) }
 función número(p: Petición): Número { devolver Número(p.parte("id")) }
+
+// ── Quién entra ──
+
+estructura CuentaNueva {
+    nombre: Texto
+    contraseña: Texto
+}
+estructura CambioDeContraseña {
+    actual: Texto
+    nueva: Texto
+}
+
+atender("GET /quien") { p =>
+    constante yo = cuentas.quién(p)
+    devolver Acceso(si yo == nulo entonces nulo sino Persona(yo.id, yo.nombre, yo.administrador), no cuentas.hay_alguna())
+}
+atender("POST /entrar") { p => devolver cuentas.entrar(p) }
+atender("POST /salir") { p => devolver cuentas.salir(p) }
+atender("POST /primera") { p =>
+    devolver o_rechazar {
+        constante n: CuentaNueva = p.datos()
+        devolver cuentas.abrir_sesión(p, cuentas.crear_primera(n.nombre, n.contraseña))
+    }
+}
+atender("POST /clave") { p =>
+    devolver o_rechazar {
+        constante yo = cuentas.quién(p)
+        constante c: CambioDeContraseña = p.datos()
+        si yo == nulo o no cuentas.es_su_contraseña(yo.id, c.actual) { lanzar "La contraseña de ahora no es esa" }
+        cuentas.cambiar_contraseña(yo.id, c.nueva)
+        devolver cuentas.abrir_sesión(p, yo)
+    }
+}
+
+// Solo para quien administra.
+función administrando(p: Petición, bloque: () => Nada): Cualquiera {
+    constante yo = cuentas.quién(p)
+    si yo == nulo o no yo.administrador { devolver rechazar(403, "Solo puede hacerlo quien administra") }
+    devolver o_rechazar {
+        bloque()
+        devolver cuentas.todas()
+    }
+}
+atender("GET /usuarios") { p => devolver administrando(p) {} }
+atender("POST /usuarios") { p =>
+    devolver administrando(p) {
+        constante n: CuentaNueva = p.datos()
+        cuentas.crear(n.nombre, n.contraseña)
+    }
+}
+atender("DELETE /usuarios/:id") { p => devolver administrando(p) { cuentas.borrar(número(p)) } }
+
+// ── Clientes y facturas ──
 
 atender("GET /datos") { _ => devolver todo() }
 

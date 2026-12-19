@@ -80,6 +80,8 @@ estructura Peticion {
   consulta: Mapa<Texto>
   cabeceras: Mapa<Texto>
   cuerpo: Texto
+  /* Desde qué equipo llega. */
+  equipo: Texto
   /* Un trozo de la ruta: en «GET /tareas/:id», parte("id"). */
   función parte(nombre: Texto): Texto
   /* Lo que se ha mandado en JSON, como listas, mapas y números. */
@@ -90,6 +92,8 @@ estructura Respuesta {
 }
 /* atender("GET /tareas") { p => … }. Lo que devuelve el bloque es la respuesta: un texto, o cualquier otra cosa en JSON. */
 función atender(que: Texto, bloque: (Peticion) => Cualquiera)
+/* Se ejecuta antes de atender cualquier petición, exista o no. Si devuelve una respuesta, es la que se da: así se cierra el paso. */
+función antes_de_atender(bloque: (Peticion) => Respuesta?)
 función responder(contenido: Cualquiera, estado: Número = 200, tipo: Texto? = nulo, cabeceras: Mapa<Texto>? = nulo): Respuesta
 función rechazar(estado: Número, motivo: Texto): Respuesta
 función redirigir(direccion: Texto): Respuesta
@@ -105,6 +109,20 @@ suspende función escuchar(puerto: Número = 8080, red: Lógico = falso)
       const anadir = (metodo: string, ruta: string, resto: boolean, atender: Atender) => {
         if (!ruta.startsWith("/")) throw new ErrorEjecucion(`Una ruta empieza por «/»: "/${ruta}"`);
         rutas.push({ metodo, trozos: trocear(ruta), resto, atender });
+      };
+      const antes: unknown[] = [];
+      /** Lo que reciben los bloques. El cuerpo solo se puede leer una vez, y puede hacer falta en varios. */
+      const cuerpos = new WeakMap<IncomingMessage, Promise<string>>();
+      const peticion = async (pet: IncomingMessage, ruta: string, partes: Record<string, string>, url: URL) => {
+        let leyendo = cuerpos.get(pet);
+        if (!leyendo) cuerpos.set(pet, leyendo = leerCuerpo(pet));
+        const cuerpo = await leyendo, mapa = (x: Iterable<[string, string]>) => $.mapa([...x]);
+        return {
+          metodo: pet.method!, ruta, cuerpo, equipo: pet.socket.remoteAddress ?? "", consulta: mapa(url.searchParams),
+          cabeceras: mapa(Object.entries(pet.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : v ?? ""])),
+          parte(n: string) { if (!(n in partes)) throw new ErrorEjecucion(`La ruta no tiene «:${n}»`); return partes[n]; },
+          datos() { try { return deJson($, cuerpo); } catch { throw new MalPedido(400, cuerpo ? "Lo que se ha mandado no es JSON" : "No se ha mandado nada"); } },
+        };
       };
       const deCarpeta = (carpeta: string, saltar: number): Atender => async (_, ruta) => (await archivoDe(carpeta, trocear(ruta).slice(saltar))) ?? rechazo(404, "No existe");
 
@@ -125,11 +143,17 @@ suspende función escuchar(puerto: Número = 8080, red: Lógico = falso)
         let trozos: string[];
         try { trozos = trocear(url!.pathname).map(decodeURIComponent); } catch { return rechazo(400, "La dirección no se entiende"); }
         const metodo = pet.method === "HEAD" ? "GET" : pet.method!;
+        const ruta = url!.pathname.split("/").map((t) => decodeURIComponent(t)).join("/");
+        for (const b of antes) {
+          const r = await new Hilo($.llamar(b, await peticion(pet, ruta, {}, url!)), {}).iniciar().fin;
+          if (r instanceof Respuesta) return r;
+          if (r != null) throw new ErrorEjecucion("antes_de_atender tiene que devolver una respuesta, como rechazar(401, …), o nulo");
+        }
         let otroMetodo = false;
         for (const r of rutas) {
           const partes = encaja(r, trozos);
           if (!partes) continue;
-          if (r.metodo === metodo) return r.atender(pet, url!.pathname.split("/").map((t) => decodeURIComponent(t)).join("/"), partes, url!);
+          if (r.metodo === metodo) return r.atender(pet, ruta, partes, url!);
           otroMetodo = true;
         }
         return otroMetodo ? rechazo(405, `No se puede usar ${metodo} aquí`) : rechazo(404, "No existe");
@@ -140,18 +164,12 @@ suspende función escuchar(puerto: Número = 8080, red: Lógico = falso)
           const m = /^\s*(GET|POST|PUT|PATCH|DELETE)\s+(\/\S*)\s*$/i.exec(que);
           if (!m) throw new ErrorEjecucion(`«${que}» no se entiende: escribe el método y la ruta, como "GET /tareas" o "POST /tareas/:id"`);
           anadir(m[1].toUpperCase(), m[2], false, async (pet, ruta, partes, url) => {
-            const cuerpo = await leerCuerpo(pet), mapa = (x: Iterable<[string, string]>) => $.mapa([...x]);
-            const p = {
-              metodo: pet.method!, ruta, cuerpo, consulta: mapa(url.searchParams),
-              cabeceras: mapa(Object.entries(pet.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : v ?? ""])),
-              parte(n: string) { if (!(n in partes)) throw new ErrorEjecucion(`La ruta no tiene «:${n}»`); return partes[n]; },
-              datos() { try { return deJson($, cuerpo); } catch { throw new MalPedido(400, cuerpo ? "Lo que se ha mandado no es JSON" : "No se ha mandado nada"); } },
-            };
-            const r = await new Hilo($.llamar(bloque, p), {}).iniciar().fin;
+            const r = await new Hilo($.llamar(bloque, await peticion(pet, ruta, partes, url)), {}).iniciar().fin;
             return r instanceof Respuesta ? r : new Respuesta(200, r);
           });
           return null;
         },
+        antes_de_atender: (bloque: unknown) => { antes.push(bloque); return null; },
         responder: (contenido: unknown, estado = 200, tipo: string | null = null, cabeceras: Record<string, string> | null = null) => new Respuesta(estado, contenido, tipo ?? undefined, { ...cabeceras }),
         rechazar: (estado: number, motivo: string) => { if (!(estado >= 400 && estado <= 599)) throw new ErrorEjecucion("Para rechazar, el estado va de 400 a 599"); return rechazo(estado, motivo); },
         redirigir: (a: string) => new Respuesta(303, null, undefined, { location: a }),

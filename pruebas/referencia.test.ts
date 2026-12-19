@@ -6,6 +6,7 @@ import { FECHAS } from "../src/biblioteca/fechas.ts";
 import { MUSICA } from "../src/biblioteca/musica-enie.ts";
 import { MIDI } from "../src/biblioteca/midi-enie.ts";
 import { OSC } from "../src/biblioteca/osc-enie.ts";
+import { USUARIOS } from "../src/biblioteca/usuarios-enie.ts";
 import { EFECTOS_DISPONIBLES, MUESTRAS, SINTES } from "../src/biblioteca/musica.ts";
 import { PATRONES } from "../src/biblioteca/patrones.ts";
 import { FIRMAS_GLOBALES, FIRMAS_METODOS } from "../src/nucleo/firmas.ts";
@@ -60,6 +61,8 @@ const TITULOS: Record<string, string> = { texto: "Texto", numero: "Número", dec
 for (const [tipo, firmas] of Object.entries(FIRMAS_METODOS)) completa(TITULOS[tipo], nombres(firmas));
 completa("Bibliotecas", nombres(FIRMAS_GLOBALES).filter((n) => n !== "Error"));
 for (const [modulo, b] of Object.entries(BIBLIOTECAS)) {
+  // Lo que cifra por dentro no se explica: se usa a través de ñ/usuarios, que va abajo.
+  if (modulo === "ñ/motor_usuarios") continue;
   const titulo = modulo.replace("matematicas", "matemáticas").replace("motor_midi", "midi").replace("motor_osc", "osc").replace("motor", "música");
   completa(titulo, nombres(b.firmas).filter((n) => !/^(Do|Re|Mi|Fa|Sol|La|Si)\d/.test(n) && !MUESTRAS.includes(n) && n !== "Conexion" && n !== "marcar_origen"));
 }
@@ -74,6 +77,8 @@ completa("ñ/patrones", [...PATRONES.matchAll(/^(?:exportar (?:función|constant
 completa("ñ/midi", [...MIDI.matchAll(/^(?:exportar función| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]));
 
 completa("ñ/osc", [...OSC.matchAll(/^(?:exportar función| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]));
+
+completa("ñ/usuarios", [...USUARIOS.matchAll(/^(?:exportar (?:función|estructura)| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]));
 
 test("están todas las palabras del lenguaje", () => {
   const lista = doc.slice(doc.indexOf("No pueden ser nombres de variables ni de funciones:")).split("\n")[2];

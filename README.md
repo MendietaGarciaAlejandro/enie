@@ -581,13 +581,36 @@ Lo que devuelve el bloque es la respuesta. En la página, `constante ts: Lista<T
 node src/cli.ts ejemplos/pizarra/servidor.enie
 ```
 
-El [programa de gestión](ejemplos/gestion/servidor.enie) es el ejemplo más completo: clientes, borradores, facturas numeradas con su IVA, cobros, vencimientos y la factura lista para imprimir o guardar en PDF. Cada cosa está en su archivo: las cuentas ([modelo.enie](ejemplos/gestion/modelo.enie)), la base de datos ([datos.enie](ejemplos/gestion/datos.enie)), lo que se ve ([pagina.enie](ejemplos/gestion/pagina.enie)) y sus [pruebas](ejemplos/gestion/pruebas.enie). Es una muestra de lo que se puede hacer, no un programa para facturar de verdad: no cumple lo que la ley pide a los programas de facturación.
+El [programa de gestión](ejemplos/gestion/servidor.enie) es el ejemplo más completo: usuarios con contraseña, clientes, borradores, facturas numeradas con su IVA, cobros, vencimientos y la factura lista para imprimir o guardar en PDF. Cada cosa está en su archivo: las cuentas ([modelo.enie](ejemplos/gestion/modelo.enie)), la base de datos ([datos.enie](ejemplos/gestion/datos.enie)), lo que se ve ([pagina.enie](ejemplos/gestion/pagina.enie)) y sus [pruebas](ejemplos/gestion/pruebas.enie). Es una muestra de lo que se puede hacer, no un programa para facturar de verdad: no cumple lo que la ley pide a los programas de facturación.
 
 ```
 node src/cli.ts ejemplos/gestion/servidor.enie
 ```
 
-Solo atiende a tu equipo; a toda la red, con `escuchar(8080, red: verdadero)`. No comprueba quién es cada uno ni cifra lo que se manda: para abrirlo a internet hace falta ponerle delante algo que lo haga.
+Solo atiende a tu equipo; a toda la red, con `escuchar(8080, red: verdadero)`.
+
+### Usuarios
+
+Para que solo entre quien tú digas, `usar "ñ/usuarios"`:
+
+```
+usar "ñ/servidor"
+usar "ñ/datos"
+usar "ñ/usuarios"
+
+constante cuentas = abrir_cuentas(abrir("datos.db"))
+
+antes_de_atender { p =>
+    si ["/", "/app.js", "/entrar"].contiene(p.ruta) o cuentas.quién(p) != nulo { devolver nulo }
+    devolver rechazar(401, "Hay que entrar")
+}
+atender("POST /entrar") { p => devolver cuentas.entrar(p) }
+atender("POST /salir") { p => devolver cuentas.salir(p) }
+```
+
+Así todo está cerrado menos lo que se nombra, también lo que añadas después. La página entra con `pedir("/entrar", "POST", { nombre: …, "contraseña": … })`, y desde ahí el navegador se identifica solo. En la base de datos no quedan ni las contraseñas ni nada con lo que se pueda entrar.
+
+**Lo que se manda no va cifrado.** En tu equipo da igual, pero en una red o en internet alguien podría leer la contraseña por el camino: ponle delante algo que dé `https`, como Caddy, y déjalo atendiendo solo a tu equipo.
 
 ## Publicar una versión
 

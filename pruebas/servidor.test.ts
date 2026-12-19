@@ -146,3 +146,122 @@ test("lo que está mal escrito se dice al arrancar", async () => {
   await assert.rejects(arrancar("dos.enie", `escuchar(${new URL(s.url).port})`), /ya está en uso/);
   s.parar();
 });
+
+// ── Usuarios y contraseñas ──
+
+const CUENTAS = `usar "ñ/datos"
+usar "ñ/usuarios"
+constante cuentas = abrir_cuentas(abrir("BD"), DÍAS)
+antes_de_atender { p =>
+    si ["/entrar", "/salir"].contiene(p.ruta) o cuentas.quién(p) != nulo { devolver nulo }
+    devolver rechazar(401, "Hay que entrar")
+}
+atender("POST /entrar") { p => devolver cuentas.entrar(p) }
+atender("POST /salir") { p => devolver cuentas.salir(p) }
+atender("GET /yo") { p => devolver cuentas.quién(p) }
+atender("POST /yo/clave") { p =>
+    cuentas.cambiar_contraseña(1, p.cuerpo)
+    devolver "hecho"
+}
+cuentas.crear_primera("Íñigo", "cañas y barro")
+cuentas.crear("Ana", "otra clave larga")`;
+const conCuentas = async (nombre: string, dias = 30) => {
+  const bd = join(dir, `${nombre}.db`), s = await arrancar(`${nombre}.enie`, CUENTAS.replace("BD", bd.replaceAll("\\", "/")).replace("DÍAS", String(dias)));
+  const entrar = async (n: string, c: string, cabeceras = {}) => {
+    const r = await fetch(`${s.url}/entrar`, { method: "POST", body: JSON.stringify({ nombre: n, contraseña: c }), headers: cabeceras });
+    return { estado: r.status, texto: await r.text(), galleta: r.headers.get("set-cookie") ?? "" };
+  };
+  const yo = (galleta: string) => pedir(`${s.url}/yo`, "GET", undefined, { cookie: galleta.split(";")[0] });
+  return { ...s, bd, entrar, yo };
+};
+
+test("sin entrar no se llega a nada, se escriba como se escriba", async () => {
+  const s = await conCuentas("cerrado");
+  for (const r of ["/yo", "//yo", "/yo/", "/./yo", "/entrar/../yo", "/%79o", "/entrar%2f..%2fyo", "/yo?x=/entrar", "/no-existe", "/"]) assert.equal((await cruda(s.url, r))[0], 401, r);
+  assert.equal((await cruda(s.url, "/yo", {}, "HEAD"))[0], 401);
+  for (const c of ["enie_sesion=", "enie_sesion=x", "enie_sesion=' OR 1=1 --", "otra=1; enie_sesion=x; enie_sesion=y"]) assert.equal((await cruda(s.url, "/yo", { cookie: c }))[0], 401, c);
+  s.parar();
+});
+
+test("entrar, salir y cambiar la contraseña", async () => {
+  const s = await conCuentas("entrar");
+  const a = await s.entrar(" ÍÑIGO ", "cañas y barro");
+  assert.deepEqual([a.estado, JSON.parse(a.texto)], [200, { id: 1, nombre: "Íñigo", administrador: true }]);
+  assert.match(a.galleta, /^enie_sesion=[\w-]{43}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=2592000$/);
+  assert.match((await s.entrar("Íñigo", "cañas y barro", { "x-forwarded-proto": "https" })).galleta, /; Secure$/);
+  assert.equal((await s.yo(a.galleta))[0], 200);
+  // En un Mac, la «ñ» puede llegar escrita como dos letras.
+  const b = await s.entrar("Íñigo".normalize("NFD"), "cañas y barro".normalize("NFD"));
+  assert.equal(b.estado, 200);
+
+  // Al salir, esa clave deja de valer, pero la del otro equipo sigue.
+  const sale = await fetch(`${s.url}/salir`, { method: "POST", headers: { cookie: a.galleta.split(";")[0] } });
+  assert.match(sale.headers.get("set-cookie")!, /^enie_sesion=; .*Max-Age=0/);
+  assert.deepEqual([(await s.yo(a.galleta))[0], (await s.yo(b.galleta))[0]], [401, 200]);
+  // Al cambiar la contraseña se cierran todas.
+  assert.equal((await pedir(`${s.url}/yo/clave`, "POST", "una nueva larga", { cookie: b.galleta.split(";")[0] }))[0], 200);
+  assert.equal((await s.yo(b.galleta))[0], 401);
+  assert.deepEqual([(await s.entrar("Íñigo", "cañas y barro")).estado, (await s.entrar("Íñigo", "una nueva larga")).estado], [401, 200]);
+  s.parar();
+});
+
+test("quien se lleve la base de datos no puede entrar con ella", async () => {
+  const s = await conCuentas("robada"), a = await s.entrar("Ana", "otra clave larga"), clave = /=([\w-]+)/.exec(a.galleta)![1];
+  s.parar();
+  const { DatabaseSync } = process.getBuiltinModule("node:sqlite"), bd = new DatabaseSync(s.bd);
+  const todo = JSON.stringify([bd.prepare("SELECT * FROM enie_usuarios").all(), bd.prepare("SELECT * FROM enie_sesiones").all()]);
+  bd.close();
+  assert.ok(!todo.includes(clave) && !todo.includes("otra clave larga"));
+  // Dos veces la misma contraseña no daría lo mismo: cada una lleva su sal.
+  assert.match(todo, /scrypt\$32768\$8\$3\$[\w-]{22}\$[\w-]{43}/);
+});
+
+test("no se puede probar contraseñas sin parar, ni averiguar quién tiene cuenta", async () => {
+  const s = await conCuentas("freno");
+  const tarda = async (n: string) => { const t = performance.now(), r = await s.entrar(n, "no es esta clave"); return { r, ms: performance.now() - t }; };
+  await tarda("Nadie");
+  const existe = await tarda("Ana"), no = await tarda("Nadie");
+  assert.deepEqual([existe.r.estado, existe.r.texto], [no.r.estado, no.r.texto]);
+  assert.ok(no.ms > existe.ms / 3, `se nota por el tiempo: ${existe.ms} y ${no.ms}`);
+  // Todas a la vez: solo se comprueban las que quedaban. Después, ni con la buena.
+  const muchas = await Promise.all(Array.from({ length: 20 }, () => s.entrar("Ana", "no es esta clave")));
+  assert.equal(muchas.filter((r) => r.estado === 401).length, 4);
+  assert.equal(muchas.filter((r) => r.estado === 429).length, 16);
+  assert.equal((await s.entrar("Ana", "otra clave larga")).estado, 429);
+  // A los demás no les afecta.
+  assert.equal((await s.entrar("Íñigo", "cañas y barro")).estado, 200);
+  for (const cuerpo of ["", "{}", "[]", '{"nombre":1,"contraseña":[]}', '{"nombre":"Ana","contraseña":null}']) assert.equal((await pedir(`${s.url}/entrar`, "POST", cuerpo))[0], 400, cuerpo);
+  assert.equal((await s.entrar("Íñigo", "x".repeat(100_000))).estado, 401);
+  s.parar();
+});
+
+test("las sesiones caducan", async () => {
+  const s = await conCuentas("caduca", 0), a = await s.entrar("Ana", "otra clave larga");
+  assert.equal(a.estado, 200);
+  assert.equal((await s.yo(a.galleta))[0], 401);
+  s.parar();
+});
+
+test("no se crean cuentas que no valen, y siempre queda quien administre", async () => {
+  const s = await arrancar("cuentas.enie", `
+usar "ñ/datos"
+usar "ñ/usuarios"
+constante c = abrir_cuentas(abrir(":memoria:"))
+función di(bloque: () => Nada) { intentar { bloque() } capturar e { mostrar("»", e.mensaje) } }
+di { c.crear_primera("Ana", "corta") }
+di { c.crear_primera("  ", "una clave larga") }
+di { c.crear_primera("Ana", "soy ana y punto") }
+c.crear_primera("Ana", "una clave larga")
+di { c.crear_primera("Eva", "una clave larga") }
+di { c.crear("ANA", "una clave larga") }
+constante luis = c.crear("Luis", "una clave larga")
+di { c.borrar(1) }
+di { c.borrar(99) }
+c.borrar(luis.id)
+mostrar("»", c.todas().mapear(u => u.nombre).unir())`);
+  assert.deepEqual(s.salida().split("\n").filter((l) => l.startsWith("»")).map((l) => l.trim()), [
+    "» La contraseña tiene que tener al menos 10 letras", "» Falta el nombre", "» La contraseña no puede llevar el nombre", "» Ya hay una cuenta: entra con ella",
+    "» Ya hay alguien que se llama ANA", "» Tiene que quedar alguien que administre", "» Esa cuenta ya no existe", "» Ana",
+  ]);
+  s.parar();
+});
