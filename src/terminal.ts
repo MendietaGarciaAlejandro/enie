@@ -4,6 +4,7 @@ import { crearMidi, type PuertoMidi } from "./biblioteca/midi.ts";
 import { crearMusica, MotorMusical, MUESTRAS, NOTAS, type Efecto } from "./biblioteca/musica.ts";
 import { crearOsc } from "./biblioteca/osc.ts";
 import { crearPruebas, type Prueba } from "./biblioteca/pruebas.ts";
+import { enie } from "./biblioteca/enie.ts";
 import { crearServidor, type EntornoServidor } from "./biblioteca/http.ts";
 import { red } from "./biblioteca/red.ts";
 import { crearWeb } from "./biblioteca/web.ts";
@@ -53,6 +54,7 @@ export const servidor: EntornoServidor = { carpeta: dirname(process.argv[1] ?? "
 export const BIBLIOTECAS: Record<string, Biblioteca> = {
   "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/archivos": archivos, "ñ/datos": datos, "ñ/motor": crearMusica(obtenerMotor), "ñ/motor_midi": crearMidi(obtenerMotor, puerto), "ñ/motor_osc": crearOsc(obtenerMotor),
   "ñ/red": red, "ñ/servidor": crearServidor(() => servidor),
+  "ñ/enie": enie,
   "ñ/web": crearWeb({ fallar: (e) => alFallar(e) }),
   "ñ/pruebas": crearPruebas((p) => pruebas.push(p)),
 };

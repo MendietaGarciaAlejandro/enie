@@ -1,6 +1,7 @@
 import type { Biblioteca } from "../ejecucion/ejecutor.ts";
 import { ErrorEjecucion } from "../ejecucion/errores.ts";
 import { Hilo, vigilado } from "../ejecucion/hilos.ts";
+import { sinTildes } from "../nucleo/lexico.ts";
 import { aJson, deJson } from "./red.ts";
 import type { Runtime } from "../ejecucion/runtime.ts";
 
@@ -22,7 +23,19 @@ interface Nodo {
   valor?: string | boolean | null;
   hijos: Nodo[];
   dom?: HTMLElement;
+  /** Al añadir algo, se ve lo último. */
+  alFinal?: boolean;
+  /** En un lienzo, el bloque que lo dibuja. */
+  pintar?: unknown;
+  /** Una pieza hecha en JavaScript, que se ocupa ella misma de lo que tiene dentro. */
+  montar?: Montar;
+  poner?: (datos: any) => void;
+  datos?: unknown;
 }
+/** Prepara la pieza y devuelve cómo darle los datos cada vez que se dibuja la página. */
+type Montar = (dom: HTMLElement) => (datos: any) => void;
+/** Para otras bibliotecas que ponen cosas en la página. */
+export const piezas: { poner?(etiqueta: string, montar: Montar, datos: unknown): void; reaccionar?(bloque: unknown, ...valores: unknown[]): void } = {};
 const nuevo = (etiqueta: string, texto?: string): Nodo => ({ etiqueta, texto, atributos: {}, clases: [], estilos: {}, sucesos: {}, hijos: [] });
 
 const ESTILO = `
@@ -43,7 +56,7 @@ img { max-width: 100%; }
 /** Busca en lo que había algo que sirva para cada cosa nueva: por su clave o, si no tiene, la siguiente que sea igual. */
 function emparejar(antes: Nodo[], ahora: Nodo[]): (Nodo | undefined)[] {
   const porClave = new Map(antes.filter((n) => n.clave !== undefined).map((n) => [n.clave, n])), sueltos = antes.filter((n) => n.clave === undefined);
-  const igual = (a: Nodo, b: Nodo) => a.etiqueta === b.etiqueta && a.atributos.type === b.atributos.type && Object.keys(a.sucesos).join() === Object.keys(b.sucesos).join();
+  const igual = (a: Nodo, b: Nodo) => a.etiqueta === b.etiqueta && a.atributos.type === b.atributos.type && a.montar === b.montar && Object.keys(a.sucesos).join() === Object.keys(b.sucesos).join();
   let i = 0;
   const quedan = ahora.filter((n) => n.clave === undefined).length;
   let vistos = 0;
@@ -62,7 +75,7 @@ function ponerAtributos(dom: HTMLElement, antes: Nodo | undefined, n: Nodo) {
   for (const k of Object.keys(a)) if (!(k in n.atributos)) dom.removeAttribute(k);
   for (const [k, v] of Object.entries(n.atributos)) if (a[k] !== v) dom.setAttribute(k, v);
   const clases = n.clases.join(" ");
-  if ((antes?.clases.join(" ") ?? "") !== clases) { if (clases) dom.className = clases; else dom.removeAttribute("class"); }
+  if ((antes?.clases.join(" ") ?? "") !== clases) { if (clases) dom.setAttribute("class", clases); else dom.removeAttribute("class"); }
   const e = antes?.estilos ?? {};
   for (const k of Object.keys(e)) if (!(k in n.estilos)) dom.style.removeProperty(k);
   for (const [k, v] of Object.entries(n.estilos)) if (e[k] !== v) dom.style.setProperty(k, v);
@@ -77,20 +90,25 @@ function ponerValor(dom: HTMLElement, n: Nodo) {
   if (d.value !== v) d.value = v;
 }
 
-const nodos = new WeakMap<EventTarget, Nodo>();
-function crear(n: Nodo, antes?: Nodo): HTMLElement {
-  const dom = n.dom = antes?.dom ?? document.createElement(n.etiqueta);
+const nodos = new WeakMap<EventTarget, Nodo>(), SVG = "http://www.w3.org/2000/svg";
+/** Los lienzos que hay en la página, para dibujarlos en cada imagen. */
+const lienzos = new Set<HTMLCanvasElement>();
+function crear(n: Nodo, antes: Nodo | undefined, padre: HTMLElement): HTMLElement {
+  const dom = n.dom = antes?.dom ?? (n.etiqueta === "svg" || padre.namespaceURI === SVG ? document.createElementNS(SVG, n.etiqueta) as unknown as HTMLElement : document.createElement(n.etiqueta));
   nodos.set(dom, n);
   ponerAtributos(dom, antes, n);
   for (const s of Object.keys(n.sucesos)) {
     // Se escucha una vez; qué hacer lo dice lo último que se haya dibujado.
     if (!antes?.sucesos[s]) dom.addEventListener(s, (e) => nodos.get(dom)?.sucesos[s]?.(e));
   }
+  if (n.montar) { n.poner = antes?.poner ?? n.montar(dom); n.poner(n.datos); return dom; }
+  if (n.pintar) lienzos.add(dom as HTMLCanvasElement);
   if (n.texto !== undefined) { if (antes?.texto !== n.texto || antes.hijos.length) dom.textContent = n.texto; } else {
     if (antes?.texto !== undefined) dom.textContent = "";
     actualizar(dom, antes?.hijos ?? [], n.hijos);
   }
   ponerValor(dom, n);
+  if (n.alFinal && n.hijos.length !== antes?.hijos.length) dom.scrollTop = dom.scrollHeight;
   return dom;
 }
 function actualizar(padre: HTMLElement, antes: Nodo[], ahora: Nodo[]) {
@@ -98,13 +116,29 @@ function actualizar(padre: HTMLElement, antes: Nodo[], ahora: Nodo[]) {
   for (const a of antes) if (!siguen.has(a)) a.dom!.remove();
   let sitio = padre.firstChild;
   ahora.forEach((n, i) => {
-    const dom = crear(n, parejas[i]);
+    const dom = crear(n, parejas[i], padre);
     if (dom === sitio) sitio = sitio.nextSibling; else padre.insertBefore(dom, sitio);
   });
 }
 
 /** Quien enseña los errores: en desarrollo, la propia página. */
 export interface OpcionesWeb { fallar(e: unknown): void; bien?(): void; /** Datos para el hilo que responde a lo que hace alguien. */ datos?(): Record<symbol, unknown> }
+
+/** Lo que se puede hacer en un lienzo. */
+function pincel(d: CanvasRenderingContext2D, ancho: number, alto: number, escribir: (x: unknown) => string) {
+  let color = "#000";
+  const lleno = () => { d.fillStyle = d.strokeStyle = d.shadowColor = color; };
+  return {
+    ancho, alto,
+    color(c: string) { color = c; lleno(); return null; },
+    opacidad(x: number) { d.globalAlpha = Math.max(0, Math.min(1, x)); return null; },
+    brillo(x: number) { d.shadowBlur = Math.max(0, x); return null; },
+    rectangulo(x: number, y: number, w: number, h: number, redondeo = 0) { d.beginPath(); d.roundRect(x, y, w, h, Math.max(0, redondeo)); d.fill(); return null; },
+    circulo(x: number, y: number, radio: number) { d.beginPath(); d.arc(x, y, Math.max(0, radio), 0, 2 * Math.PI); d.fill(); return null; },
+    linea(puntos: [number, number][], grosor = 1) { d.beginPath(); for (const [x, y] of puntos) d.lineTo(x, y); d.lineWidth = grosor; d.lineCap = d.lineJoin = "round"; d.stroke(); return null; },
+    escribir(contenido: unknown, x: number, y: number, tamano = 14) { d.font = `${tamano}px ${getComputedStyle(d.canvas).fontFamily}`; d.fillText(escribir(contenido), x, y); return null; },
+  };
+}
 
 export function crearWeb({ fallar, bien, datos }: OpcionesWeb): Biblioteca {
   return {
@@ -119,6 +153,19 @@ estructura Elemento {
   función clave(valor: Cualquiera): Elemento
   función al(suceso: Texto, bloque: (Suceso) => Nada): Elemento
   función al_intro(bloque: () => Nada): Elemento
+  función al_final(): Elemento
+}
+/* Con qué se dibuja en un lienzo. Las medidas son las de la página, y el origen, arriba a la izquierda. */
+estructura Pincel {
+  ancho: Número
+  alto: Número
+  función color(valor: Texto)
+  función opacidad(valor: Número)
+  función brillo(cuanto: Número)
+  función rectangulo(x: Número, y: Número, ancho: Número, alto: Número, redondeo: Número = 0)
+  función circulo(x: Número, y: Número, radio: Número)
+  función linea(puntos: Lista<(Número, Número)>, grosor: Número = 1)
+  función escribir(contenido: Cualquiera, x: Número, y: Número, tamano: Número = 14)
 }
 /* Lo que ha pasado: la tecla, dónde está el ratón dentro del elemento y el valor del campo. */
 estructura Suceso {
@@ -145,10 +192,16 @@ función campo_largo(nombre: Texto, valor: Texto, bloque: (Texto) => Nada): Elem
 función casilla(nombre: Texto, marcada: Lógico, bloque: (Lógico) => Nada): Elemento
 función opciones<T>(nombre: Texto, lista: Lista<T>, elegida: T, bloque: (T) => Nada): Elemento
 función deslizador(nombre: Texto, valor: Número, desde: Número = 0, hasta: Número = 100, paso: Número = 1, bloque: (Número) => Nada): Elemento
+/* Un dibujo que se mueve: el bloque se repite en cada imagen, unas 60 veces por segundo. */
+función lienzo(bloque: (Pincel) => Nada): Elemento
 /* Cualquier etiqueta de HTML, con un texto o con un bloque. */
 función elemento(etiqueta: Texto, contenido: Cualquiera = nulo, bloque: () => Nada = nulo): Elemento
 /* Estilos de CSS: estilos(".aviso", { color: "red", font_weight: 600 }). Con «pantalla», solo si se cumple: "(max-width: 600px)". */
 función estilos(selector: Texto, propiedades: Mapa<Cualquiera>, pantalla: Texto = "")
+/* Un archivo de estilos. Si se usa, la página no lleva los de fábrica. */
+función hoja_de_estilo(direccion: Texto)
+/* Qué hacer al pulsar unas teclas a la vez: atajo("ctrl+intro") { … }. En Mac, «ctrl» es también la tecla Comando. */
+función atajo(teclas: Texto, bloque: () => Nada)
 /* Lo que va tras «#» en la dirección: enlace("Ayuda", "#ayuda"). */
 función ruta(): Texto
 /* Guarda algo en este navegador. Con nulo, lo borra. */
@@ -174,6 +227,7 @@ función guardado(nombre: Texto): Cualquiera
         try { vigilado(() => describir(bloque, n)); } catch (e) { fallar(e); return; }
         actualizar(raiz, dibujado, n.hijos);
         dibujado = n.hijos;
+        if (lienzos.size && !animando) { animando = true; requestAnimationFrame(animar); }
         bien?.();
       };
       const pedir = () => { if (!pendiente && raiz) { pendiente = true; queueMicrotask(dibujar); } };
@@ -183,6 +237,24 @@ función guardado(nombre: Texto): Cualquiera
 
       /** Lo que hace el programa cuando pasa algo. Puede esperar, y mientras tanto la página sigue viva. */
       const reaccionar = (b: unknown, ...valores: unknown[]) => { new Hilo($.llamar(b, ...valores), datos?.() ?? {}).iniciar().fin.catch(fallar); };
+      let propia = false;
+      /** Dibuja los lienzos en cada imagen. Si uno falla, se deja hasta que la página cambie. */
+      const fallidos = new WeakMap<HTMLCanvasElement, unknown>();
+      const animar = () => {
+        for (const dom of lienzos) {
+          if (!dom.isConnected) { lienzos.delete(dom); continue; }
+          const b = nodos.get(dom)!.pintar, w = dom.clientWidth, h = dom.clientHeight, dpr = devicePixelRatio || 1, d = dom.getContext("2d")!;
+          if (!w || !h || fallidos.get(dom) === b) continue;
+          if (dom.width !== Math.round(w * dpr) || dom.height !== Math.round(h * dpr)) { dom.width = Math.round(w * dpr); dom.height = Math.round(h * dpr); }
+          d.reset();
+          d.scale(dpr, dpr);
+          try {
+            vigilado(() => { if (!$.llamar(b, pincel(d, w, h, $.aTexto)).next().done) throw new ErrorEjecucion("Al dibujar un lienzo no se puede esperar"); });
+          } catch (e) { fallidos.set(dom, b); fallar(e); }
+        }
+        if (lienzos.size) requestAnimationFrame(animar); else animando = false;
+      };
+      let animando = false;
       const poner = (n: Nodo): Nodo => {
         if (!actual) throw new ErrorEjecucion("Los elementos se ponen dentro de página(…) { … }");
         actual.hijos.push(n);
@@ -204,10 +276,13 @@ función guardado(nombre: Texto): Cualquiera
             };
             return e;
           },
+          al_final() { fuera.alFinal = true; return e; },
           al_intro(b: unknown) { dentro.sucesos.keydown = (x) => { if ((x as KeyboardEvent).key === "Enter" && !(x as KeyboardEvent).isComposing) { x.preventDefault(); reaccionar(b); } }; return e; },
         };
         return e;
       };
+      piezas.poner = (etiqueta, montar, datos) => { Object.assign(poner(nuevo(etiqueta)), { montar, datos }); };
+      piezas.reaccionar = reaccionar;
       const conTexto = (etiqueta: string, contenido: unknown) => nuevo(etiqueta, $.aTexto(contenido));
       const conBloque = (etiqueta: string, b: unknown, clase?: string) => {
         const n = poner(nuevo(etiqueta));
@@ -232,8 +307,9 @@ función guardado(nombre: Texto): Cualquiera
           if (!raiz) {
             const estilo = document.createElement("style");
             estilo.textContent = ESTILO;
-            document.head.prepend(estilo);
-            raiz = document.body.appendChild(document.createElement("main"));
+            if (!propia) document.head.prepend(estilo);
+            // Quien trae sus estilos pone también sus partes, entre ellas la principal.
+            raiz = document.body.appendChild(document.createElement(propia ? "div" : "main"));
             raiz.id = "pagina";
           }
           pedir();
@@ -268,6 +344,7 @@ función guardado(nombre: Texto): Cualquiera
           n.hijos = lista.map((x, i) => { const o = conTexto("option", x); o.atributos.value = String(i); return o; });
           return campo(nombre, n, String(lista.findIndex((x) => $.igual(x, elegida))), "change", (d) => lista[Number(d.value)], b);
         },
+        lienzo(b: unknown) { const n = poner(nuevo("canvas")); n.pintar = b; n.atributos["aria-hidden"] = "true"; return elemento(n); },
         elemento(etiqueta: string, contenido: unknown = null, b: unknown = null) {
           if (!/^[a-z][a-z0-9-]*$/.test(etiqueta) || etiqueta === "script") throw new ErrorEjecucion(`«${etiqueta}» no es una etiqueta que se pueda usar`);
           if (b !== null) return conBloque(etiqueta, b);
@@ -277,6 +354,28 @@ función guardado(nombre: Texto): Cualquiera
           const s = document.createElement("style"), dentro = Object.entries(propiedades).map(([k, v]) => `${k.replaceAll("_", "-")}: ${$.aTexto(v)};`).join(" ");
           s.textContent = pantalla ? `@media ${pantalla} { ${selector} { ${dentro} } }` : `${selector} { ${dentro} }`;
           document.head.append(s);
+          return null;
+        },
+        hoja_de_estilo(direccion: string) {
+          const l = document.createElement("link");
+          l.rel = "stylesheet";
+          l.href = direccion;
+          document.head.append(l);
+          propia = true;
+          return null;
+        },
+        atajo(teclas: string, b: unknown) {
+          const partes = sinTildes(teclas).toLowerCase().split("+").map((x) => x.trim()), tecla = partes.pop()!, NOMBRES: Record<string, string> = { intro: "enter", punto: ".", espacio: " ", escape: "escape", esc: "escape" };
+          const raro = partes.find((x) => !["ctrl", "alt", "mayus"].includes(x));
+          if (raro !== undefined || !tecla) throw new ErrorEjecucion(`«${teclas}» no es un atajo: escribe algo como "ctrl+intro" o "alt+mayús+f"`);
+          const busca = NOMBRES[tecla] ?? tecla;
+          addEventListener("keydown", (e) => {
+            if ((e.ctrlKey || e.metaKey) !== partes.includes("ctrl") || e.altKey !== partes.includes("alt") || e.shiftKey !== partes.includes("mayus")) return;
+            // Con Alt, la tecla puede dar otro signo: se mira también cuál es en el teclado.
+            if (e.key.toLowerCase() !== busca && e.code !== `Key${busca.toUpperCase()}`) return;
+            e.preventDefault();
+            reaccionar(b);
+          });
           return null;
         },
         ruta: () => decodeURIComponent(location.hash.slice(1)),

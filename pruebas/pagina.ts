@@ -248,6 +248,89 @@ cargar_sonido("mio", "sonidos/mío.wav")\ndura = pulsos_de("mio")\nintentar { ca
   assert.ok(existsSync(join(dir, "con sitio/sonidos/mío.wav")) && existsSync(join(dir, "con sitio/index.html")));
 });
 
+test("lienzos, dibujos, atajos y estilos propios", { timeout: 60_000 }, async () => {
+  mkdirSync(join(dir, "dibujos/publico"), { recursive: true });
+  writeFileSync(join(dir, "dibujos/publico/mio.css"), "main { color: rgb(1, 2, 3); } canvas { width: 50px; height: 20px; }");
+  writeFileSync(join(dir, "dibujos/d.enie"), `usar "ñ/web"
+variable pulsado = ""
+variable ancho = 10
+variable líneas: Lista<Texto> = []
+hoja_de_estilo("mio.css")
+atajo("ctrl+intro") { pulsado += "a" }
+atajo("alt+mayús+f") { pulsado += "b" }
+página("D") {
+    elemento("main") {
+        texto(pulsado).atributo("id", "pulsado")
+        lienzo { p =>
+            p.color("#ff0000")
+            p.rectángulo(0, 0, ancho, p.alto)
+            p.color("#0000ff")
+            p.línea([(30, 0), (30, 20)], 4)
+        }
+        elemento("svg") { elemento("path").atributo("d", "M0 0h9").clase("raya") }.atributo("viewBox", "0 0 9 9")
+        botón("Más") {
+            ancho = 25
+            para i in 1..40 { líneas.agregar("línea {i}") }
+        }
+        grupo { para l en líneas { párrafo(l) } }.atributo("id", "lista").estilo("height", "50px").estilo("overflow", "auto").al_final()
+    }
+}
+`.replace("para i in", "para i en"));
+  const s = await servir("dibujos/d.enie");
+  await ir(s.url);
+  assert.deepEqual(await ev(`
+    await hasta(() => $$("canvas")[0], "que se vea");
+    const c = $$("canvas")[0], color = (x) => [...c.getContext("2d").getImageData(x * devicePixelRatio, 10 * devicePixelRatio, 1, 1).data].join(), r = {};
+    await hasta(() => color(5) === "255,0,0,255", "que se dibuje"); r.antes = [color(20), color(30)];
+    const tecla = (key, mas) => document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...mas }));
+    tecla("Enter", { ctrlKey: true }); tecla("Enter", {}); tecla("F", { altKey: true, shiftKey: true }); tecla("Enter", { ctrlKey: true, shiftKey: true }); await ya(); r.atajos = document.getElementById("pulsado").textContent;
+    r.svg = [$$("svg")[0].namespaceURI, $$(".raya")[0] instanceof SVGPathElement];
+    r.estilo = [getComputedStyle($$("main")[0]).color, getComputedStyle(document.body).maxWidth, $$("main").length];
+    boton("Más").click(); await hasta(() => color(20) === "255,0,0,255", "que el dibujo cambie solo");
+    const l = document.getElementById("lista"); r.alFinal = l.scrollTop > 0 && l.scrollTop + l.clientHeight >= l.scrollHeight - 2;
+    return r;`), { antes: ["0,0,0,0", "0,0,255,255"], atajos: "ab", svg: ["http://www.w3.org/2000/svg", true], estilo: ["rgb(1, 2, 3)", "none", 1], alFinal: true });
+  await s.parar();
+});
+
+test("la interfaz de Ñ en vivo, escrita en Ñ", { timeout: 120_000 }, async () => {
+  const s = await servir(join(raiz, "interfaz/principal.enie"));
+  await ir(s.url);
+  const r = await ev(`
+    localStorage.clear(); const c = () => document.getElementById("codigo"), salida = () => document.getElementById("salida").innerText, r = {};
+    await hasta(() => c()?.value.includes("en_vivo"), "que se abra con un ejemplo");
+    const pon = async (t) => { c().focus(); c().value = t; c().dispatchEvent(new Event("input", { bubbles: true })); await ya(); };
+    const ejecutar = () => { const b = document.getElementById("tocar"); b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); b.click(); }, suenan = () => $$("#bucles li:not(.nada)").map((x) => x.textContent);
+    const luces = () => [...CSS.highlights.get("suena")].join("|");
+    // Un error, con su línea marcada; al pulsarlo, el cursor va allí, y al corregir se quita.
+    await pon('mostrar(1)\\nmostra(2)'); ejecutar(); await hasta(() => salida().includes("Línea 2"), "que dé el error");
+    r.error = [salida().split("\\n")[0], $$("#numeros .mal").map((x) => x.textContent).join()];
+    boton("Línea 2").click(); await ya(); r.cursor = [c().selectionStart, document.activeElement === c()];
+    await pon('mostrar("hola")\\nmostrar(2)'); r.corregido = [salida(), $$("#numeros .mal").length];
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true })); await hasta(() => salida() === "hola\\n2", "que se ejecute con el atajo");
+    r.colores = $$("#pintado .funcion").map((x) => x.textContent).join();
+    // Música: el bucle aparece, el código se ilumina, las notas se dibujan y los pulsos corren.
+    await pon('usar "ñ/música"\\nen_vivo "a" {\\n  nota(Do4, 0.5)\\n  esperar(0.5)\\n}'); ejecutar();
+    await hasta(() => suenan().join() === "a" && luces() === "nota(Do4, 0.5)" && $$("#pulsos .ya").length === 1, "que suene y se vea");
+    const n = document.getElementById("notas"); await hasta(() => { const d = n.getContext("2d").getImageData(0, 0, n.width, n.height).data; for (let i = 0; i < d.length; i += 4) if (d[i] > 250 && d[i + 1] > 250 && d[i + 3] > 200) return true; return false; }, "que se dibuje la nota");
+    // Una versión que falla al sonar avisa, y sigue la anterior.
+    await pon(c().value.replace("nota(Do4", "nota([1][n]").replace('en_vivo "a"', 'constante n = 5\\nen_vivo "a"')); ejecutar(); await hasta(() => salida().includes("En «a»"), "que falle el bucle"); r.fallo = salida().replace(/\\s+/g, " ").trim(); r.sigue = suenan();
+    document.getElementById("parar").click(); await hasta(() => !suenan().length && luces() === "" && !$$("#pulsos .ya").length, "que pare");
+    // Dar formato, deshacer y elegir un ejemplo.
+    await pon("si verdadero{\\nmostrar( 1 )\\n}"); boton("Dar formato").click(); await ya(); r.formato = c().value; document.execCommand("undo"); await ya(); r.deshecho = c().value;
+    elegir("Ejemplo", "Solo lenguaje"); await ya(); r.ejemplo = [c().value.includes("Producto"), campo("Ejemplo").selectedOptions[0].textContent];
+    $$("#ver-notas")[0].click(); await ya(); r.notas = $$("#notas").length;
+    return r;`);
+  assert.deepEqual(r, {
+    error: ["Línea 2 No existe la función «mostra»", "2"], cursor: [11, true], corregido: ["", 0], colores: "mostrar,mostrar",
+    fallo: r.fallo, sigue: ["a"], formato: "si verdadero {\n    mostrar(1)\n}\n", deshecho: "si verdadero{\nmostrar( 1 )\n}", ejemplo: [true, "Elige uno"], notas: 0,
+  });
+  assert.match(r.fallo, /^Línea 4 En «a»: .*5.*Sigue sonando la versión anterior$/);
+  // Recuerda el código y si se ven las notas.
+  await ir(s.url);
+  assert.deepEqual(await ev(`await hasta(() => document.getElementById("codigo"), "que se vea"); const r = [document.getElementById("codigo").value.includes("Producto"), $$("#notas").length]; localStorage.clear(); return r;`), [true, 0]);
+  await s.parar();
+});
+
 test("creada para publicar, funciona sin Ñ y no cuenta de dónde sale", { timeout: 60_000 }, async () => {
   writeFileSync(join(dir, "datos.enie"), "exportar función saludo(a: Texto): Texto { devolver \"Hola, {a}\" }\n");
   writeFileSync(join(dir, "publicar.enie"), 'usar "ñ/web"\nusar "./datos"\nusar "ñ/matemáticas" como mate\npágina("Pública") { párrafo("{saludo("Ana")} {mate.raíz(9)}") }\n');

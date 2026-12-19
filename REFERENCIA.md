@@ -1076,7 +1076,10 @@ Páginas escritas en Ñ. Se abren con `enie web programa.enie`; se explica en el
 | `casilla(nombre, marcada) { x => … }` | Sí o no |
 | `opciones(nombre, lista, elegida) { x => … }` | Elegir uno de una lista de cualquier tipo |
 | `deslizador(nombre, valor, desde = 0, hasta = 100, paso = 1) { x => … }` | Un número entre dos |
-| `elemento(etiqueta, contenido = nulo)`, `elemento(etiqueta) { … }` | Cualquier etiqueta de HTML |
+| `elemento(etiqueta, contenido = nulo)`, `elemento(etiqueta) { … }` | Cualquier etiqueta de HTML, y los dibujos de `svg` |
+| `lienzo { p => … }` | Un dibujo que se mueve: el bloque se repite en cada imagen, con un `Pincel` |
+| `hoja_de_estilo(dirección)` | Un archivo de CSS de la carpeta `publico`. Si se usa, la página no lleva los estilos de fábrica |
+| `atajo("ctrl+intro") { … }` | Qué hacer al pulsar unas teclas a la vez, con `ctrl`, `alt` y `mayús` |
 | `estilos(selector, propiedades, pantalla = "")` | CSS: `estilos(".aviso", { color: "red", font_weight: 600 })` |
 | `ruta()` | Lo que va tras `#` en la dirección, para tener varias pantallas |
 | `guardar(nombre, valor)`, `guardado(nombre)` | Recuerda algo en ese navegador; si no está, `nulo` |
@@ -1090,6 +1093,34 @@ Todo lo que se pone en la página es un `Elemento`, con estos métodos, que se e
 | `al_intro { … }` | Al pulsar Intro en un campo |
 | `al(suceso) { s => … }` | Cualquier suceso del navegador. El `Suceso` tiene `tecla`, `x`, `y` y `valor` |
 | `clave(valor)` | En una lista que cambia de orden, dice cuál es cuál |
+| `al_final()` | Si tiene barra de desplazamiento, al añadir algo se ve lo último |
+
+El `Pincel` tiene `ancho` y `alto`, y estos métodos:
+
+| Método | Qué hace |
+|---|---|
+| `color(valor)`, `opacidad(valor)`, `brillo(cuánto)` | Cómo será lo que se dibuje después |
+| `rectángulo(x, y, ancho, alto, redondeo = 0)`, `círculo(x, y, radio)` | |
+| `línea(puntos, grosor = 1)` | Une los puntos: `p.línea([(0, 0), (10, 5)])` |
+| `escribir(contenido, x, y, tamaño = 14)` | |
+
+### ñ/enie
+
+Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [interfaz de Ñ en vivo](interfaz/principal.enie). Solo funciona con `ñ/web`.
+
+| Función | Qué hace |
+|---|---|
+| `campo_de_código(nombre, valor, líneas_mal = []) { x => … }` | Un editor con colores, que ilumina lo que suena y marca esas líneas |
+| `ir_a(línea, columna = 1)` | Pone allí el cursor |
+| `ejecutar(código, al_mostrar, al_fallar)` | Ejecuta un programa. Si ya sonaba otro, lo cambia sin parar la música |
+| `detener_programa()` | |
+| `dar_formato(código, al_fallar)` | El código ordenado |
+| `ejemplos()`, `ejemplo(nombre)` | Los programas de ejemplo |
+| `bucles()`, `pulso_que_suena()` | Los `en_vivo` que suenan y el pulso que se oye |
+| `sonados()`, `onda(puntos = 256)` | Lo que ha sonado hace poco, como lista de `Sonado`, y la onda de los altavoces |
+| `segundo()`, `pulso_en(segundo)`, `segundo_de(pulso)` | El reloj de lo que se oye |
+
+Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`.
 
 ### ñ/red
 

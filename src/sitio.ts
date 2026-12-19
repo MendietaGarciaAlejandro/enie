@@ -38,12 +38,13 @@ async function empaquetar(p: Programa, desarrollo: boolean, recargar = desarroll
   const importar = externos.map((x, i) => `import * as x${i} from ${JSON.stringify(x.slice(3))};`).join("\n"), suyos = `{ ${externos.map((x, i) => `${JSON.stringify(x)}: x${i}`).join(", ")} }`;
   // El sonido ocupa lo suyo: solo va en las páginas que lo usan.
   const suena = p.bibliotecas.includes("ñ/motor"), musica = suena ? `(f) => prepararMusica(f, ${p.bibliotecas.includes("ñ/motor_midi")})` : "undefined";
+  const propia = p.bibliotecas.includes("ñ/enie"), mas = propia ? `{ "ñ/enie": crearEnie() }` : "{}";
   const codigo = desarrollo
     // Como texto, para que un error pueda decir en qué línea de Ñ está.
-    ? `import { cargar } from ${JSON.stringify(join(aqui, "ejecucion/ejecutor.ts"))};\nconst p = ${JSON.stringify(p)};\niniciarWeb(cargar(p), ${suyos}, p, ${musica});\n${recargar ? RECARGAR : ""}`
-    : `iniciarWeb([${p.modulos.map((m) => `[${JSON.stringify(m.id)}, function* ($, $m) {\n${m.codigo}\n}]`).join(",\n")}], ${suyos}, undefined, ${musica});`;
+    ? `import { cargar } from ${JSON.stringify(join(aqui, "ejecucion/ejecutor.ts"))};\nconst p = ${JSON.stringify(p)};\niniciarWeb(cargar(p), ${suyos}, p, ${musica}, ${mas});\n${recargar ? RECARGAR : ""}`
+    : `iniciarWeb([${p.modulos.map((m) => `[${JSON.stringify(m.id)}, function* ($, $m) {\n${m.codigo}\n}]`).join(",\n")}], ${suyos}, undefined, ${musica}, ${mas});`;
   const r = await build({
-    stdin: { contents: `import { iniciarWeb } from ${JSON.stringify(join(aqui, "navegador.ts"))};\n${suena ? `import { prepararMusica } from ${JSON.stringify(join(aqui, "navegador-musica.ts"))};\n` : ""}${importar}\n${codigo}`, resolveDir: dirname(p.entrada), loader: "js" },
+    stdin: { contents: `import { iniciarWeb } from ${JSON.stringify(join(aqui, "navegador.ts"))};\n${suena ? `import { prepararMusica } from ${JSON.stringify(join(aqui, "navegador-musica.ts"))};\n` : ""}${propia ? `import { crearEnie } from ${JSON.stringify(join(aqui, "navegador-enie.ts"))};\n` : ""}${importar}\n${codigo}`, resolveDir: dirname(p.entrada), loader: "js" },
     bundle: true, format: "iife", platform: "browser", target: "es2024", minify: !desarrollo, charset: "utf8", write: false, logLevel: "silent",
   });
   return r.outputFiles[0].text;

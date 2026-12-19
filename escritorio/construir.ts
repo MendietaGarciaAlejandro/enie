@@ -6,7 +6,7 @@ const raiz = fileURLToPath(new URL("..", import.meta.url)), salida = `${raiz}con
 
 rmSync(salida, { recursive: true, force: true });
 mkdirSync(salida, { recursive: true });
-cpSync(`${raiz}web/estilo.css`, `${salida}estilo.css`);
+cpSync(`${raiz}interfaz/publico/estilo.css`, `${salida}estilo.css`);
 cpSync(`${raiz}escritorio/icono.png`, `${salida}icono.png`);
 
 // Solo se ejecuta código de la app y el de los programas de Ñ («unsafe-eval»).

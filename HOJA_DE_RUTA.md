@@ -105,6 +105,9 @@ De los dos proyectos se toman ideas, no código: Strudel usa la licencia AGPL, q
 - [x] Compilar un proyecto de Ñ como página web
 - [ ] Compilarlo como app
 - [ ] Reescribir la interfaz de Ñ en vivo con el propio lenguaje
+  - [x] Escribir, ejecutar, ver las notas, la salida y los ejemplos
+  - [ ] Tus sonidos, grabar y la app de escritorio
+  - [ ] Que sustituya a la actual
 - [ ] Un pequeño programa de gestión de ejemplo: clientes, facturas y PDF
 
 **Hecho cuando** la interfaz de Ñ en vivo está escrita en Ñ. Ese es el objetivo original del proyecto.

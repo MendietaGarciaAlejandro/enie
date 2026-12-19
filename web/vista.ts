@@ -38,46 +38,28 @@ export function tramosDe({ fuente, tramo, zona, marcas }: Pick<Sonado, "fuente" 
   });
 }
 
-export class Vista {
+/** Algo que suena, con los trozos del código de los que sale. */
+export type ConTramos = Sonado & { tramos: Tramo[] };
+
+/** Ilumina en el código lo que suena en cada momento. */
+export class Luces {
   private codigo: HTMLTextAreaElement;
   private pintado: HTMLElement;
-  private lienzo: HTMLCanvasElement;
-  private dibujo: CanvasRenderingContext2D;
-  private sonados: (Sonado & { tramos: Tramo[] })[] = [];
-  private colores = new Map<string, string>();
   private situados = new Map<string, (t: Tramo) => Tramo | undefined>();
   private iluminado = "";
   private nodos?: { nodo: Text; desde: number }[];
-  private grave = 60;
-  private aguda = 72;
   private luces = typeof Highlight === "function" && CSS.highlights ? new Highlight() : undefined;
-
-  constructor(codigo: HTMLTextAreaElement, pintado: HTMLElement, lienzo: HTMLCanvasElement) {
+  constructor(codigo: HTMLTextAreaElement, pintado: HTMLElement) {
     this.codigo = codigo;
     this.pintado = pintado;
-    this.lienzo = lienzo;
-    this.dibujo = lienzo.getContext("2d")!;
     if (this.luces) CSS.highlights.set("suena", this.luces);
   }
-
-  color(bucle: string): string {
-    let c = this.colores.get(bucle);
-    if (!c) this.colores.set(bucle, c = COLORES[this.colores.size % COLORES.length]);
-    return c;
-  }
-  sono(s: Sonado): void {
-    // Con la ventana tapada no se dibuja, y nadie más los quitaría.
-    if (this.sonados.length > 2000) this.sonados.splice(0, 1000);
-    this.sonados.push({ ...s, tramos: tramosDe(s) });
-  }
-  callar(): void { this.sonados = []; }
   /** El código se ha vuelto a pintar: los nodos de antes ya no valen. */
   repintado(): void {
     this.nodos = undefined;
     this.iluminado = "";
     this.situados.clear();
   }
-
   private donde(i: number): [Text, number] | undefined {
     if (!this.nodos) {
       this.nodos = [];
@@ -87,10 +69,11 @@ export class Vista {
     const n = this.nodos.findLast((x) => x.desde <= i);
     return n && i - n.desde <= n.nodo.length ? [n.nodo, i - n.desde] : undefined;
   }
-  private iluminar(t: number) {
+  /** `t` es el segundo que se está oyendo. */
+  iluminar(t: number, sonados: readonly ConTramos[]): void {
     if (!this.luces) return;
     const tramos = new Map<string, Tramo>();
-    for (const s of this.sonados) {
+    for (const s of sonados) {
       if (t < s.cuando || t >= s.cuando + Math.max(DESTELLO, s.duracion) || !s.fuente) continue;
       let f = this.situados.get(s.fuente);
       if (!f) this.situados.set(s.fuente, f = situar(s.fuente, this.codigo.value));
@@ -109,11 +92,40 @@ export class Vista {
       this.luces.add(r);
     }
   }
+}
+
+export class Vista {
+  private luces: Luces;
+  private lienzo: HTMLCanvasElement;
+  private dibujo: CanvasRenderingContext2D;
+  private sonados: ConTramos[] = [];
+  private colores = new Map<string, string>();
+  private grave = 60;
+  private aguda = 72;
+
+  constructor(codigo: HTMLTextAreaElement, pintado: HTMLElement, lienzo: HTMLCanvasElement) {
+    this.luces = new Luces(codigo, pintado);
+    this.lienzo = lienzo;
+    this.dibujo = lienzo.getContext("2d")!;
+  }
+
+  color(bucle: string): string {
+    let c = this.colores.get(bucle);
+    if (!c) this.colores.set(bucle, c = COLORES[this.colores.size % COLORES.length]);
+    return c;
+  }
+  sono(s: Sonado): void {
+    // Con la ventana tapada no se dibuja, y nadie más los quitaría.
+    if (this.sonados.length > 2000) this.sonados.splice(0, 1000);
+    this.sonados.push({ ...s, tramos: tramosDe(s) });
+  }
+  callar(): void { this.sonados = []; }
+  repintado(): void { this.luces.repintado(); }
 
   /** `t` es el segundo que se está oyendo. */
   dibujar(t: number, motor: MotorMusical, onda: Float32Array): void {
     this.sonados = this.sonados.filter((s) => s.cuando + s.duracion > t - VENTANA);
-    this.iluminar(t);
+    this.luces.iluminar(t, this.sonados);
     const { lienzo, dibujo: d } = this, dpr = devicePixelRatio || 1, w = lienzo.clientWidth, h = lienzo.clientHeight;
     if (!w || !h) return;
     if (lienzo.width !== Math.round(w * dpr) || lienzo.height !== Math.round(h * dpr)) { lienzo.width = Math.round(w * dpr); lienzo.height = Math.round(h * dpr); }

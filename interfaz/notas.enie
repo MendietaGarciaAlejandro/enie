@@ -1,0 +1,105 @@
+// Los dibujos: las notas que pasan y la tilde de la Ñ, que es la onda del sonido.
+usar "ñ/web"
+usar "ñ/enie"
+usar "ñ/matemáticas" como mate
+
+constante COLORES = ["#4fc3ff", "#ffc247", "#7be36b", "#ff8fa3", "#c9a2ff", "#5fe0cf", "#ffa05c", "#d6e06a"]
+constante puestos: Mapa<Texto> = {}
+
+// Cada bucle tiene siempre el mismo color.
+exportar función color_de(bucle: Texto): Texto {
+    si no puestos.tiene(bucle) { puestos[bucle] = COLORES[puestos.longitud() % COLORES.longitud()] }
+    devolver puestos[bucle]
+}
+
+función entre(x: Número, mínimo: Número, máximo: Número): Número { devolver mate.máximo(mínimo, mate.mínimo(máximo, x)) }
+
+// Segundos de música que caben en el dibujo, y en qué punto está el ahora.
+constante VENTANA = 6
+constante AHORA = 0.94
+// Un golpe dura poco: brilla al menos esto, para que se vea.
+constante DESTELLO = 0.12
+
+// Hasta dónde llega la altura de las notas. Cambia poco a poco, para que el dibujo no salte.
+variable grave = 60
+variable aguda = 72
+
+exportar función dibujar_notas(p: Pincel) {
+    constante t = segundo()
+    función x(s: Número): Número { devolver (AHORA + (s - t) / VENTANA) * p.ancho }
+
+    // La onda, al fondo.
+    constante o = onda()
+    p.color("#2b86c266")
+    p.línea((0..<o.longitud()).mapear(i => (
+        i / (o.longitud() - 1) * p.ancho,
+        p.alto / 2 - entre(o[i] * 1.6, -1, 1) * (p.alto / 2 - 4)
+    )), 2)
+
+    // Los pulsos, con el principio de cada compás más marcado.
+    si pulso_que_suena() != nulo {
+        variable pulso = mate.máximo(0, pulso_en(t - VENTANA).techo())
+        mientras pulso <= pulso_en(t + VENTANA * (1 - AHORA)) {
+            p.color(si pulso % 4 == 0 entonces "#ffffff3d" sino "#ffffff14")
+            p.rectángulo(x(segundo_de(pulso)).redondear(), 0, 1, p.alto)
+            pulso += 1
+        }
+    }
+
+    // Abajo, una fila por percusión; arriba, las notas según su altura.
+    constante todos = sonados().filtrar(s => s.cuando + s.duración > t - VENTANA)
+    constante golpes: Lista<Texto> = []
+    variable más_grave = 60
+    variable más_aguda = 0
+    para s en todos {
+        constante muestra = s.muestra
+        constante tono = s.tono
+        si muestra != nulo y no golpes.contiene(muestra) { golpes.agregar(muestra) }
+        si tono != nulo {
+            más_grave = mate.mínimo(más_grave, tono)
+            más_aguda = mate.máximo(más_aguda, tono)
+        }
+    }
+    constante filas = golpes.ordenada(g => g)
+    constante fila = mate.mínimo(12, p.alto * 0.55 / mate.máximo(1, filas.longitud()))
+    constante suelo = p.alto - 5 - fila * filas.longitud()
+    grave += (más_grave - 1 - grave) * 0.08
+    aguda += (mate.máximo(más_aguda, más_grave + 12) + 1 - aguda) * 0.08
+    constante alto = entre((suelo - 8) / (aguda - grave), 3, 9)
+
+    para s en todos {
+        constante suena = t >= s.cuando y t < s.cuando + mate.máximo(DESTELLO, s.duración)
+        constante muestra = s.muestra
+        constante a = x(s.cuando)
+        constante largo = x(s.cuando + s.duración) - a
+        p.color(si suena entonces "#ffffff" sino color_de(s.bucle))
+        p.brillo(si suena entonces 12 sino 0)
+        p.opacidad(0.35 + s.volumen * 0.65)
+        si muestra != nulo {
+            constante radio = mate.mínimo(4.5, fila * 0.42)
+            constante y = suelo + ((filas.posición(muestra) ?? 0) + 0.5) * fila
+            p.rectángulo(a, y - radio, mate.máximo(radio * 2, largo - 2), radio * 2, radio)
+        } sino {
+            constante y = suelo - 4 - ((s.tono ?? 60) - grave) / (aguda - grave) * (suelo - 8)
+            p.rectángulo(a, y - alto / 2, mate.máximo(3, largo - 1.5), alto, 2)
+        }
+    }
+    p.opacidad(1)
+    p.brillo(0)
+    p.color("#eaffffb3")
+    p.rectángulo(x(t).redondear(), 0, 1, p.alto)
+}
+
+exportar función dibujar_tilde(p: Pincel) {
+    constante o = onda(61)
+    constante puntos = (0..60).mapear(i => {
+        constante parte = i / 60
+        constante y = p.alto / 2 - mate.seno(parte * 2 * mate.PI) * 4 - o[i] * mate.seno(mate.PI * parte) * 17
+        devolver (15 + parte * (p.ancho - 30), entre(y, 2.5, p.alto - 2.5))
+    })
+    // Un tubo de neón: halo azul y centro casi blanco.
+    para (color, grosor) en [("#2fa8ff59", 7.5), ("#58c8ff", 4), ("#eaffff", 1.5)] {
+        p.color(color)
+        p.línea(puntos, grosor)
+    }
+}

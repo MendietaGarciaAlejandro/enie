@@ -8,7 +8,9 @@ export const SITIO = fileURLToPath(new URL("../sitio/", import.meta.url));
 /** Crea en `sitio/` una página que funciona en cualquier alojamiento estático. */
 export async function construir(): Promise<void> {
   mkdirSync(SITIO, { recursive: true });
-  for (const f of ["index.html", "estilo.css"]) cpSync(aqui + f, SITIO + f);
+  cpSync(`${aqui}index.html`, `${SITIO}index.html`);
+  // Los estilos son los mismos que los de la interfaz escrita en Ñ.
+  cpSync(`${aqui}../interfaz/publico/estilo.css`, `${SITIO}estilo.css`);
   await build({ entryPoints: [`${aqui}app.ts`], outfile: `${SITIO}app.js`, bundle: true, minify: true, format: "esm", target: "es2023", charset: "utf8" });
 }
 

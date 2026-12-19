@@ -22,6 +22,7 @@ Necesitas Node 24 o posterior.
 ```
 npm install
 npm run web                                   editor musical en http://localhost:4321
+npm run interfaz                              el mismo editor, con la interfaz escrita en Ñ (en marcha)
 node src/cli.ts ejemplos/hola.enie            ejecutar un programa
 node src/cli.ts revisar ejemplos/hola.enie    buscar errores sin ejecutar
 node src/cli.ts probar ejemplos               pasar las pruebas que haya en una carpeta
@@ -603,6 +604,7 @@ src/biblioteca   los módulos ñ/…: sus firmas se escriben en Ñ y su código 
 src/cli.ts       la orden enie
 vscode           la extensión de VS Code; lo que sabe del código está en src/nucleo/asistente.ts
 web              el editor en vivo (editor.ts) y su versión web (app.ts)
+interfaz         la nueva interfaz del editor, escrita en Ñ con ñ/web y ñ/enie
 escritorio       la app: principal.ts (ventana, menús), marco.ts (cristal) y pantalla.ts (archivos, sesión)
 ```
 

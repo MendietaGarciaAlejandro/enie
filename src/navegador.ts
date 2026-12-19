@@ -26,9 +26,9 @@ function mostrarFallo(e: unknown, p?: Programa) {
 }
 
 /** Con `programa`, se está desarrollando: los errores se ven en la página. */
-export async function iniciarWeb(modulos: [string, CuerpoModulo][], externos: Record<string, unknown>, programa?: Programa, preparar?: (fallar: (e: unknown) => void) => Promise<Musica>): Promise<void> {
+export async function iniciarWeb(modulos: [string, CuerpoModulo][], externos: Record<string, unknown>, programa?: Programa, preparar?: (fallar: (e: unknown) => void) => Promise<Musica>, mas: Record<string, Biblioteca> = {}): Promise<void> {
   const fallar = (e: unknown) => mostrarFallo(e, programa), musica = await preparar?.(fallar);
-  const bibliotecas: Record<string, Biblioteca> = { "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/red": red, "ñ/web": crearWeb({ fallar, bien: () => aviso?.remove(), datos: musica?.datos }), ...musica?.bibliotecas };
+  const bibliotecas: Record<string, Biblioteca> = { "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/red": red, "ñ/web": crearWeb({ fallar, bien: () => aviso?.remove(), datos: musica?.datos }), ...musica?.bibliotecas, ...mas };
   const $ = crearRuntime({ escribir: (l) => console.log(l), fallar });
   const gen = ejecutarModulos($, modulos, bibliotecas, { ...externos, js: globalThis });
   try { await (musica ? musica.ejecutar(gen) : new Hilo(gen).iniciar().fin); } catch (e) { fallar(e); }
