@@ -317,12 +317,10 @@ exportar estructura Sonido {
             devolver
         }
         constante muestra = este.muestra
-        variable hueco: Número? = nulo
-        si este.encajado { hueco = pulsos * este.largo }
         si muestra != nulo {
             tocar(
                 muestra, este.volumen, este.velocidad, este.principio, este.final,
-                pulsos: hueco,
+                pulsos: si este.encajado entonces pulsos * este.largo sino nulo,
                 lado: este.lado, corte: este.corte, resonancia: este.resonancia,
                 semitonos: este.semitonos, mantener_tono: este.encajado
             )

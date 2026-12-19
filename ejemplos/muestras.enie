@@ -1,0 +1,26 @@
+// Una muestra se puede cortar, reordenar y estirar. Con un sonido tuyo, cambia "bateria_120" por su nombre.
+usar "ñ/patrones"
+
+// El tempo no es el de la muestra: encajado() la ajusta sin cambiar su tono.
+tempo(98)
+
+// Cortada en ocho trozos y en otro orden. De vez en cuando, alguno se repite.
+sonar("batería", trozos("bateria_120", 8, "0 1 <2 [2 2]> 3 4 <5 0> 6 [7 7]?0.3")
+    .encajado())
+
+// La misma, al doble de lenta, una octava más grave y muy al fondo.
+sonar("fondo", golpes("bateria_120")
+    .lento(2)
+    .encajado()
+    .subir(-12)
+    .corte(600)
+    .volumen(0.5)
+    .efecto("reverberación", 0.7))
+
+sonar("bajo", notas("<la1 fa1>(3,8)")
+    .sinte("sub"))
+
+sonar("acordes", acordes("<la3:menor7 fa3:mayor7>")
+    .sinte("eléctrico")
+    .volumen(0.35)
+    .efecto("coro"))

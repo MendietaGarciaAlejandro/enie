@@ -970,7 +970,19 @@ export class Comprobador {
     return t;
   }
 
+  /** Una de las salidas de `si … entonces … sino` o de `según`: si se espera algo que puede ser nulo, una sola puede serlo. */
+  private salida(e: Expr, meta: Tipo | undefined, puedeSerNulo: boolean): Tipo {
+    if (meta && tieneLibres(meta)) meta = undefined;
+    if (!meta || !puedeSerNulo) return this.valor(e, meta, "este valor");
+    const t = this.expr(e, nulable(meta));
+    if (t.c === "nulo") return t;
+    const tipo = t.c === "nulable" ? nulable(meta) : meta;
+    this.encajar(e, t, tipo, "este valor");
+    return tipo;
+  }
+
   private deducirTipo(e: Expr, esperado?: Tipo): Tipo {
+    const puedeSerNulo = esperado?.c === "nulable";
     if (esperado?.c === "nulable") esperado = esperado.de;
     switch (e.k) {
       case "numero": return NUMERO;
@@ -1050,7 +1062,7 @@ export class Comprobador {
         const rama = (x: Expr, cierto: boolean) => {
           this.ambito = new Ambito(this.ambito);
           this.estrechar(this.hechos(e.cond, cierto), x);
-          const t = this.valor(x, esperado && !tieneLibres(esperado) ? esperado : undefined, "este valor");
+          const t = this.salida(x, esperado, puedeSerNulo);
           this.ambito = this.ambito.padre!;
           return t;
         };
@@ -1062,8 +1074,8 @@ export class Comprobador {
         this.infos.push(info);
         ctx.info.llamadas.add(info);
         this.ctx = { ...ctx, info };
-        const meta = esperado && !tieneLibres(esperado) ? esperado : undefined, ts: Tipo[] = [];
-        this.segun(e, (r) => { ts.push(this.valor(r.valor!, meta, "este valor")); }, true);
+        const ts: Tipo[] = [];
+        this.segun(e, (r) => { ts.push(this.salida(r.valor!, esperado, puedeSerNulo)); }, true);
         this.ctx = ctx;
         return ts.length ? ts.reduce(unir) : CUALQUIERA;
       }

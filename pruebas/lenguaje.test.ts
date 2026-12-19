@@ -87,3 +87,14 @@ dos { n => }`), ["4 a", "3", "a", "6", "sin"]);
   // Una función que empieza el bloque sigue siendo una función.
   assert.deepEqual(await correr(f + "dos {\n  constante g = x => x + 1\n  mostrar(g(1))\n}"), ["2"]);
 });
+
+test("una salida de «si … entonces» o de «según» puede ser nula si se espera algo que puede serlo", async () => {
+  assert.deepEqual(await correr(`función f(x: Número): Número? { devolver si x > 0 entonces x sino nulo }
+función g(x: Número): Decimal? { devolver según x { 1 => 1.5, 2 => nulo, sino => si x > 5 entonces nulo sino 2 } }
+función h(x: Número?): Texto { devolver si x == nulo entonces "nada" sino "{x + 1}" }
+constante z: Número? = si verdadero entonces f(-1) sino 3
+mostrar(f(2), f(-2), g(1), g(2), g(3), g(9), z, h(si falso entonces 1 sino nulo), h(si verdadero entonces 1 sino nulo))`), ["2 nulo 1.5 nulo 2 nulo nulo nada 2"]);
+  assert.match(errores("función f(x: Número): Número { devolver si x > 0 entonces x sino nulo }")[0], /nulo/);
+  assert.match(errores('función f(x: Número): Número? { devolver si x > 0 entonces "a" sino nulo }')[0], /tiene que ser Número, pero es Texto/);
+  assert.match(errores("constante a: Número? = si verdadero entonces 1 sino nulo\nconstante b: Número = a")[0], /^2: /);
+});
