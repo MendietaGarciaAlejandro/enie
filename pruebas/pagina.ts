@@ -56,15 +56,21 @@ const elegir = (t, v) => { const c = campo(t); c.value = [...c.options].find((o)
 const intro = (t) => campo(t).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
 const ya = () => new Promise((r) => setTimeout(r, 0));
 const hasta = async (f, que) => { for (const t = Date.now(); !f();) { if (Date.now() - t > 8000) throw new Error("no ha llegado a pasar: " + que + " | " + document.body.innerText); await new Promise((r) => setTimeout(r, 10)); } };`;
-async function ev(codigo: string): Promise<any> {
+/**
+ * Con la recarga al guardar, la página puede desaparecer en mitad de una orden: entonces se repite en la nueva.
+ * Se sabe porque falla la orden, y no lo que hay dentro, que cuenta sus propios fallos. El texto del aviso cambia según el sistema.
+ */
+async function siSigueAhi(orden: object): Promise<any> {
   for (let intentos = 0; ; intentos++) {
-    try { return await pedir({ ev: `(async () => { ${AYUDAS}\n${codigo} })()` }); } catch (e) {
-      // Si la página se estaba recargando justo entonces, se repite en la nueva.
-      if (intentos > 5 || !/WebFrame|destroyed|context/i.test((e as Error).message)) throw e;
-    }
+    try { return await pedir(orden); } catch (e) { if (intentos >= 5) throw e; await new Promise((r) => setTimeout(r, 50)); }
   }
 }
-const ir = (url: string, reducir = false) => pedir({ ir: url, reducir });
+async function ev(codigo: string): Promise<any> {
+  const r = await siSigueAhi({ ev: `(async () => { try { return { v: await (async () => { ${AYUDAS}\n${codigo} })() }; } catch (e) { return { fallo: String(e && e.message || e) }; } })()` });
+  if (r.fallo !== undefined) throw new Error(r.fallo);
+  return r.v;
+}
+const ir = (url: string, reducir = false) => siSigueAhi({ ir: url, reducir });
 
 async function servir(archivo: string) {
   const s = enie("web", archivo);
