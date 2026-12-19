@@ -18,10 +18,17 @@ función cambiar(bloque: () => Número): Cualquiera {
         devolver rechazar(400, e.mensaje)
     }
 }
-función todo(id: Número = 0): Datos { devolver Datos(clientes(bd), facturas(bd), hoy(), id) }
+función todo(id: Número = 0): Datos { devolver Datos(clientes(bd), facturas(bd), hoy(), empresa(bd), id) }
 función número(p: Petición): Número { devolver Número(p.parte("id")) }
 
 atender("GET /datos") { _ => devolver todo() }
+
+atender("POST /empresa") { p =>
+    devolver cambiar {
+        guardar_empresa(bd, p.datos())
+        devolver 0
+    }
+}
 
 atender("POST /clientes") { p => devolver cambiar { devolver guardar_cliente(bd, p.datos()) } }
 atender("DELETE /clientes/:id") { p =>

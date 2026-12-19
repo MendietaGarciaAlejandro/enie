@@ -109,9 +109,9 @@ De los dos proyectos se toman ideas, no código.
   - [x] Tus sonidos y grabar
   - [x] La app de escritorio, que ya usa la interfaz nueva
   - [x] La web, que sustituye a la anterior
-- [ ] Un pequeño programa de gestión de ejemplo
+- [x] Un pequeño programa de gestión de ejemplo
   - [x] Clientes, borradores, facturas con IVA, cobros y vencimientos
-  - [ ] Los datos de quien factura, y la factura en PDF
+  - [x] Los datos de quien factura, y la factura en PDF
 
 **Hecho cuando** la interfaz de Ñ en vivo está escrita en Ñ. Ese era el objetivo original del proyecto, y está cumplido.
 

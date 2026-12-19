@@ -581,7 +581,7 @@ Lo que devuelve el bloque es la respuesta. En la página, `constante ts: Lista<T
 node src/cli.ts ejemplos/pizarra/servidor.enie
 ```
 
-El [programa de gestión](ejemplos/gestion/servidor.enie) es el ejemplo más completo: clientes, borradores, facturas numeradas con su IVA, cobros y vencimientos. Cada cosa está en su archivo: las cuentas ([modelo.enie](ejemplos/gestion/modelo.enie)), la base de datos ([datos.enie](ejemplos/gestion/datos.enie)), lo que se ve ([pagina.enie](ejemplos/gestion/pagina.enie)) y sus [pruebas](ejemplos/gestion/pruebas.enie). Es una muestra de lo que se puede hacer, no un programa para facturar de verdad: no cumple lo que la ley pide a los programas de facturación.
+El [programa de gestión](ejemplos/gestion/servidor.enie) es el ejemplo más completo: clientes, borradores, facturas numeradas con su IVA, cobros, vencimientos y la factura lista para imprimir o guardar en PDF. Cada cosa está en su archivo: las cuentas ([modelo.enie](ejemplos/gestion/modelo.enie)), la base de datos ([datos.enie](ejemplos/gestion/datos.enie)), lo que se ve ([pagina.enie](ejemplos/gestion/pagina.enie)) y sus [pruebas](ejemplos/gestion/pruebas.enie). Es una muestra de lo que se puede hacer, no un programa para facturar de verdad: no cumple lo que la ley pide a los programas de facturación.
 
 ```
 node src/cli.ts ejemplos/gestion/servidor.enie

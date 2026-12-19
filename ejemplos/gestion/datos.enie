@@ -8,6 +8,29 @@ exportar función preparar(bd: Conexión) {
     bd.ejecutar("CREATE TABLE IF NOT EXISTS facturas (id INTEGER PRIMARY KEY, cliente INTEGER REFERENCES clientes, plazo INTEGER, estado TEXT, año INTEGER, orden INTEGER, fecha TEXT, nombre TEXT, nif TEXT, dirección TEXT, correo TEXT, UNIQUE (año, orden))")
     bd.ejecutar("CREATE TABLE IF NOT EXISTS líneas (factura INTEGER REFERENCES facturas, posición INTEGER, concepto TEXT, cantidad TEXT, precio TEXT, iva TEXT)")
     bd.ejecutar("CREATE INDEX IF NOT EXISTS líneas_de ON líneas (factura)")
+    bd.ejecutar("CREATE TABLE IF NOT EXISTS empresa (id INTEGER PRIMARY KEY CHECK (id = 1), nombre TEXT, nif TEXT, dirección TEXT, correo TEXT)")
+    // La primera versión no guardaba quién hace la factura: a sus bases de datos se les añade.
+    constante columnas = bd.consultar("SELECT name FROM pragma_table_info('facturas')").mapear(c => c.name)
+    si no columnas.contiene("emisor_nombre") {
+        bd.transacción {
+            bd.ejecutar("ALTER TABLE facturas ADD COLUMN emisor_nombre TEXT")
+            bd.ejecutar("ALTER TABLE facturas ADD COLUMN emisor_nif TEXT")
+            bd.ejecutar("ALTER TABLE facturas ADD COLUMN emisor_dirección TEXT")
+            bd.ejecutar("ALTER TABLE facturas ADD COLUMN emisor_correo TEXT")
+        }
+    }
+}
+
+// ── Quien factura ──
+
+exportar función empresa(bd: Conexión): Cliente {
+    constante guardada: Lista<Cliente> = bd.consultar("SELECT * FROM empresa")
+    devolver guardada.primero() ?? Cliente()
+}
+exportar función guardar_empresa(bd: Conexión, c: Cliente) {
+    constante mal = c.problema()
+    si mal != nulo { lanzar mal }
+    bd.ejecutar("INSERT OR REPLACE INTO empresa VALUES (1, {c.nombre.recortar()}, {c.nif}, {c.dirección.recortar()}, {c.correo})")
 }
 
 // ── Clientes ──
@@ -55,6 +78,10 @@ estructura Fila {
     nif: Texto
     dirección: Texto
     correo: Texto
+    emisor_nombre: Texto?
+    emisor_nif: Texto?
+    emisor_dirección: Texto?
+    emisor_correo: Texto?
 }
 estructura FilaDeLínea {
     factura: Número
@@ -72,7 +99,7 @@ función escribir_número(año: Número, orden: Número): Texto {
 
 // Primero los borradores y después las últimas emitidas.
 exportar función facturas(bd: Conexión): Lista<Factura> {
-    constante filas: Lista<Fila> = bd.consultar("SELECT f.id, f.cliente, f.plazo, f.estado, f.año, f.orden, f.fecha, COALESCE(f.nombre, c.nombre) AS nombre, COALESCE(f.nif, c.nif) AS nif, COALESCE(f.dirección, c.dirección) AS dirección, COALESCE(f.correo, c.correo) AS correo FROM facturas f JOIN clientes c ON c.id = f.cliente ORDER BY f.año IS NOT NULL, f.año DESC, f.orden DESC, f.id DESC")
+    constante filas: Lista<Fila> = bd.consultar("SELECT f.id, f.cliente, f.plazo, f.estado, f.año, f.orden, f.fecha, COALESCE(f.nombre, c.nombre) AS nombre, COALESCE(f.nif, c.nif) AS nif, COALESCE(f.dirección, c.dirección) AS dirección, COALESCE(f.correo, c.correo) AS correo, f.emisor_nombre, f.emisor_nif, f.emisor_dirección, f.emisor_correo FROM facturas f JOIN clientes c ON c.id = f.cliente ORDER BY f.año IS NOT NULL, f.año DESC, f.orden DESC, f.id DESC")
     constante todas: Lista<FilaDeLínea> = bd.consultar("SELECT factura, concepto, cantidad, precio, iva FROM líneas ORDER BY factura, posición")
     constante por_factura: Mapa<Lista<Línea>> = {}
     para l en todas {
@@ -80,8 +107,11 @@ exportar función facturas(bd: Conexión): Lista<Factura> {
         si no por_factura.tiene(clave) { por_factura[clave] = [] }
         por_factura[clave].agregar(Línea(l.concepto, l.cantidad, l.precio, l.iva))
     }
+    constante ahora = empresa(bd)
     devolver filas.mapear(f => {
         constante (año, orden) = (f.año, f.orden)
+        constante nombre = f.emisor_nombre
+        constante suyo = si nombre == nulo entonces nulo sino Cliente(0, nombre, f.emisor_nif ?? "", f.emisor_dirección ?? "", f.emisor_correo ?? "")
         devolver Factura(
             id: f.id,
             cliente: Cliente(f.cliente, f.nombre, f.nif, f.dirección, f.correo),
@@ -90,6 +120,7 @@ exportar función facturas(bd: Conexión): Lista<Factura> {
             estado: f.estado,
             número: si año != nulo y orden != nulo entonces escribir_número(año, orden) sino nulo,
             fecha: f.fecha,
+            emisor: si f.estado == Estado.Borrador entonces ahora sino suyo,
         )
     })
 }
@@ -143,7 +174,8 @@ exportar función emitir(bd: Conexión, id: Número, día: Fecha) {
         constante año = día.año()
         constante orden: Número = bd.consultar("SELECT COALESCE(MAX(orden), 0) + 1 AS orden FROM facturas WHERE año = {año}")[0].orden
         constante c = f.cliente
-        bd.ejecutar("UPDATE facturas SET estado = {Estado.Emitida}, año = {año}, orden = {orden}, fecha = {día}, nombre = {c.nombre}, nif = {c.nif}, dirección = {c.dirección}, correo = {c.correo} WHERE id = {id}")
+        constante e = empresa(bd)
+        bd.ejecutar("UPDATE facturas SET estado = {Estado.Emitida}, año = {año}, orden = {orden}, fecha = {día}, nombre = {c.nombre}, nif = {c.nif}, dirección = {c.dirección}, correo = {c.correo}, emisor_nombre = {e.nombre}, emisor_nif = {e.nif}, emisor_dirección = {e.dirección}, emisor_correo = {e.correo} WHERE id = {id}")
     }
 }
 exportar función cobrar(bd: Conexión, id: Número) {

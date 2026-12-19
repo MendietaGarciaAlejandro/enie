@@ -2,8 +2,8 @@
 
 ## Sin publicar
 
-- Un programa de gestión de ejemplo, con clientes y facturas.
-- En las páginas, `al_cambiar_ruta`, `cambiar_ruta` y `confirmar`, para programas con varias pantallas.
+- Un programa de gestión de ejemplo, con clientes y facturas que se guardan en PDF.
+- En las páginas, `al_cambiar_ruta`, `cambiar_ruta`, `confirmar` e `imprimir`, para programas con varias pantallas.
 
 ## 0.1.0
 

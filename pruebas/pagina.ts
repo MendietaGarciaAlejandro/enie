@@ -30,8 +30,17 @@ app.whenReady().then(async () => {
   // Sin ninguna página abierta, la orden de abajo no tendría quien la contestase.
   await v.loadURL("about:blank");
   v.webContents.debugger.attach();
-  process.on("message", async ({ ir, ev, reducir }) => {
-    try { if (reducir !== undefined) await movimiento(reducir ? "reduce" : "no-preference"); if (ir) await v.loadURL(ir); decir({ v: ev ? await v.webContents.executeJavaScript(ev, true) : null }); } catch (e) { decir({ e: String(e && e.message || e) }); }
+  process.on("message", async ({ ir, ev, reducir, papel }) => {
+    try {
+      // Lo que se vería al imprimir, y el PDF que saldría.
+      if (papel) {
+        const medio = (media) => v.webContents.debugger.sendCommand("Emulation.setEmulatedMedia", { media });
+        await medio("print");
+        const visto = await v.webContents.executeJavaScript(papel, true);
+        await medio("");
+        return decir({ v: { visto, pdf: (await v.webContents.printToPDF({})).toString("latin1") } });
+      }
+      if (reducir !== undefined) await movimiento(reducir ? "reduce" : "no-preference"); if (ir) await v.loadURL(ir); decir({ v: ev ? await v.webContents.executeJavaScript(ev, true) : null }); } catch (e) { decir({ e: String(e && e.message || e) }); }
   });
   decir({ v: "lista" });
 });`);
@@ -254,21 +263,27 @@ test("el programa de gestión: clientes, borradores, emitir y cobrar", { timeout
     boton("Emitir").click(); await hasta(() => aviso()?.includes("dirección"), "que falte la dirección"); r.direccion = aviso(); r.sigue = $$(".línea").length;
     boton("Guardar").click(); await hasta(() => filas().length === 1 && location.hash === "#facturas", "que vuelva a la lista"); r.borrador = filas();
     await abre("Clientes"); await abre("Ana <b>Peña</b>"); await hasta(() => $$("label").length, "el cliente"); escribir("Dirección", "Calle Mayor, 1"); await ya(); boton("Guardar").click(); await hasta(() => location.hash === "#clientes", "que lo guarde");
-    await abre("Facturas"); await abre("Borrador"); await hasta(() => $$(".línea").length === 2, "que abra el borrador");
+    await abre("Mis datos"); await hasta(() => $$("label").length, "mis datos"); escribir("Nombre", "Taller Begoña"); escribir("NIF", "B12345674"); escribir("Dirección", "Río, 5"); await ya(); boton("Guardar").click(); await hasta(() => location.hash === "#facturas", "que los guarde");
+    await abre("Borrador"); await hasta(() => $$(".línea").length === 2, "que abra el borrador");
     boton("Emitir").click(); await new Promise((r) => setTimeout(r, 100)); r.cancelada = [preguntas[0], $$(".línea").length];
     acepta = true; boton("Emitir").click(); await ve("Factura ${este}-0001"); await ve("Pendiente"); r.lineas = filas(); r.botones = $$("button").map((b) => b.textContent);
-    boton("Marcar como cobrada").click(); await ve("Cobrada"); await hasta(() => !$$("button").length, "que no quede nada que hacer");
+    boton("Marcar como cobrada").click(); await ve("Cobrada"); await hasta(() => !boton("Marcar como cobrada"), "que no se pueda cobrar dos veces");
+    r.datos = $$("address").map((a) => [...a.children].map((x) => x.textContent).join("|")); let impresas = 0; window.print = () => { impresas++; }; boton("Imprimir o guardar en PDF").click(); await hasta(() => impresas === 1, "que imprima"); r.archivo = document.title;
     history.back(); await hasta(() => location.hash === "#facturas", "que el botón de volver funcione"); await ya(); r.lista = filas()[0].split("|").filter((x) => !/^\\d\\d\\//.test(x));
     return r;`);
   assert.deepEqual(r, {
     sinNombre: "Falta el nombre", nif: "El NIF «12345678A» no es correcto", clientes: ["Ana <b>Peña</b>|12345678Z||0,00 €"],
     mientras: ["Ana <b>Peña</b>", "121,00 €"], precio: "No se entiende el precio «1.234»", total: "133,84 €", direccion: "Falta la dirección de Ana <b>Peña</b>", sigue: 2,
     borrador: ["Borrador|Ana <b>Peña</b>|||133,84 €|Borrador"], cancelada: ["¿Emitir la factura de Ana <b>Peña</b> por 133,84 €? Después no se puede cambiar.", 2],
-    lineas: ["Horas|2,50|40,00 €|21 %|100,00 €", "Libro|1|12,35 €|4 %|12,35 €"], botones: ["Marcar como cobrada"], lista: [`${este}-0001`, "Ana <b>Peña</b>", "133,84 €", "Cobrada"],
+    lineas: ["Horas|2,50|40,00 €|21 %|100,00 €", "Libro|1|12,35 €|4 %|12,35 €"], botones: ["Marcar como cobrada", "Imprimir o guardar en PDF"], datos: ["De|Taller Begoña|B12345674|Río, 5", "Para|Ana <b>Peña</b>|12345678Z|Calle Mayor, 1"], archivo: `Factura ${este}-0001 - Ana <b>Peña</b>`, lista: [`${este}-0001`, "Ana <b>Peña</b>", "133,84 €", "Cobrada"],
   });
   // Al volver a abrirla, en su dirección, está todo. Y el servidor no deja lo que la página no ofrece.
   await ir(`${url}/?otra#factura/1`);
   assert.match(await ev(`await hasta(() => document.body.innerText.includes("Cobrada"), "que se abra en la factura"); return document.querySelector("h1").textContent;`), /-0001$/);
+  const { visto, pdf } = await pedir({ papel: `["nav", "button", "h1", "table", "#total"].map((s) => getComputedStyle(document.querySelector(s)).display !== "none")` });
+  assert.deepEqual(visto, [false, false, true, true, true]);
+  assert.match(pdf, /^%PDF-/);
+  assert.equal(pdf.match(/\/Type\s*\/Page\b/g)?.length, 1);
   const borrar = await fetch(`${url}/facturas/1`, { method: "DELETE" });
   assert.deepEqual([borrar.status, await borrar.json()], [400, { error: `La factura ${este}-0001 ya está emitida, y no se puede cambiar` }]);
   s.p.kill("SIGKILL");

@@ -3,7 +3,7 @@ usar "ñ/web"
 usar "ñ/red"
 usar "./modelo"
 
-variable datos = Datos([], [], hoy())
+variable datos = Datos([], [], hoy(), Cliente())
 variable listo = falso
 variable aviso = ""
 variable ocupado = falso
@@ -37,7 +37,7 @@ estructura Edición {
             constante x = l.línea()
             si x != nulo { bien.agregar(x) }
         }
-        devolver Factura(id: este.id, cliente: este.cliente, líneas: bien, plazo: este.plazo ?? 0)
+        devolver Factura(id: este.id, cliente: este.cliente, líneas: bien, plazo: este.plazo ?? 0, emisor: datos.empresa)
     }
     función problema(): Texto? {
         si este.plazo == nulo { devolver "Falta el plazo" }
@@ -74,12 +74,14 @@ función intentándolo(bloque: () => Nada) {
     intentar { bloque() } capturar e { aviso = e.mensaje } finalmente { ocupado = falso }
 }
 
+// También guarda «Mis datos».
 función guardar_este_cliente(c: Cliente) {
     intentándolo {
         constante mal = c.problema()
         si mal != nulo { lanzar mal }
-        datos = pedir("/clientes", "POST", c)
-        cambiar_ruta("clientes")
+        constante soy_yo = ruta() == "empresa"
+        datos = pedir(si soy_yo entonces "/empresa" sino "/clientes", "POST", c)
+        cambiar_ruta(si soy_yo entonces "facturas" sino "clientes")
     }
 }
 // Devuelve su id, que si es nueva se acaba de crear.
@@ -103,14 +105,14 @@ función emitir(e: Edición) {
     }
 }
 
-// ── Las pantallas: #facturas, #factura/3, #factura/nueva, #clientes y #cliente/2 ──
+// ── Las pantallas: #facturas, #factura/3, #factura/nueva, #clientes, #cliente/2 y #empresa ──
 
 función preparar_pantalla(r: Texto) {
     aviso = ""
     constante [qué, ...resto] = r.dividir("/")
     constante cuál = resto.primero() ?? ""
-    si qué == "cliente" {
-        constante c = datos.clientes.buscar(c => "{c.id}" == cuál)
+    si qué == "cliente" o qué == "empresa" {
+        constante c = si qué == "empresa" entonces datos.empresa sino datos.clientes.buscar(c => "{c.id}" == cuál)
         // Una copia: si se deja a medias, la lista no cambia.
         cliente = si c == nulo entonces Cliente() sino Cliente(c.id, c.nombre, c.nif, c.dirección, c.correo)
     }
@@ -232,9 +234,23 @@ función ver_borrador(e: Edición) {
 }
 
 función ver_emitida(f: Factura) {
-    título("Factura {f.número}")
-    párrafo("{escribir_fecha(f.fecha)} · Vence el {escribir_fecha(f.vence())} · {en_palabras(f)}")
-    elemento("address", "{f.cliente.nombre} · {f.cliente.nif} · {f.cliente.dirección}")
+    // Al guardarla en PDF, el archivo se llama como la pestaña.
+    cambiar_título("Factura {f.número} - {f.cliente.nombre}")
+    fila {
+        título("Factura {f.número}")
+        elemento("span", en_palabras(f)).clase("estado").clase("vencida", f.está_vencida(datos.hoy))
+    }.clase("cabecera")
+    fila {
+        constante e = f.emisor
+        si e != nulo { ver_datos("De", e) }
+        ver_datos("Para", f.cliente)
+        grupo {
+            elemento("small", "Fecha")
+            elemento("span", escribir_fecha(f.fecha))
+            elemento("small", "Vence")
+            elemento("span", escribir_fecha(f.vence()))
+        }.clase("datos")
+    }.clase("partes")
     grupo {
         elemento("table") {
             cabecera(["Concepto", "Cantidad", "Precio", "IVA", "Importe"], ["Cantidad", "Precio", "IVA", "Importe"])
@@ -252,11 +268,23 @@ función ver_emitida(f: Factura) {
         }
     }.clase("ancha")
     ver_totales(f)
-    si f.estado == Estado.Emitida {
-        botón("Marcar como cobrada") {
-            intentándolo { datos = pedir("/facturas/{f.id}/cobrar", "POST") }
-        }.desactivado(ocupado).clase("principal")
+    fila {
+        si f.estado == Estado.Emitida {
+            botón("Marcar como cobrada") {
+                intentándolo { datos = pedir("/facturas/{f.id}/cobrar", "POST") }
+            }.desactivado(ocupado).clase("principal")
+        }
+        botón("Imprimir o guardar en PDF") { imprimir() }
     }
+}
+función ver_datos(rótulo: Texto, c: Cliente) {
+    elemento("address") {
+        elemento("small", rótulo)
+        elemento("strong", c.nombre)
+        para d en [c.nif, c.dirección, c.correo] {
+            si d != "" { elemento("span", d) }
+        }
+    }.clase("datos")
 }
 
 función ver_factura(cuál: Texto) {
@@ -298,14 +326,16 @@ función ver_clientes() {
 }
 
 función ver_cliente(c: Cliente) {
-    título(si c.id == 0 entonces "Nuevo cliente" sino "Cliente")
+    constante soy_yo = ruta() == "empresa"
+    título(si soy_yo entonces "Mis datos" sino si c.id == 0 entonces "Nuevo cliente" sino "Cliente")
+    si soy_yo { párrafo("Salen en las facturas. Las que ya están emitidas no cambian.") }
     campo("Nombre", c.nombre) { x => c.nombre = x }.al_intro { guardar_este_cliente(c) }
     campo("NIF", c.nif) { x => c.nif = x.mayúsculas().reemplazar(" ", "").reemplazar("-", "") }
     campo("Dirección", c.dirección) { x => c.dirección = x }
     campo("Correo", c.correo) { x => c.correo = x.recortar() }.atributo("inputmode", "email")
     fila {
         botón("Guardar") { guardar_este_cliente(c) }.desactivado(ocupado).clase("principal")
-        si c.id != 0 {
+        si c.id != 0 y no soy_yo {
             botón("Borrar") {
                 si confirmar("¿Borrar a {c.nombre}?") {
                     intentándolo {
@@ -338,20 +368,33 @@ estilos(".corto input", { width: "6rem" })
 estilos(".totales", { display: "grid", grid_template_columns: "auto 9rem", gap: "0.25rem 1rem", margin: 0, align_self: "flex-end" })
 estilos(".totales dd", { margin: 0 })
 estilos(".totales dt:nth-last-of-type(1), .totales dd:nth-last-of-type(1)", { font_weight: 700 })
-estilos("address", { font_style: "normal" })
+estilos(".partes", { align_items: "flex-start", justify_content: "space-between", gap: "1rem 2rem" })
+estilos(".datos", { display: "flex", flex_direction: "column", font_style: "normal", max_width: "20rem" })
+estilos(".estado", { border: "1px solid currentColor", border_radius: "1rem", padding: "0.1rem 0.8rem" })
+
+// En papel, solo la factura, en negro sobre blanco.
+estilos("nav, button, .aviso, .estado", { display: "none" }, "print")
+estilos(":root", { color_scheme: "light", font_size: "11pt" }, "print")
+estilos("body", { max_width: "none", padding: 0 }, "print")
+estilos(".ancha", { overflow: "visible" }, "print")
+estilos("td:first-child", { white_space: "normal" }, "print")
+estilos("tr, .totales", { break_inside: "avoid" }, "print")
+estilos("@page", { size: "A4", margin: "18mm" })
 
 página("Gestión") {
     constante [qué, ...resto] = ruta().dividir("/")
     constante c = cliente
+    cambiar_título("Gestión")
     elemento("nav") {
         enlace("Facturas", "#facturas").clase("actual", qué == "" o qué.empieza_con("factura"))
         enlace("Clientes", "#clientes").clase("actual", qué.empieza_con("cliente"))
+        enlace("Mis datos", "#empresa").clase("actual", qué == "empresa")
     }
     si aviso != "" { párrafo(aviso).clase("aviso").atributo("role", "alert") }
     si no listo { si aviso == "" { párrafo("Cargando…") } }
     sino si qué == "factura" { ver_factura(resto.primero() ?? "") }
     sino si qué == "clientes" { ver_clientes() }
-    sino si qué == "cliente" y c != nulo { ver_cliente(c) }
+    sino si (qué == "cliente" o qué == "empresa") y c != nulo { ver_cliente(c) }
     sino { ver_facturas() }
 }
 

@@ -249,6 +249,8 @@ función cambiar_ruta(nueva: Texto)
 función al_cambiar_ruta(bloque: (Texto) => Nada)
 /* Pregunta algo y espera la respuesta: verdadero si se acepta. */
 función confirmar(pregunta: Texto): Lógico
+/* Abre la ventana de imprimir, donde también se puede guardar en PDF. Los estilos con «print» como pantalla son solo para el papel. */
+función imprimir()
 /* Guarda algo en este navegador. Con nulo, lo borra. */
 función guardar(nombre: Texto, valor: Cualquiera)
 función guardado(nombre: Texto): Cualquiera
@@ -462,6 +464,8 @@ función guardado(nombre: Texto): Cualquiera
         cambiar_ruta: (r: string) => { location.hash = encodeURI(r); return null; },
         al_cambiar_ruta(b: unknown) { addEventListener("hashchange", () => reaccionar(b, ruta())); reaccionar(b, ruta()); return null; },
         confirmar: (pregunta: string) => confirm(pregunta),
+        // La ventana detiene la página: antes se enseña lo que haya cambiado.
+        imprimir: () => { setTimeout(() => print()); return null; },
         guardar(nombre: string, valor: unknown) {
           try {
             if (valor == null) localStorage.removeItem(`enie:${nombre}`);

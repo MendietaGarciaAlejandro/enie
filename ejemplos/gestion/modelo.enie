@@ -3,6 +3,7 @@ exportar usar "ñ/fechas"
 
 exportar constante TIPOS_DE_IVA: Lista<Decimal> = [21, 10, 4, 0]
 
+// Vale también para quien factura.
 exportar estructura Cliente {
     id: Número = 0
     nombre: Texto = ""
@@ -49,6 +50,8 @@ exportar estructura Factura {
     // Un borrador no tiene ni número ni fecha: se le dan al emitirla.
     número: Texto? = nulo
     fecha: Fecha? = nulo
+    // Quien la hace. En un borrador, con los datos que tenga ahora.
+    emisor: Cliente? = nulo
 
     // El IVA se calcula sobre lo que suman las líneas de cada tipo, y no línea a línea: así no se acumulan los redondeos.
     función tramos(): Lista<Tramo> {
@@ -87,6 +90,8 @@ exportar estructura Factura {
         si este.líneas.está_vacía() { devolver "La factura no tiene ninguna línea" }
         si este.cliente.nif == "" { devolver "Falta el NIF de {este.cliente.nombre}" }
         si este.cliente.dirección == "" { devolver "Falta la dirección de {este.cliente.nombre}" }
+        constante e = este.emisor
+        si e == nulo o e.nombre == "" o e.nif == "" o e.dirección == "" { devolver "Antes de emitir, rellena «Mis datos»: nombre, NIF y dirección" }
         devolver este.problema()
     }
 }
@@ -150,5 +155,6 @@ exportar estructura Datos {
     clientes: Lista<Cliente>
     facturas: Lista<Factura>
     hoy: Fecha
+    empresa: Cliente
     id: Número = 0
 }

@@ -6,6 +6,7 @@ usar "./datos"
 función nueva_base(): Conexión {
     constante bd = abrir(":memoria:")
     preparar(bd)
+    guardar_empresa(bd, Cliente(nombre: "Taller Begoña", nif: "B12345674", dirección: "Río, 5"))
     devolver bd
 }
 constante ANA = Cliente(nombre: "Ana Peña", nif: "12345678Z", dirección: "Calle Mayor, 1")
@@ -102,6 +103,31 @@ prueba "no se emite lo que está a medias" {
     constante sin_nif = guardar_factura(bd, con_líneas(luis, [Línea("Algo", 1, 1)]))
     comprobar_error("ninguna línea") { emitir(bd, vacía, hoy()) }
     comprobar_error("Falta el NIF de Luis") { emitir(bd, sin_nif, hoy()) }
+}
+
+prueba "la factura lleva los datos de quien la hizo, aunque luego cambien" {
+    constante bd = abrir(":memoria:")
+    preparar(bd)
+    constante ana = guardar_cliente(bd, ANA)
+    constante ids = (1..2).mapear(_ => guardar_factura(bd, con_líneas(ana, [Línea("Trabajo", 1, 100)])))
+    comprobar_error("Mis datos") { emitir(bd, ids[0], hoy()) }
+    comprobar_error("no es correcto") { guardar_empresa(bd, Cliente(nombre: "Taller", nif: "1")) }
+    guardar_empresa(bd, Cliente(nombre: "Taller Begoña", nif: "B12345674", dirección: "Río, 5"))
+    emitir(bd, ids[0], hoy())
+    guardar_empresa(bd, Cliente(nombre: "Taller Nuevo", nif: "A58818501", dirección: "Mar, 6"))
+    comprobar(ids.mapear(i => "{buscar_factura(bd, i).emisor}") == ["Taller Begoña", "Taller Nuevo"])
+}
+
+prueba "una base de datos de la primera versión se pone al día sin perder nada" {
+    constante bd = abrir(":memoria:")
+    bd.ejecutar("CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre TEXT, nif TEXT, dirección TEXT, correo TEXT)")
+    bd.ejecutar("CREATE TABLE facturas (id INTEGER PRIMARY KEY, cliente INTEGER REFERENCES clientes, plazo INTEGER, estado TEXT, año INTEGER, orden INTEGER, fecha TEXT, nombre TEXT, nif TEXT, dirección TEXT, correo TEXT, UNIQUE (año, orden))")
+    bd.ejecutar("INSERT INTO clientes VALUES (1, 'Ana', '12345678Z', 'Mayor, 1', '')")
+    bd.ejecutar("INSERT INTO facturas VALUES (1, 1, 30, 'Emitida', 2026, 1, '2026-12-01', 'Ana', '12345678Z', 'Mayor, 1', '')")
+    preparar(bd)
+    preparar(bd)
+    comprobar(facturas(bd).mapear(f => f.número) == ["2026-0001"])
+    comprobar(buscar_factura(bd, 1).emisor == nulo)
 }
 
 prueba "cobrar y vencer" {

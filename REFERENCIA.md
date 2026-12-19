@@ -1082,11 +1082,12 @@ Páginas escritas en Ñ. Se abren con `enie web programa.enie`; se explica en el
 | `atajo("ctrl+intro") { … }` | Qué hacer al pulsar unas teclas a la vez, con `ctrl`, `alt` y `mayús` |
 | `cambiar_título(título)` | Lo que se lee en la pestaña |
 | `volver_al_campo()` | Devuelve el cursor al último campo en que se escribió |
-| `estilos(selector, propiedades, pantalla = "")` | CSS: `estilos(".aviso", { color: "red", font_weight: 600 })` |
+| `estilos(selector, propiedades, pantalla = "")` | CSS: `estilos(".aviso", { color: "red", font_weight: 600 })`. Con `pantalla`, solo si se cumple: `"(max-width: 600px)"`, o `"print"` para el papel |
 | `ruta()` | Lo que va tras `#` en la dirección, para tener varias pantallas |
 | `cambiar_ruta(ruta)` | Va a otra, como si se pulsara un enlace |
 | `al_cambiar_ruta { ruta => … }` | Se ejecuta al momento y cada vez que cambia, para preparar lo que enseña cada pantalla. Sí puede esperar |
 | `confirmar(pregunta)` | Pregunta, y da `verdadero` si se acepta |
+| `imprimir()` | Abre la ventana de imprimir, donde también se puede guardar en PDF. El archivo se llama como la pestaña |
 | `guardar(nombre, valor)`, `guardado(nombre)` | Recuerda algo en ese navegador; si no está, `nulo` |
 | `pedir_archivos(tipos = "")` | Deja elegir archivos y espera: `pedir_archivos(".txt,image/*")`. Si se cancela, la lista está vacía |
 | `al_soltar { archivos => … }`, `soltando()` | Qué hacer con los archivos que se sueltan en la página, y si hay alguno encima |
