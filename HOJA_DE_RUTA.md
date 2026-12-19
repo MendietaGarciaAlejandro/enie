@@ -77,7 +77,7 @@ Es la prioridad actual. Tan completa como Sonic Pi y Strudel, con las dos formas
 - [ ] Cortar, estirar y ajustar muestras al tempo sin cambiar su tono
 
 ### Lo que hace grande a Strudel
-- [ ] Una notación breve para escribir ritmos y melodías en un texto
+- [x] Una notación breve para escribir ritmos y melodías en un texto
 - [x] Patrones por ciclos que se combinan: acelerar, invertir, desplazar, apilar, alternar
 - [x] Señales continuas para mover cualquier parámetro
 - [ ] Bancos de sonidos e instrumentos

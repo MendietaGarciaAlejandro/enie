@@ -1034,6 +1034,7 @@ export class Comprobador {
           if (a.c === "cualquiera" || a.c === "nulo") return unir(a, this.expr(e.der)).c === "nulable" ? CUALQUIERA : a.c === "nulo" ? e.der.tipo! : CUALQUIERA;
           if (a.c !== "nulable") this.error("Esto nunca es nulo, así que ?? no hace falta", e.pos);
           const b = this.expr(e.der, base);
+          if (esperado?.c === "cualquiera" && asignable(b, base) === "no") return CUALQUIERA;
           if (b.c === "nulo" || b.c === "nulable") { this.encajar(e.der, b, a, "la alternativa"); return a; }
           this.encajar(e.der, b, base, "la alternativa");
           return base;

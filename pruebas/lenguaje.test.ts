@@ -21,6 +21,7 @@ da("textos", `constante n = "Ñ"\nmostrar("<{n.repetido(2)}> \\{no\\} {"dentro {
 da("bucles", `para i en 1..3 { si i == 2 { continuar }\n mostrar(i) }\npara i en 0..<2 { mostrar(i) }\nrepetir 2 veces { mostrar("r") }\nvariable n = 0\nmientras verdadero { n += 1\n si n > 3 { romper } }\nmostrar(n)`, ["1", "3", "0", "1", "r", "r", "4"]);
 da("cada vuelta tiene su variable", `variable fs: Lista<() => Número> = []\npara i en 1..3 { fs.agregar(() => i) }\npara f en fs { mostrar(f()) }`, ["1", "2", "3"]);
 da("listas", `variable l = [3, 1, 2]\nl.agregar(0)\nl[0] += 10\nmostrar(l, l.ordenada(x => x), l.ordenada(x => -x).primero(), l.filtrar(x => x > 1).mapear(x => x * 2).sumar())\npara i, x en ["a", "b"] { mostrar(i, x) }`, ["[13, 1, 2, 0] [0, 1, 2, 13] 13 30", "0 a", "1 b"]);
+da("una alternativa de otro tipo, si se pide Cualquiera", `función f(x: Número?): Cualquiera { devolver x ?? "nada" }\nmostrar(f(1), f(nulo))`, ["1 nada"]);
 da("sumar una lista vacía", `mostrar(([1] + [])[0] + 1, ([] + ["a"])[0].longitud())`, ["2 1"]);
 da("mapas", `variable m: Mapa<Número> = { uno: 1, "dos palabras": 2 }\nm["tres"] = 3\nmostrar(m.obtener("x") ?? 0, m.claves(), m)\nm.quitar("uno")\nmostrar(m.tiene("uno"), m.longitud())`, ['0 ["uno", "dos palabras", "tres"] { uno: 1, "dos palabras": 2, tres: 3 }', "falso 2"]);
 da("igualdad por contenido", `estructura P { x: Número }\nmostrar([1, 2] == [1, 2], P(1) == P(1), P(1) != P(2), { a: 1 } == { a: 1 })`, ["verdadero verdadero verdadero verdadero"]);

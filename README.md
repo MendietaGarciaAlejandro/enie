@@ -341,14 +341,15 @@ Con `usar "ñ/patrones"` hay otra forma de hacer música: describir un ciclo ent
 ```
 usar "ñ/patrones"
 
-sonar("batería", golpes([bombo, caja, [bombo, bombo], caja]))
-sonar("melodía", notas([La3, [Do4, Mi4], nulo, Sol4])
+sonar("batería", golpes("bombo caja [bombo bombo] caja, charles*8"))
+sonar("acordes", acordes("<la3:menor fa3 do4 sol3>").volumen(0.3))
+sonar("melodía", notas("la3 [do4 mi4] ~ sol4")
     .cada(4, p => p.al_revés())
     .desfasado(0.125, p => p.subir(12))
     .volumen(onda_seno.lento(4).en_rango(0.3, 0.8)))
 ```
 
-Una lista se reparte en un ciclo de cuatro pulsos; si lleva otra dentro, esa comparte un hueco. `sonar` crea un `en_vivo`, así que se cambia sin parar. Todas las transformaciones están en la [referencia](REFERENCIA.md#ñpatrones), y la idea es la de [Strudel](https://strudel.cc) y TidalCycles.
+Los pasos se reparten en un ciclo de cuatro pulsos. Se escriben en un texto con la [notación breve](REFERENCIA.md#la-notación-breve) o en una lista, `[La3, [Do4, Mi4], nulo, Sol4]`. `sonar` crea un `en_vivo`, así que se cambia sin parar. Todas las transformaciones están en la [referencia](REFERENCIA.md#ñpatrones), y la idea es la de [Strudel](https://strudel.cc) y TidalCycles.
 
 ### Sonidos propios
 

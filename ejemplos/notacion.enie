@@ -1,0 +1,24 @@
+// La notación breve: un ritmo o una melodía en un texto.
+//   [a b]  comparten un hueco      ~ o -   silencio         a*2    dos veces más rápido
+//   <a b>  uno en cada ciclo       a _     dura el doble    a!2    se repite
+//   a, b   suenan a la vez         a?      a veces          a(3,8) ritmo euclidiano
+usar "ñ/patrones"
+
+tempo(118)
+
+sonar("batería", golpes("bombo caja [bombo bombo] caja, charles*8, ~ ~ ~ palmas?"))
+
+// Los acordes cambian en cada ciclo.
+sonar("acordes", acordes("<la3:menor fa3 do4 sol3>")
+    .volumen(0.35)
+    .efecto("reverberación", 0.5))
+
+// Los grados de una escala: 0 es la primera nota, y 7, la primera de la octava siguiente.
+sonar("melodía", grados("0 [2 4] <7 6 5 4> ~", escala(La4, "menor"))
+    .cada(4, p => p.rápido(2))
+    .sinte("campana")
+    .efecto("eco", 0.4))
+
+sonar("bajo", notas("<la2 fa2 do3 sol2>(5,8)")
+    .largo(0.6)
+    .sinte("bajo"))

@@ -305,12 +305,185 @@ exportar estructura Sonido {
     }
 }
 
-// Convierte en patrón un valor, una lista (que puede tener otras dentro) o deja uno como está. Un nulo es un hueco.
+// ── La notación breve ──────────────────────────────
+
+// Lo que separa una palabra de la siguiente. «_», «-» y «~» no están: solo son especiales si van solos.
+constante SIGNOS = " \n\t[]<>(),*/!@?"
+
+función como_texto(x: Cualquiera): Texto? {
+    intentar {
+        constante t: Texto = x
+        devolver t
+    } capturar { devolver nulo }
+}
+función como_número(t: Texto): Número? {
+    intentar { devolver Número(t) } capturar { devolver nulo }
+}
+función valor_de(palabra: Texto): Cualquiera { devolver como_número(palabra) ?? palabra }
+
+// Pasos con su peso: a@3 b ocupa tres cuartos y uno.
+función en_sucesión(pasos: Lista<(Número, Patrón<Cualquiera>)>): Patrón<Cualquiera> {
+    si pasos.todos((peso, _) => peso == 1) { devolver seguidos(pasos.mapear((_, p) => p)) }
+    constante total = pasos.mapear((peso, _) => peso).sumar()
+    constante r: Lista<Patrón<Cualquiera>> = []
+    variable x = 0
+    para (peso, p) en pasos {
+        r.agregar(p.comprimido(x / total, menor(1, (x + peso) / total)))
+        x += peso
+    }
+    devolver apilar(r)
+}
+función por_turnos(pasos: Lista<(Número, Patrón<Cualquiera>)>): Patrón<Cualquiera> {
+    constante r: Lista<Patrón<Cualquiera>> = []
+    para (peso, p) en pasos {
+        repetir peso veces { r.agregar(p) }
+    }
+    devolver alternar(r)
+}
+
+estructura Lector {
+    texto: Texto
+    i: Número = 0
+
+    función queda(): Lógico { devolver este.i < este.texto.longitud() }
+    función mira(): Texto { devolver si este.queda() entonces este.texto[este.i] sino "" }
+    función toma(signo: Texto): Lógico {
+        si este.mira() != signo { devolver falso }
+        este.i += 1
+        devolver verdadero
+    }
+    función blancos() {
+        mientras este.queda() y " \n\t".contiene(este.mira()) { este.i += 1 }
+    }
+    función mal(motivo: Texto): Texto { devolver "En «{este.texto}», {motivo}" }
+    función exige(signo: Texto) {
+        este.blancos()
+        si no este.toma(signo) { lanzar este.mal("falta cerrar con «{signo}»") }
+    }
+    función palabra(): Texto {
+        constante desde = este.i
+        mientras este.queda() y no SIGNOS.contiene(este.mira()) { este.i += 1 }
+        devolver si este.i == desde entonces "" sino este.texto.parte(desde, este.i)
+    }
+    función número(si_falta: Número? = nulo): Número {
+        constante p = este.palabra()
+        si p == "" y si_falta != nulo { devolver si_falta }
+        constante n = como_número(p)
+        si p == "" o n == nulo { lanzar este.mal("esperaba un número en lugar de «{si p == "" entonces este.mira() sino p}»") }
+        devolver n
+    }
+
+    // a b, c d: varias sucesiones a la vez.
+    función capas(junta: (Lista<(Número, Patrón<Cualquiera>)>) => Patrón<Cualquiera>): Patrón<Cualquiera> {
+        constante r = [junta(este.pasos())]
+        mientras este.toma(",") { r.agregar(junta(este.pasos())) }
+        devolver si r.longitud() == 1 entonces r[0] sino apilar(r)
+    }
+    función pasos(): Lista<(Número, Patrón<Cualquiera>)> {
+        constante r: Lista<(Número, Patrón<Cualquiera>)> = []
+        mientras verdadero {
+            este.blancos()
+            si no este.queda() o "]>),".contiene(este.mira()) { romper }
+            variable p: Patrón<Cualquiera> = silencio()
+            si este.toma("[") {
+                p = este.capas(en_sucesión)
+                este.exige("]")
+            } sino si este.toma("<") {
+                p = este.capas(por_turnos)
+                este.exige(">")
+            } sino {
+                constante palabra = este.palabra()
+                según palabra {
+                    "" => lanzar este.mal("no hay nada delante de «{este.mira()}»")
+                    "~", "-", "·" => {}
+                    "_" => {
+                        si r.está_vacía() { lanzar este.mal("no hay nada que alargar con «_»") }
+                        constante (peso, último) = r.quitar(r.longitud() - 1)
+                        r.agregar((peso + 1, último))
+                        continuar
+                    }
+                    sino => p = puro(valor_de(palabra))
+                }
+            }
+            variable peso = 1
+            variable veces = 1
+            mientras verdadero {
+                constante aquí = este.i
+                si este.toma("*") { p = p.rápido(este.número()) }
+                sino si este.toma("/") { p = p.lento(este.número()) }
+                sino si este.toma("!") { veces = este.número(2) }
+                sino si este.toma("@") { peso = este.número() }
+                // Con la posición como variante, cada «?» tiene su propio azar.
+                sino si este.toma("?") { p = p.aclarado(este.número(0.5), aquí) }
+                sino si este.toma("(") { p = este.euclides(p) }
+                sino { romper }
+            }
+            repetir veces { r.agregar((peso, p)) }
+        }
+        devolver r
+    }
+    función euclides(p: Patrón<Cualquiera>): Patrón<Cualquiera> {
+        constante ns: Lista<Número> = []
+        repetir 3 veces {
+            este.blancos()
+            ns.agregar(este.número())
+            este.blancos()
+            si no este.toma(",") { romper }
+        }
+        si ns.longitud() < 2 { lanzar este.mal("un ritmo se escribe (golpes,pasos) o (golpes,pasos,girar)") }
+        este.exige(")")
+        devolver p.euclides(ns[0], ns[1], si ns.longitud() > 2 entonces ns[2] sino 0)
+    }
+}
+
+// Lee un patrón escrito en un texto: "bombo [caja caja] ~ <aro palmas>"
+exportar función notación(texto: Texto): Patrón<Cualquiera> {
+    constante l = Lector(texto)
+    constante p = l.capas(en_sucesión)
+    si l.queda() { lanzar l.mal("sobra «{l.mira()}»") }
+    devolver p
+}
+
+// ── Notas por su nombre ────────────────────────────
+
+constante GRADOS: Lista<(Texto, Número)> = [("do", 0), ("re", 2), ("mi", 4), ("fa", 5), ("sol", 7), ("la", 9), ("si", 11)]
+
+// "do4" es Do4. Sin número, la octava es la 4. «s» o «#» es sostenido y «b», bemol.
+exportar función nota_de(nombre: Texto): Número {
+    constante t = nombre.minúsculas()
+    constante mal = "«{nombre}» no es una nota como do4, fa4s o si3b"
+    para (grado, semitonos) en GRADOS {
+        si no t.empieza_con(grado) { continuar }
+        variable n = semitonos
+        variable octava = 4
+        para signo en t.parte(grado.longitud()) {
+            según signo {
+                "s", "#" => n += 1
+                "b" => n -= 1
+                sino => octava = como_número(signo) ?? -1
+            }
+            si octava < 0 { lanzar mal }
+        }
+        devolver (octava + 1) * 12 + n
+    }
+    lanzar mal
+}
+función tono_de(x: Cualquiera): Número {
+    constante t = como_texto(x)
+    si t != nulo { devolver como_número(t) ?? nota_de(t) }
+    constante n: Número = x
+    devolver n
+}
+
+// Convierte en patrón un valor, una lista (que puede tener otras dentro) o un texto con la notación breve.
+// Un patrón lo deja como está, y un nulo es un hueco.
 exportar función a_patrón(x: Cualquiera): Patrón<Cualquiera> {
     según x {
         nulo => devolver silencio()
         Patrón => devolver x
         sino => {
+            constante texto = como_texto(x)
+            si texto != nulo { devolver notación(texto) }
             variable dentro: Lista<Cualquiera>? = nulo
             intentar {
                 constante l: Lista<Cualquiera> = x
@@ -321,16 +494,32 @@ exportar función a_patrón(x: Cualquiera): Patrón<Cualquiera> {
     }
 }
 exportar función notas(tonos: Cualquiera): Patrón<Sonido> {
-    devolver a_patrón(tonos).con(t => {
-        constante tono: Número = t
-        devolver Sonido(tono: tono)
+    devolver a_patrón(tonos).con(t => Sonido(tono: tono_de(t)))
+}
+// Acordes: "la3:menor do4". Los tipos son los de acorde().
+exportar función acordes(nombres: Cualquiera): Patrón<Sonido> {
+    constante p = a_patrón(nombres)
+    devolver Patrón((a, b) => {
+        constante r: Lista<Evento<Sonido>> = []
+        para e en p.consultar(a, b) {
+            constante partes = Texto(e.valor).dividir(":")
+            constante tipo = si partes.longitud() > 1 entonces partes[1] sino "mayor"
+            para n en acorde(tono_de(partes[0]), tipo) { r.agregar(e.con_valor(Sonido(tono: n))) }
+        }
+        devolver r
+    })
+}
+// Los grados de una escala: 0 es su primera nota. Al pasarse por arriba o por abajo, cambia de octava.
+exportar función grados(números: Cualquiera, escala: Lista<Número>): Patrón<Sonido> {
+    constante n = escala.longitud() - 1
+    constante salto = escala[n] - escala[0]
+    devolver a_patrón(números).con(x => {
+        constante grado: Número = x
+        devolver Sonido(tono: escala.circular(grado - n * (grado / n).piso()) + salto * (grado / n).piso())
     })
 }
 exportar función golpes(muestras: Cualquiera): Patrón<Sonido> {
-    devolver a_patrón(muestras).con(m => {
-        constante muestra: Texto = m
-        devolver Sonido(muestra: muestra)
-    })
+    devolver a_patrón(muestras).con(m => Sonido(muestra: Texto(m)))
 }
 
 función cambiar(p: Patrón<Sonido>, x: Cualquiera, f: (Sonido, Cualquiera) => Nada): Patrón<Sonido> {

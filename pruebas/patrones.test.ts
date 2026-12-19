@@ -92,6 +92,10 @@ test("usar ñ/patrones y ñ/música a la vez no da conflictos", () => {
 });
 test("errores que se entienden, en tu línea", async () => {
   assert.deepEqual(await correr(`usar "ñ/patrones"\nmostrar(puro(1).rápido(0).eventos())`), ["! 2: La velocidad de un patrón tiene que ser mayor que 0"]);
-  assert.match((await correr(`usar "ñ/patrones"\nconstante p = notas(["x"])\nmostrar(p.eventos())`))[0], /Esperaba Número, pero el valor es Texto \("x"\)/);
+  assert.match((await correr(`usar "ñ/patrones"\nconstante p = notas(["x"])\nmostrar(p.eventos())`))[0], /^! 3: «x» no es una nota como do4/);
+  const e = escenario();
+  e.evaluar(`usar "ñ/patrones"\nsonar("a", notas("x"))`);
+  await e.hasta(0.1);
+  assert.match(e.fallos[0], /^a: «x» no es una nota/);
   assert.match(errores(`usar "ñ/patrones"\nmostrar(pasos_de(["a"]) + 1)\npasos_de([1]).sinte("bajo")`).join("\n"), /2: No se puede sumar Patrón<Texto> y Número.*\n3: «Patrón» no tiene «sinte»/);
 });

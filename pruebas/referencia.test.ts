@@ -66,7 +66,7 @@ completa("ñ/fechas", [...FECHAS.matchAll(/^(?:exportar (?:función|estructura)|
 
 completa("ñ/música", [...MUSICA.matchAll(/^(?:exportar función| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]));
 
-const INTERNAS = new Set(["empieza", "con_valor", "mover", "copia", "con_tiempo", "sorteado"]);
+const INTERNAS = new Set(["empieza", "con_valor", "mover", "copia", "con_tiempo", "sorteado", "queda", "mira", "toma", "blancos", "mal", "exige", "palabra", "número", "capas", "pasos"]);
 completa("ñ/patrones", [...PATRONES.matchAll(/^(?:exportar (?:función|constante|estructura)| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]).filter((n) => !INTERNAS.has(n)));
 
 test("están todas las palabras del lenguaje", () => {

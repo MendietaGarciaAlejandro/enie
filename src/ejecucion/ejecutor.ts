@@ -24,6 +24,8 @@ export function* ejecutarModulos($: Runtime, modulos: [string, CuerpoModulo][], 
 
 /** Convierte el código generado en funciones. Las líneas de los errores apuntan a `enie:///modulo`. */
 export function cargar(p: Programa): [string, CuerpoModulo][] {
+  // Entre el error y la línea de quien lo provocó puede haber muchas llamadas de una biblioteca.
+  Error.stackTraceLimit = Math.max(Error.stackTraceLimit ?? 0, 100);
   return p.modulos.map((m) => [
     m.id,
     (0, eval)(`(function* ($, $m) { "use strict";\n${m.codigo}\n})\n//# sourceURL=enie:///${encodeURIComponent(m.id).replace(/[()]/g, "_")}`) as CuerpoModulo,
@@ -35,5 +37,6 @@ export function localizar(e: unknown, p: Programa): { mensaje: string; modulo?: 
   const t = traducir(e);
   const l = lugar(t);
   const m = l && p.modulos.find((x) => encodeURIComponent(x.id).replace(/[()]/g, "_") === encodeURIComponent(l.modulo).replace(/[()]/g, "_"));
-  return m ? { mensaje: t.mensaje, modulo: m.id, linea: m.lineas[l!.linea - 2] } : { mensaje: t.mensaje };
+  // Una línea de una biblioteca no le dice nada a quien la usa.
+  return m && !m.id.startsWith("ñ/") ? { mensaje: t.mensaje, modulo: m.id, linea: m.lineas[l!.linea - 2] } : { mensaje: t.mensaje };
 }

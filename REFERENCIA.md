@@ -910,10 +910,13 @@ Incluye todo lo de `ñ/música`. Un `Patrón<T>` dice qué valores hay en cada m
 | Función | Qué da |
 |---|---|
 | `notas(x)`, `golpes(x)` | Un `Patrón<Sonido>` con notas o con muestras |
+| `acordes(x)` | Con acordes: `"la3:menor do4"` |
+| `grados(x, escala)` | Con los grados de una escala: 0 es su primera nota |
+| `notación(texto)` | Lo que diga el texto, con la [notación breve](#la-notación-breve) |
 | `pasos_de(lista)` | Los valores de la lista, repartidos en un ciclo |
 | `puro(valor)` | Un valor por ciclo |
 | `silencio()` | Nada |
-| `a_patrón(x)` | Convierte un valor o una lista, que puede tener otras dentro. `nulo` es un hueco |
+| `a_patrón(x)` | Convierte un valor, un texto con la notación breve o una lista, que puede tener otras dentro. `nulo` es un hueco |
 | `apilar(lista)` | Varios patrones a la vez |
 | `seguidos(lista)` | Varios, uno detrás de otro, en un ciclo |
 | `alternar(lista)` | Varios, uno en cada ciclo |
@@ -921,7 +924,37 @@ Incluye todo lo de `ñ/música`. Un `Patrón<T>` dice qué valores hay en cada m
 | `señal(f)` | Un valor que cambia sin parar; `f` recibe el tiempo en ciclos |
 | `onda_seno`, `onda_sierra`, `onda_triángulo`, `onda_azar` | Señales de 0 a 1 |
 
-`notas` y `golpes` aceptan lo mismo que `a_patrón`.
+`notas`, `golpes`, `acordes`, `grados` y los ajustes de un sonido aceptan lo mismo que `a_patrón`.
+
+#### La notación breve
+
+| Se escribe | Qué significa |
+|---|---|
+| `a b c` | Pasos iguales, repartidos en el ciclo |
+| `[a b]` | Comparten un hueco |
+| `~` o `-` | Silencio |
+| `a, b` | A la vez |
+| `<a b c>` | Uno en cada ciclo |
+| `a*2`, `a/2` | Más rápido, más lento |
+| `a!3` | Repetido en tres pasos. `a!` son dos |
+| `a@3`, `a _ _` | Ocupa tres pasos |
+| `a?`, `a?0.2` | A veces no suena: la mitad, o dos de cada diez |
+| `a(3,8)`, `a(3,8,2)` | Ritmo euclidiano: golpes, pasos y cuánto girarlo |
+
+Las notas se escriben por su nombre, como `do4`, `fa4s` o `si3b`; sin número, la octava es la 4. `nota_de("fa4s")` da su número. Con llaves se puede meter cualquier valor: `"{Do4} mi4"`.
+
+```enie
+usar "ñ/patrones"
+
+función ver(texto: Texto, ciclo: Número = 0) {
+    mostrar(notación(texto).eventos(ciclo).mapear((cuándo, _, valor) => "{cuándo}:{valor}").unir(" "))
+}
+ver("a [b c]") // → 0:a 0.5:b 0.75:c
+ver("a*2 <x y>", 1) // → 0:a 0.25:a 0.5:y
+ver("a _ _ b") // → 0:a 0.75:b
+ver("a(3,8)") // → 0:a 0.375:a 0.75:a
+mostrar(notas("do4 fa4s").eventos().mapear((_, _2, s) => s.tono)) // → [60, 66]
+```
 
 **Transformarlos**
 
