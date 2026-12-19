@@ -163,6 +163,8 @@ export function asignable(de: Tipo, a: Tipo): "si" | "comprobar" | "no" {
   if (a.c === "funcion" && de.c === "funcion") {
     if (de.params.length > a.params.length) return "no";
     if (de.params.some((p, i) => asignable(a.params[i], p) === "no")) return "no";
+    // Si se espera cualquier cosa, también vale no devolver nada: es nulo.
+    if (de.retorno.c === "nada" && a.retorno.c === "cualquiera") return "si";
     return a.retorno.c === "nada" || asignable(de.retorno, a.retorno) !== "no" ? "si" : "no";
   }
   return "no";

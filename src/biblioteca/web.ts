@@ -1,6 +1,7 @@
 import type { Biblioteca } from "../ejecucion/ejecutor.ts";
 import { ErrorEjecucion } from "../ejecucion/errores.ts";
 import { Hilo, vigilado } from "../ejecucion/hilos.ts";
+import { aJson, deJson } from "./red.ts";
 import type { Runtime } from "../ejecucion/runtime.ts";
 
 /**
@@ -224,9 +225,6 @@ función guardado(nombre: Texto): Cualquiera
       };
       const entrada = (type: string, mas: Record<string, string> = {}) => { const n = nuevo("input"); Object.assign(n.atributos, { type }, mas); return n; };
 
-      /** De JSON a valores de Ñ: los objetos son mapas, que luego se adaptan al tipo que se pida. */
-      const deJson = (v: unknown): unknown => (Array.isArray(v) ? v.map(deJson) : v && typeof v === "object" ? $.mapa(Object.entries(v).map(([k, x]) => [k, deJson(x)] as const)) : v);
-
       return {
         pagina(titulo: string, b: unknown) {
           document.title = titulo;
@@ -285,11 +283,11 @@ función guardado(nombre: Texto): Cualquiera
         guardar(nombre: string, valor: unknown) {
           try {
             if (valor == null) localStorage.removeItem(`enie:${nombre}`);
-            else localStorage.setItem(`enie:${nombre}`, JSON.stringify(valor, (_, x) => (x instanceof $.Decimal ? x.toString() : x)));
+            else localStorage.setItem(`enie:${nombre}`, aJson($, valor));
           } catch { throw new ErrorEjecucion("Este navegador no deja guardar, o no queda sitio"); }
           return null;
         },
-        guardado(nombre: string) { try { return deJson(JSON.parse(localStorage.getItem(`enie:${nombre}`) ?? "null")); } catch { return null; } },
+        guardado(nombre: string) { try { return deJson($, localStorage.getItem(`enie:${nombre}`) ?? "null"); } catch { return null; } },
       };
     },
   };

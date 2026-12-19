@@ -100,7 +100,7 @@ ipcRenderer.on("orden", (_, orden: string, dato?: string) => ORDENES[orden](dato
 
 iniciar({
   bibliotecas: { "ñ/archivos": archivos, "ñ/datos": datos, "ñ/motor_osc": crearOsc(() => motor) },
-  ausentes: { "ñ/web": "Es para páginas: se abren con la orden «enie web»" },
+  ausentes: { "ñ/servidor": "Los servidores se ejecutan con la orden «enie»", "ñ/web": "Es para páginas: se abren con la orden «enie web»" },
   leer: (id) => (existsSync(id) ? leer(id) : undefined),
   resolver(_, r) {
     const completa = resolve(_ === SIN_NOMBRE ? homedir() : dirname(_), r);

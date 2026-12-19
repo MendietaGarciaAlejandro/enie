@@ -1,8 +1,11 @@
+import { dirname } from "node:path";
 import { matematicas, tiempo } from "./biblioteca/comun.ts";
 import { crearMidi, type PuertoMidi } from "./biblioteca/midi.ts";
 import { crearMusica, MotorMusical, MUESTRAS, NOTAS, type Efecto } from "./biblioteca/musica.ts";
 import { crearOsc } from "./biblioteca/osc.ts";
 import { crearPruebas, type Prueba } from "./biblioteca/pruebas.ts";
+import { crearServidor, type EntornoServidor } from "./biblioteca/http.ts";
+import { red } from "./biblioteca/red.ts";
 import { crearWeb } from "./biblioteca/web.ts";
 import { archivos, datos } from "./biblioteca/servidor.ts";
 import { ejecutarModulos, type Biblioteca, type CuerpoModulo } from "./ejecucion/ejecutor.ts";
@@ -44,8 +47,12 @@ const puerto: PuertoMidi = {
 /** Las pruebas del último programa. Al ejecutarlo sin más, se quedan aquí sin pasar. */
 export const pruebas: Prueba[] = [];
 
+/** Un programa compilado cuenta las rutas desde su propia carpeta; la orden «enie» pone aquí la del programa. */
+export const servidor: EntornoServidor = { carpeta: dirname(process.argv[1] ?? "."), fallar: (e) => alFallar(e) };
+
 export const BIBLIOTECAS: Record<string, Biblioteca> = {
   "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/archivos": archivos, "ñ/datos": datos, "ñ/motor": crearMusica(obtenerMotor), "ñ/motor_midi": crearMidi(obtenerMotor, puerto), "ñ/motor_osc": crearOsc(obtenerMotor),
+  "ñ/red": red, "ñ/servidor": crearServidor(() => servidor),
   "ñ/web": crearWeb({ fallar: (e) => alFallar(e) }),
   "ñ/pruebas": crearPruebas((p) => pruebas.push(p)),
 };

@@ -1,0 +1,28 @@
+// Una pizarra compartida: quien abra la página ve lo que escriben los demás.
+// Para probarla: node src/cli.ts ejemplos/pizarra/servidor.enie
+usar "ñ/servidor"
+usar "ñ/datos"
+usar "./nota"
+
+constante bd = abrir("pizarra.db")
+bd.ejecutar("CREATE TABLE IF NOT EXISTS notas (id INTEGER PRIMARY KEY, autor TEXT, contenido TEXT, importante INTEGER)")
+
+función todas(): Lista<Nota> { devolver bd.consultar("SELECT * FROM notas ORDER BY id DESC LIMIT 100") }
+
+atender("GET /notas") { _ => devolver todas() }
+
+atender("POST /notas") { p =>
+    constante n: Nueva = p.datos()
+    si n.contenido.recortar() == "" { devolver rechazar(400, "La nota está vacía") }
+    si n.contenido.longitud() > 500 { devolver rechazar(400, "La nota es demasiado larga") }
+    bd.ejecutar("INSERT INTO notas (autor, contenido, importante) VALUES ({n.autor}, {n.contenido.recortar()}, {n.importante})")
+    devolver todas()
+}
+
+atender("DELETE /notas/:id") { p =>
+    constante borradas = bd.ejecutar("DELETE FROM notas WHERE id = {Número(p.parte("id"))}")
+    devolver si borradas == 0 entonces rechazar(404, "Esa nota ya no está") sino responder(todas())
+}
+
+servir_página("/", "pagina.enie")
+escuchar(8080)

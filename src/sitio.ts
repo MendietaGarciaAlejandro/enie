@@ -10,7 +10,7 @@ import type { Programa } from "./nucleo/compilador.ts";
 /** Lo que no hay en un navegador. */
 const SOLO_FUERA = "No se puede usar en una página";
 export const AUSENTES_WEB: Record<string, string> = {
-  "ñ/archivos": SOLO_FUERA, "ñ/datos": SOLO_FUERA, "ñ/osc": SOLO_FUERA, "ñ/pruebas": "Las pruebas se pasan con «enie probar»",
+  "ñ/archivos": SOLO_FUERA, "ñ/datos": SOLO_FUERA, "ñ/osc": SOLO_FUERA, "ñ/servidor": SOLO_FUERA, "ñ/pruebas": "Las pruebas se pasan con «enie probar»",
   "ñ/musica": "La música todavía no funciona en las páginas", "ñ/patrones": "La música todavía no funciona en las páginas", "ñ/midi": "La música todavía no funciona en las páginas",
 };
 
@@ -27,16 +27,16 @@ ${dentro}
 </body>
 </html>
 `;
-const PAGINA = html('<script src="app.js"></script>');
+const pagina = (app: string) => html(`<script src="${app}"></script>`);
 /** Recarga la página cuando cambia el programa. */
 const RECARGAR = `new EventSource("/cambios").onmessage = () => location.reload();`;
 
-async function empaquetar(p: Programa, desarrollo: boolean): Promise<string> {
+async function empaquetar(p: Programa, desarrollo: boolean, recargar = desarrollo): Promise<string> {
   const externos = p.externos.filter((x) => x !== "js"), aqui = fileURLToPath(new URL(".", import.meta.url));
   const importar = externos.map((x, i) => `import * as x${i} from ${JSON.stringify(x.slice(3))};`).join("\n"), suyos = `{ ${externos.map((x, i) => `${JSON.stringify(x)}: x${i}`).join(", ")} }`;
   const codigo = desarrollo
     // Como texto, para que un error pueda decir en qué línea de Ñ está.
-    ? `import { cargar } from ${JSON.stringify(join(aqui, "ejecucion/ejecutor.ts"))};\nconst p = ${JSON.stringify(p)};\niniciarWeb(cargar(p), ${suyos}, p);\n${RECARGAR}`
+    ? `import { cargar } from ${JSON.stringify(join(aqui, "ejecucion/ejecutor.ts"))};\nconst p = ${JSON.stringify(p)};\niniciarWeb(cargar(p), ${suyos}, p);\n${recargar ? RECARGAR : ""}`
     : `iniciarWeb([${p.modulos.map((m) => `[${JSON.stringify(m.id)}, function* ($, $m) {\n${m.codigo}\n}]`).join(",\n")}], ${suyos});`;
   const r = await build({
     stdin: { contents: `import { iniciarWeb } from ${JSON.stringify(join(aqui, "navegador.ts"))};\n${importar}\n${codigo}`, resolveDir: dirname(p.entrada), loader: "js" },
@@ -49,7 +49,7 @@ async function empaquetar(p: Programa, desarrollo: boolean): Promise<string> {
 export async function crearSitio(p: Programa, carpeta: string): Promise<void> {
   const app = await empaquetar(sinRutas(p), false);
   mkdirSync(carpeta, { recursive: true });
-  writeFileSync(join(carpeta, "index.html"), PAGINA);
+  writeFileSync(join(carpeta, "index.html"), pagina("app.js"));
   writeFileSync(join(carpeta, "app.js"), app);
 }
 /** Lo publicado no debe contar en qué carpetas de este equipo estaba el programa. */
@@ -59,16 +59,20 @@ function sinRutas(p: Programa): Programa {
   return { ...p, modulos: p.modulos.map((m) => ({ ...m, id: nombres.get(m.id) ?? m.id, codigo: cambiar(m.codigo) })) };
 }
 
+export type Compilar = () => { programa?: Programa; errores?: string };
+/** La página lista para enseñarla, o una que cuenta los errores que tiene. */
+export async function prepararPagina(compilar: Compilar, app: string, recargar: boolean): Promise<{ html: string; js: string }> {
+  const fallo = (s: string) => ({ html: html(`<pre id="enie-error" role="alert" style="white-space:pre-wrap;font:1rem/1.5 ui-monospace,monospace">${escapar(s)}</pre>${recargar ? `<script>${RECARGAR}</script>` : ""}`), js: "" });
+  const { programa, errores } = compilar();
+  if (!programa) return fallo(errores!);
+  try { return { html: pagina(app), js: await empaquetar(programa, true, recargar) }; } catch (e) { return fallo(`No se ha podido crear la página: ${(e as Error).message}`); }
+}
+
 /** Sirve la página en este equipo y la recarga al guardar. `errores` son los de compilación, ya escritos para leer. */
-export async function servirSitio(compilar: () => { programa?: Programa; errores?: string }, carpeta: string, puerto: number): Promise<{ servidor: Server; puerto: number }> {
+export async function servirSitio(compilar: Compilar, carpeta: string, puerto: number): Promise<{ servidor: Server; puerto: number }> {
   const abiertas = new Set<ServerResponse>();
-  let app: Promise<{ html: string; js: string }> | undefined;
-  const preparar = async () => {
-    const fallo = (s: string) => ({ html: html(`<pre id="enie-error" role="alert" style="white-space:pre-wrap;font:1rem/1.5 ui-monospace,monospace">${escapar(s)}</pre><script>${RECARGAR}</script>`), js: "" });
-    const { programa, errores } = compilar();
-    if (!programa) return fallo(errores!);
-    try { return { html: PAGINA, js: await empaquetar(programa, true) }; } catch (e) { return fallo(`No se ha podido crear la página: ${(e as Error).message}`); }
-  };
+  let app: ReturnType<typeof prepararPagina> | undefined;
+  const preparar = () => prepararPagina(compilar, "app.js", true);
   const servidor = createServer(async (pet, res) => {
     // Solo se atiende a este equipo por su nombre: así otra página abierta en el navegador no puede hacerse pasar por esta.
     if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(pet.headers.host ?? "")) { res.writeHead(403).end(); return; }

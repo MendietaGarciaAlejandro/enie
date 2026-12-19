@@ -171,6 +171,30 @@ test("los errores se ven en la página con su línea, y al guardar se recarga", 
   await s.parar();
 });
 
+test("una página y su servidor, en Ñ los dos", { timeout: 60_000 }, async () => {
+  cpSync(join(raiz, "ejemplos/pizarra"), join(dir, "pizarra"), { recursive: true });
+  const programa = join(dir, "pizarra/servidor.enie");
+  writeFileSync(programa, readFileSync(programa, "utf8").replace("escuchar(8080)", "escuchar(0)"));
+  const s = enie("pizarra/servidor.enie");
+  for (const t = Date.now(); !/http:\/\/localhost:\d+/.test(s.salida());) { if (Date.now() - t > 20_000) throw new Error(s.salida()); await new Promise((r) => setTimeout(r, 10)); }
+  const url = /http:\/\/localhost:\d+/.exec(s.salida())![0];
+  await ir(url);
+  assert.deepEqual(await ev(`
+    await hasta(() => boton("Publicar"), "que se vea");
+    const r = {};
+    escribir("Tu nombre", "Ana"); escribir("Nota", "Ensayo el martes"); campo("Es importante").click(); await ya();
+    boton("Publicar").click(); await hasta(() => $$(".nota").length === 1, "que se publique");
+    r.nota = [$$(".nota p")[0].textContent, $$(".nota small")[0].textContent, $$(".importante").length, campo("Nota").value, campo("Es importante").checked];
+    escribir("Nota", "x".repeat(501)); await ya(); boton("Publicar").click(); await hasta(() => $$(".aviso").length, "que avise"); r.aviso = $$(".aviso")[0].textContent;
+    // Lo que escribe otra persona aparece solo.
+    await fetch("/notas", { method: "POST", body: JSON.stringify({ autor: "Luis", contenido: "Yo no puedo" }) });
+    await hasta(() => $$(".nota").length === 2, "que llegue la otra nota"); r.otra = $$(".nota small")[0].textContent;
+    boton("Borrar la nota de Luis").click(); await hasta(() => $$(".nota").length === 1, "que se borre");
+    return r;`), { nota: ["Ensayo el martes", "Ana", 1, "", false], aviso: "La nota es demasiado larga", otra: "Luis" });
+  s.p.kill("SIGKILL");
+  await s.fin;
+});
+
 test("creada para publicar, funciona sin Ñ y no cuenta de dónde sale", { timeout: 60_000 }, async () => {
   writeFileSync(join(dir, "datos.enie"), "exportar función saludo(a: Texto): Texto { devolver \"Hola, {a}\" }\n");
   writeFileSync(join(dir, "publicar.enie"), 'usar "ñ/web"\nusar "./datos"\nusar "ñ/matemáticas" como mate\npágina("Pública") { párrafo("{saludo("Ana")} {mate.raíz(9)}") }\n');

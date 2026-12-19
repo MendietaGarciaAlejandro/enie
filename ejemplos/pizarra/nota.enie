@@ -1,0 +1,13 @@
+// Lo que comparten el servidor y la página: así los dos hablan de lo mismo.
+exportar estructura Nueva {
+    autor: Texto
+    contenido: Texto
+    importante: Lógico = falso
+}
+
+exportar estructura Nota {
+    id: Número
+    autor: Texto
+    contenido: Texto
+    importante: Lógico
+}

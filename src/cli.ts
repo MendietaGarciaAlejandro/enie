@@ -8,8 +8,8 @@ import { dibujarError, ErroresCompilacion, ErrorEnie } from "./nucleo/errores.ts
 import { formatear } from "./nucleo/formateador.ts";
 import { correrPruebas } from "./biblioteca/pruebas.ts";
 import { cargar, localizar } from "./ejecucion/ejecutor.ts";
-import { AUSENTES_WEB, crearSitio, servirSitio } from "./sitio.ts";
-import { BIBLIOTECAS, iniciar, pruebas } from "./terminal.ts";
+import { AUSENTES_WEB, crearSitio, prepararPagina, servirSitio, type Compilar } from "./sitio.ts";
+import { BIBLIOTECAS, iniciar, pruebas, servidor } from "./terminal.ts";
 
 const AYUDA = `Ñ 0.1
 
@@ -45,6 +45,7 @@ function mostrarFallo(e: unknown, p: Programa, donde = "") {
 }
 
 async function ejecutar(p: Programa, alAcabar?: () => Promise<void>) {
+  servidor.carpeta = dirname(p.entrada);
   const cargarModulo = createRequire(p.entrada);
   const externos: Record<string, unknown> = {};
   for (const x of p.externos) {
@@ -113,18 +114,25 @@ async function probar(ruta: string) {
   console.log(`\n${mal ? `${mal} mal, ` : ""}${bien} bien`);
 }
 
+const entornoWeb: Entorno = { ...entorno, firmas: Object.fromEntries(Object.entries(entorno.firmas).filter(([n]) => !AUSENTES_WEB[n] && !n.startsWith("ñ/motor"))), ausentes: AUSENTES_WEB };
+const compilarWeb = (entrada: string): Compilar => () => {
+  try { return { programa: compilar(entrada, entornoWeb, { vigilar: true }) }; } catch (e) {
+    if (!(e instanceof ErroresCompilacion)) throw e;
+    return { errores: e.errores.map((x) => { x.modulo = nombre(x.modulo); return dibujarError(x, fuente(resolve(x.modulo))); }).join("\n\n") };
+  }
+};
+servidor.pagina = async (programa, app) => {
+  const r = conExtension(programa);
+  if (!existsSync(r)) throw new Error(`No encuentro la página ${nombre(r)}`);
+  return prepararPagina(compilarWeb(r), app, false);
+};
+
 async function web(entrada: string, carpeta?: string) {
-  const suyo: Entorno = { ...entorno, firmas: Object.fromEntries(Object.entries(entorno.firmas).filter(([n]) => !AUSENTES_WEB[n] && !n.startsWith("ñ/motor"))), ausentes: AUSENTES_WEB };
   if (carpeta !== undefined) {
-    try { await crearSitio(compilar(entrada, suyo), resolve(carpeta)); console.log(`Página creada en ${nombre(resolve(carpeta))}`); } catch (e) { mostrarErrores(e); }
+    try { await crearSitio(compilar(entrada, entornoWeb), resolve(carpeta)); console.log(`Página creada en ${nombre(resolve(carpeta))}`); } catch (e) { mostrarErrores(e); }
     return;
   }
-  const { puerto } = await servirSitio(() => {
-    try { return { programa: compilar(entrada, suyo, { vigilar: true }) }; } catch (e) {
-      if (!(e instanceof ErroresCompilacion)) throw e;
-      return { errores: e.errores.map((x) => { x.modulo = nombre(x.modulo); return dibujarError(x, fuente(resolve(x.modulo))); }).join("\n\n") };
-    }
-  }, dirname(entrada), Number(process.env.PORT ?? 4300));
+  const { puerto } = await servirSitio(compilarWeb(entrada), dirname(entrada), Number(process.env.PORT ?? 4300));
   console.log(`${nombre(entrada)}: http://localhost:${puerto}\nSe recarga al guardar. Para terminar, Ctrl + C`);
 }
 

@@ -1,0 +1,57 @@
+// La página de la pizarra. La enseña servidor.enie.
+usar "ñ/web"
+usar "ñ/red"
+usar "ñ/tiempo"
+usar "./nota"
+
+variable notas: Lista<Nota> = []
+variable autor: Texto = guardado("autor") ?? ""
+variable contenido = ""
+variable importante = falso
+variable aviso = ""
+
+// Lo que puede fallar al hablar con el servidor se cuenta en la página.
+función intentándolo(bloque: () => Nada) {
+    aviso = ""
+    intentar { bloque() } capturar e { aviso = e.mensaje }
+}
+
+función publicar() {
+    intentándolo {
+        notas = pedir("/notas", "POST", Nueva(autor, contenido, importante))
+        contenido = ""
+        importante = falso
+        guardar("autor", autor)
+    }
+}
+
+estilos(".nota", { padding: "0.6rem 0.9rem", border_left: "4px solid #8886" })
+estilos(".importante", { border_color: "crimson" })
+estilos(".aviso", { color: "crimson" })
+
+página("Pizarra") {
+    título("Pizarra")
+    campo("Tu nombre", autor) { x => autor = x }
+    campo_largo("Nota", contenido) { x => contenido = x }
+    casilla("Es importante", importante) { x => importante = x }
+    botón("Publicar") { publicar() }.desactivado(contenido.recortar() == "")
+    si aviso != "" { párrafo(aviso).clase("aviso").atributo("role", "alert") }
+
+    para n en notas {
+        columna {
+            párrafo(n.contenido)
+            fila {
+                elemento("small", si n.autor == "" entonces "Sin firma" sino n.autor)
+                botón("Borrar") {
+                    intentándolo { notas = pedir("/notas/{n.id}", "DELETE") }
+                }.ayuda("Borrar la nota de {n.autor}")
+            }
+        }.clase("nota").clase("importante", n.importante).clave(n.id)
+    }
+}
+
+// Cada dos segundos, lo que hayan escrito los demás.
+mientras verdadero {
+    intentándolo { notas = pedir("/notas") }
+    dormir(2)
+}

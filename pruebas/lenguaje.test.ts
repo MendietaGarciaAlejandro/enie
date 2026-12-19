@@ -107,3 +107,9 @@ constante c = Caja(verdadero)
 si c.llena { mostrar("sí") }
 para x en [c].filtrar(x => x.llena) { mostrar(x.llena) }`), ["1", "2", "x", "x", "sí", "verdadero"]);
 });
+
+test("donde se espera una función que devuelva cualquier cosa, vale una que no devuelve nada", async () => {
+  const f = "función con(b: (Número) => Cualquiera) { mostrar(b(1)) }\n";
+  assert.deepEqual(await correr(f + "con { n => mostrar(n) }\ncon { n => devolver { a: n } }\ncon { _ => }"), ["1", "nulo", "{ a: 1 }", "nulo"]);
+  assert.equal(errores("función con(b: (Número) => Número) { mostrar(b(1)) }\ncon { n => mostrar(n) }").length, 1);
+});

@@ -547,6 +547,34 @@ node src/cli.ts web ejemplos/tareas.enie sitio      la crea en una carpeta, para
 
 Mientras la haces, los errores se ven en la propia página, con su línea. Todos los elementos están en la [referencia](REFERENCIA.md#ñweb), y [tareas.enie](ejemplos/tareas.enie) es una aplicación completa.
 
+### Servidores
+
+`usar "ñ/servidor"` hace un programa que atiende peticiones, y `usar "ñ/red"`, en una página o en la terminal, las hace con `pedir`:
+
+```
+usar "ñ/servidor"
+usar "ñ/datos"
+
+constante bd = abrir("tareas.db")
+
+atender("GET /tareas") { _ => devolver bd.consultar("SELECT * FROM tareas") }
+atender("POST /tareas") { p =>
+    constante t: Tarea = p.datos()
+    si t.nombre == "" { devolver rechazar(400, "Falta el nombre") }
+    bd.ejecutar("INSERT INTO tareas (nombre) VALUES ({t.nombre})")
+}
+servir_página("/", "pagina.enie")
+escuchar(8080)
+```
+
+Lo que devuelve el bloque es la respuesta. En la página, `constante ts: Lista<Tarea> = pedir("/tareas")` la recibe con su tipo. El servidor y la página pueden usar el mismo archivo para las estructuras que comparten, como en la [pizarra](ejemplos/pizarra/servidor.enie), que se prueba con:
+
+```
+node src/cli.ts ejemplos/pizarra/servidor.enie
+```
+
+Solo atiende a tu equipo; a toda la red, con `escuchar(8080, red: verdadero)`. No comprueba quién es cada uno ni cifra lo que se manda: para abrirlo a internet hace falta ponerle delante algo que lo haga.
+
 ## Publicar una versión
 
 GitHub pasa las pruebas en Windows, Mac y Linux con cada cambio que se sube. Para publicar, cambia `version` en `package.json`, guarda el commit y sube una etiqueta con el mismo número:

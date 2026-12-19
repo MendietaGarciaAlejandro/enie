@@ -4,6 +4,7 @@ import { crearMusica, MotorMusical } from "../src/biblioteca/musica.ts";
 import { correrPruebas, crearPruebas, type Prueba } from "../src/biblioteca/pruebas.ts";
 import { cargar, ejecutarModulos, localizar, type Biblioteca } from "../src/ejecucion/ejecutor.ts";
 import { Hilo } from "../src/ejecucion/hilos.ts";
+import { red } from "../src/biblioteca/red.ts";
 import { crearRuntime } from "../src/ejecucion/runtime.ts";
 import { compilar, type Programa } from "../src/nucleo/compilador.ts";
 import { ErroresCompilacion, ErrorEnie } from "../src/nucleo/errores.ts";
@@ -135,7 +136,7 @@ let programa: Programa | undefined, suelto: Hilo | undefined;
 let pruebas: Prueba[] = [];
 const comunes: Record<string, Biblioteca> = {
   "ñ/pruebas": crearPruebas((x) => pruebas.push(x)),
-  "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/motor": crearMusica(() => motor), "ñ/motor_midi": crearMidi(() => motor, puerto) };
+  "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/red": red, "ñ/motor": crearMusica(() => motor), "ñ/motor_midi": crearMidi(() => motor, puerto) };
 
 /** Un reloj aparte, porque el navegador frena los temporizadores de las pestañas ocultas. */
 function arrancarReloj(tic: () => void) {

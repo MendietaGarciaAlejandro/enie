@@ -1088,6 +1088,30 @@ Todo lo que se pone en la página es un `Elemento`, con estos métodos, que se e
 | `al(suceso) { s => … }` | Cualquier suceso del navegador. El `Suceso` tiene `tecla`, `x`, `y` y `valor` |
 | `clave(valor)` | En una lista que cambia de orden, dice cuál es cuál |
 
+### ñ/red
+
+| Función | Qué hace |
+|---|---|
+| `pedir(dirección, método = "GET", datos = nulo, cabeceras = nulo)` | Pide algo a un servidor y espera su respuesta. El JSON llega como listas, mapas y números, que se adaptan al tipo que se ponga; lo demás, como texto. Si el servidor contesta con un error, falla con su motivo |
+
+Funciona en las páginas, en la terminal y en el editor.
+
+### ñ/servidor
+
+No está en las páginas ni en el editor. Se explica en el [README](README.md#servidores).
+
+| Función | Qué hace |
+|---|---|
+| `atender("GET /ruta/:nombre") { p => … }` | Qué hacer con una petición `GET`, `POST`, `PUT`, `PATCH` o `DELETE`. Se contesta lo que devuelva el bloque: un texto tal cual, lo demás en JSON |
+| `responder(contenido, estado = 200, tipo = nulo, cabeceras = nulo)` | Una `Respuesta` a medida |
+| `rechazar(estado, motivo)` | Contesta con un error: `devolver rechazar(404, "No existe")` |
+| `redirigir(dirección)` | Manda a otra dirección |
+| `servir_página(ruta, programa)` | Una página hecha con `ñ/web`. Solo con la orden `enie`; en un programa compilado, usa `servir_carpeta` |
+| `servir_carpeta(ruta, carpeta)` | Los archivos de una carpeta, menos los que empiezan por un punto |
+| `escuchar(puerto = 8080, red = falso)` | Empieza a atender. Con `red`, también a otros equipos |
+
+La `Petición` tiene `método`, `ruta`, `consulta` (lo que va tras `?`), `cabeceras` y `cuerpo`, y estos métodos: `parte(nombre)`, el trozo de la ruta que se llama así, y `datos()`, lo que se ha mandado en JSON. Las rutas de los archivos se cuentan desde la carpeta del programa.
+
 ## Palabras del lenguaje
 
 No pueden ser nombres de variables ni de funciones:

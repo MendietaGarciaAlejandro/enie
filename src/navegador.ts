@@ -1,4 +1,5 @@
 import { matematicas, tiempo } from "./biblioteca/comun.ts";
+import { red } from "./biblioteca/red.ts";
 import { crearWeb } from "./biblioteca/web.ts";
 import { ejecutarModulos, localizar, type Biblioteca, type CuerpoModulo } from "./ejecucion/ejecutor.ts";
 import { Hilo } from "./ejecucion/hilos.ts";
@@ -26,7 +27,7 @@ function mostrarFallo(e: unknown, p?: Programa) {
 /** Con `programa`, se está desarrollando: los errores se ven en la página. */
 export async function iniciarWeb(modulos: [string, CuerpoModulo][], externos: Record<string, unknown>, programa?: Programa): Promise<void> {
   const fallar = (e: unknown) => mostrarFallo(e, programa);
-  const bibliotecas: Record<string, Biblioteca> = { "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/web": crearWeb({ fallar, bien: () => aviso?.remove() }) };
+  const bibliotecas: Record<string, Biblioteca> = { "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/red": red, "ñ/web": crearWeb({ fallar, bien: () => aviso?.remove() }) };
   const $ = crearRuntime({ escribir: (l) => console.log(l), fallar });
   try { await new Hilo(ejecutarModulos($, modulos, bibliotecas, { ...externos, js: globalThis })).iniciar().fin; } catch (e) { fallar(e); }
 }

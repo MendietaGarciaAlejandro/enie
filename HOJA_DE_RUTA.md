@@ -99,7 +99,8 @@ De los dos proyectos se toman ideas, no código: Strudel usa la licencia AGPL, q
 
 - [x] `ñ/web`: páginas con botones, campos y listas, escritas enteras en Ñ
 - [ ] Música dentro de las páginas
-- [ ] Servidores y peticiones a otros servicios
+- [x] Servidores y peticiones a otros servicios
+- [ ] Usuarios y contraseñas en los servidores
 - [ ] `ñ/datos` con PostgreSQL y MySQL
 - [x] Compilar un proyecto de Ñ como página web
 - [ ] Compilarlo como app
