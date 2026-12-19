@@ -100,6 +100,13 @@ test("trozos de una muestra: en otro orden, encajados y troceados", async () => 
   assert.deepEqual(await suena(`sonar("a", golpes("bombo").encajado().subir(12))`, 1), ["0 bombo x2 estirada 8"]);
   assert.deepEqual(await suena(`sonar("a", golpes("bombo").troceado(2))`, 1.05), ["0 bombo 0-0.5", "1 bombo 0.5-1"]);
 });
+test("los efectos de un patrón admiten los mismos ajustes, y el último puesto queda por fuera", async () => {
+  const e = escenario();
+  e.evaluar(`usar "ñ/patrones"\nsonar("a", notas("do4 mi4").efecto("puerta", "0.2 0.8", ancho: 0.3, pulsos: 1).efecto("eco", corte: 900))`);
+  await e.hasta(1.05);
+  assert.deepEqual(e.fallos, []);
+  assert.deepEqual(e.efectos.map((l) => l.map((x) => [x.nombre, x.cantidad, x.segundos, x.ancho, x.corte])), [0.2, 0.8].map((c) => [["eco", 0.5, 0.375, undefined, 900], ["puerta", c, 0.5, 0.3, null]]));
+});
 test("a los lados: el original por la izquierda y la copia por la derecha", async () => {
   const e = escenario();
   e.evaluar(`usar "ñ/patrones"\nsonar("a", notas("do4").a_los_lados(p => p.subir(12)))`);

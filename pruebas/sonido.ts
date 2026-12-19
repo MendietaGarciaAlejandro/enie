@@ -94,6 +94,21 @@ test("cada efecto cambia el sonido", () => {
   }
 });
 
+test("cada ajuste propio de un efecto se nota", () => {
+  const vistos = leido.filter((m) => m.nombre.endsWith(" menos")).map((m) => m.nombre.slice(0, -6));
+  assert.equal(vistos.length, 12);
+  for (const n of vistos) {
+    const a = de(`${n} menos`), b = de(`${n} más`);
+    const d = Math.abs(db(b.volumen, a.volumen)) + Math.abs(db(b.brillo, a.brillo)) + Math.abs(db(b.pico, a.pico));
+    assert.ok(d > 0.5, `${n} casi no se nota (${d.toFixed(2)})`);
+    assert.ok(a.cola < 0.02 && b.cola < 0.02, `${n} no se apaga`);
+  }
+  // La puerta abierta el 90 % deja pasar unas nueve veces más energía que al 10 %.
+  const razon = (de("puerta ancho más").volumen / de("puerta ancho menos").volumen) ** 2;
+  assert.ok(razon > 5 && razon < 14, `la puerta: ${razon.toFixed(1)}`);
+});
+test("el eco que rebota se oye primero por la izquierda", () => assert.ok(de("ping fijo").izquierda > de("ping fijo").derecha * 5));
+
 test("los instrumentos grabados suenan afinados, se sostienen y se apagan", () => {
   const suya = de("triangulo").volumen;
   // El de fuerza floja suena una octava más grave que el fuerte: 110 Hz no es lo que se busca aquí.

@@ -87,6 +87,16 @@ en_vivo "ritmo" {
     tocar(platillo, 0.3, velocidad: -2)
     esperar(1)
 }
+
+// La puerta corta un acorde largo a ritmo, y cada efecto tiene sus propios ajustes.
+con_efecto("ping", 0.5, pulsos: 0.75, corte: 2500) {
+    en_vivo "acorde" {
+        con_efecto("puerta", 1, pulsos: 0.5, ancho: 0.35) {
+            nota(acorde(La3, "menor7"), 3.5, 0.3, "supersierra")
+            esperar(4)
+        }
+    }
+}
 `,
   "Banda": `// Una banda que se escucha: la batería marca los cambios y los demás la siguen.
 usar "ñ/música"

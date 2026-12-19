@@ -7,6 +7,8 @@ import { sinTildes } from "../nucleo/lexico.ts";
 /** `mezcla`, `cantidad` y `resonancia` van de 0 a 1; `segundos` es el tiempo del eco o del trémolo; `corte`, en hercios. */
 export interface Efecto {
   nombre: string; mezcla: number; cantidad: number; segundos: number; corte: number | null; resonancia: number | null;
+  /** Solo están si se indican: si no, cada efecto tiene los suyos. El retardo, en segundos; la frecuencia, en hercios. */
+  frecuencia?: number; retardo?: number; realimentacion?: number; ancho?: number; onda?: string;
   /** Si el programa puede cambiarlo mientras suena: no se comparte con otros iguales, y recuerda sus últimos cambios. */
   propio?: { id: number; cambios: CambioEfecto[] };
 }
@@ -318,7 +320,7 @@ export const SINTES = [
   "flauta", "voz", "piano", "electrico", "marimba", "campana", "guitarra", "ruido",
 ];
 /** Cada efecto, con su mezcla habitual. */
-export const EFECTOS_DISPONIBLES: Record<string, number> = { eco: 0.35, reverberacion: 0.35, paso_bajo: 1, paso_alto: 1, distorsion: 1, coro: 0.5, tremolo: 1, paso_banda: 1, bits: 1, anillo: 0.5, flanger: 0.5, fase: 0.5, puerta: 1, vaiven: 1 };
+export const EFECTOS_DISPONIBLES: Record<string, number> = { eco: 0.35, reverberacion: 0.35, paso_bajo: 1, paso_alto: 1, distorsion: 1, coro: 0.5, tremolo: 1, paso_banda: 1, bits: 1, anillo: 0.5, flanger: 0.5, fase: 0.5, puerta: 1, vaiven: 1, ping: 0.35, wah: 1, vocal: 1, compresor: 1 };
 const ESCALAS: Record<string, number[]> = {
   mayor: [0, 2, 4, 5, 7, 9, 11], menor: [0, 2, 3, 5, 7, 8, 10], pentatonica: [0, 2, 4, 7, 9], pentatonica_menor: [0, 3, 5, 7, 10],
   blues: [0, 3, 5, 6, 7, 10], dorica: [0, 2, 3, 5, 7, 9, 10], frigia: [0, 1, 3, 5, 7, 8, 10], flamenca: [0, 1, 4, 5, 7, 8, 10], cromatica: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
@@ -334,8 +336,20 @@ function uno<T>(tabla: Record<string, T>, n: string, que: string): T {
 
 type N = number | null;
 const FILTROS = ["paso_bajo", "paso_alto", "paso_banda"];
-/** Los efectos que entienden cada ajuste que no es de todos. */
-const AJUSTES_PROPIOS: Record<"corte" | "resonancia", string[]> = { corte: [...FILTROS, "eco", "reverberacion"], resonancia: FILTROS };
+/** Los ajustes que no son de todos: entre qué valores van y qué efectos los entienden. */
+const AJUSTES_PROPIOS = {
+  corte: { que: "El corte", de: 20, a: 20000, efectos: [...FILTROS, "eco", "ping", "reverberacion", "distorsion", "wah"] },
+  resonancia: { que: "La resonancia", de: 0, a: 1, efectos: [...FILTROS, "wah"] },
+  frecuencia: { que: "La frecuencia", de: 0.1, a: 20000, efectos: ["anillo"] },
+  retardo: { que: "El retardo", de: 0.0005, a: 0.5, efectos: ["reverberacion", "coro", "flanger"] },
+  realimentacion: { que: "La realimentación", de: 0, a: 0.95, efectos: ["flanger", "fase"] },
+  ancho: { que: "El ancho", de: 0.05, a: 0.95, efectos: ["puerta"] },
+};
+type AjusteEfecto = keyof typeof AJUSTES_PROPIOS;
+export const ONDAS_EFECTO = ["seno", "triangulo", "cuadrada", "sierra"];
+const CON_ONDA = ["tremolo", "vaiven", "wah", "flanger", "fase"];
+/** Solo lo que se indica. */
+const puestos = (a: { [k in AjusteEfecto]?: N }) => Object.fromEntries(Object.entries(a).filter(([, x]) => x !== null));
 let nEfectos = 0;
 
 export function crearMusica(motor: () => MotorMusical): Biblioteca {
@@ -347,15 +361,19 @@ export function crearMusica(motor: () => MotorMusical): Biblioteca {
     entre(resonancia, 0, 1, "La resonancia");
     entre(lado, -1, 1, "El lado");
   };
-  const revisarEfecto = ({ nombre, mezcla, cantidad, corte, resonancia }: Efecto, pulsos: number) => {
+  const revisarEfecto = (e: Efecto, pulsos: number) => {
+    const { nombre, mezcla, cantidad } = e;
     entre(cantidad, 0, 1, "La cantidad");
     entre(mezcla, 0, 1, "La mezcla");
     entre(pulsos, 0.01, 64, "Los pulsos del efecto");
-    if (corte !== null) entre(corte, 20, 20000, "El corte");
-    if (resonancia !== null) entre(resonancia, 0, 1, "La resonancia");
-    for (const [que, x] of [["corte", corte], ["resonancia", resonancia]] as const) {
-      if (x !== null && !AJUSTES_PROPIOS[que].includes(nombre)) throw new ErrorEjecucion(`El efecto «${nombre}» no tiene «${que}». Lo tienen: ${AJUSTES_PROPIOS[que].join(", ")}`);
+    const loTienen = (ajuste: string, efectos: string[]) => { if (!efectos.includes(nombre)) throw new ErrorEjecucion(`El efecto «${nombre}» no tiene «${ajuste}». Lo tienen: ${efectos.join(", ")}`); };
+    for (const [ajuste, { que, de, a, efectos }] of Object.entries(AJUSTES_PROPIOS)) {
+      const x = e[ajuste as AjusteEfecto];
+      if (x == null) continue;
+      loTienen(ajuste, efectos);
+      entre(x, de, a, que);
     }
+    if (e.onda !== undefined) { loTienen("onda", CON_ONDA); uno(tabla(ONDAS_EFECTO), e.onda, "la onda"); }
   };
   const tonoValido = (t: unknown): number => {
     if (typeof t !== "number" || !(t >= 0 && t <= 127)) throw new ErrorEjecucion("El tono tiene que ser una nota, como Do4");
@@ -394,7 +412,7 @@ estructura Sonando {
 }
 /* Un efecto en marcha: lo recibe el bloque de con_efecto. */
 estructura EfectoActivo {
-  función cambiar(cantidad: Número? = nulo, mezcla: Número? = nulo, pulsos: Número? = nulo, corte: Número? = nulo, resonancia: Número? = nulo, durante: Número = 0)
+  función cambiar(cantidad: Número? = nulo, mezcla: Número? = nulo, pulsos: Número? = nulo, corte: Número? = nulo, resonancia: Número? = nulo, durante: Número = 0, frecuencia: Número? = nulo, retardo: Número? = nulo, realimentacion: Número? = nulo, ancho: Número? = nulo)
 }
 ${Object.keys(NOTAS).map((n) => `constante ${n}: Número`).join("\n")}
 ${MUESTRAS.map((n) => `constante ${n}: Texto`).join("\n")}
@@ -407,7 +425,7 @@ función tocar(muestra: Texto, volumen: Número = 1, velocidad: Número = 1, des
 /* De qué partes de un texto sale lo siguiente que suene, para que el editor las ilumine. */
 función marcar_origen(marcas: Lista<(Texto, Número, Número)>)
 función pulsos_de(muestra: Texto): Número
-suspende función con_efecto(efecto: Texto, cantidad: Número = 0.5, mezcla: Número? = nulo, pulsos: Número = 0.75, corte: Número? = nulo, resonancia: Número? = nulo, bloque: (EfectoActivo) => Nada)
+suspende función con_efecto(efecto: Texto, cantidad: Número = 0.5, mezcla: Número? = nulo, pulsos: Número = 0.75, corte: Número? = nulo, resonancia: Número? = nulo, frecuencia: Número? = nulo, retardo: Número? = nulo, realimentacion: Número? = nulo, ancho: Número? = nulo, onda: Texto? = nulo, bloque: (EfectoActivo) => Nada)
 función en_vivo(nombre: Texto, bloque: () => Nada)
 función detener(nombre: Texto)
 función vuelta(): Número
@@ -473,17 +491,17 @@ función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lis
         },
         marcar_origen: (marcas: [string, number, number][]) => { origen.marcas = marcas; return null; },
         pulsos_de: (muestra: string) => (medir(m, sinTildes(muestra)) * m.tempoEn(m.pulso())) / 60,
-        con_efecto(nombre: string, cantidad = 0.5, mezcla: number | null = null, pulsos = 0.75, corte: N = null, resonancia: N = null, bloque: unknown) {
+        con_efecto(nombre: string, cantidad = 0.5, mezcla: number | null = null, pulsos = 0.75, corte: N = null, resonancia: N = null, frecuencia: N = null, retardo: N = null, realimentacion: N = null, ancho: N = null, onda: string | null = null, bloque: unknown) {
           nombre = sinTildes(nombre);
           const habitual = uno(EFECTOS_DISPONIBLES, nombre, "el efecto");
-          const efecto: Efecto = { nombre, mezcla: mezcla ?? habitual, cantidad, segundos: (pulsos * 60) / m.tempoEn(m.pulso()), corte, resonancia };
+          const efecto: Efecto = { nombre, mezcla: mezcla ?? habitual, cantidad, segundos: (pulsos * 60) / m.tempoEn(m.pulso()), corte, resonancia, ...puestos({ frecuencia, retardo, realimentacion, ancho }), ...(onda === null ? {} : { onda: sinTildes(onda) }) };
           revisarEfecto(efecto, pulsos);
           // Si el bloque no pide el efecto, nadie puede cambiarlo, y todos los iguales comparten uno.
           if (!recibe(bloque)) return m.conEfecto(efecto, bloque);
           const propio = efecto.propio = { id: ++nEfectos, cambios: [] as CambioEfecto[] };
           let ahora: Efecto = { ...efecto, propio: undefined };
           return m.conEfecto(efecto, bloque, {
-            cambiar(cantidad: N = null, mezcla: N = null, pulsos: N = null, corte: N = null, resonancia: N = null, durante = 0) {
+            cambiar(cantidad: N = null, mezcla: N = null, pulsos: N = null, corte: N = null, resonancia: N = null, durante = 0, frecuencia: N = null, retardo: N = null, realimentacion: N = null, ancho: N = null) {
               if (cantidad !== null && nombre === "reverberacion") throw new ErrorEjecucion("El tamaño de la sala no puede cambiar mientras suena: cambia la mezcla o el corte");
               entre(durante, 0, 1000, "La duración del cambio");
               const p = m.pulso(), cuando = m.segundos(p);
@@ -492,6 +510,7 @@ función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lis
                 segundos: pulsos === null ? ahora.segundos : (pulsos * 60) / m.tempoEn(p),
                 // En los filtros, la cantidad y el corte dicen lo mismo: vale lo último que se indique.
                 corte: corte ?? (cantidad !== null && FILTROS.includes(nombre) ? null : ahora.corte),
+                ...puestos({ frecuencia, retardo, realimentacion, ancho }),
               };
               revisarEfecto(nuevo, pulsos ?? 1);
               ahora = nuevo;

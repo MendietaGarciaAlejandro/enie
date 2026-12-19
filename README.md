@@ -429,7 +429,7 @@ con_efecto("eco", 0.6, pulsos: 0.5) {
 }
 ```
 
-El primer número es la cantidad, de 0 a 1. Con `mezcla` se elige cuánto se oye el efecto frente al sonido original. En los filtros, `corte` (en hercios) y `resonancia` permiten afinar más; en `eco` y `reverberacion`, `corte` oscurece lo que se repite. Los bloques se pueden anidar o poner alrededor de un `en_vivo`.
+El primer número es la cantidad, de 0 a 1. Con `mezcla` se elige cuánto se oye el efecto frente al sonido original. Cada efecto tiene además sus propios ajustes, que están en la tabla. Los bloques se pueden anidar o poner alrededor de un `en_vivo`.
 
 Si el bloque recibe un valor, es su efecto, y se puede cambiar mientras suena, también desde otro bucle:
 
@@ -446,18 +446,25 @@ con_efecto("paso_bajo", corte: 300) { filtro =>
 }
 ```
 
-| Efecto | Qué cambia la cantidad |
-|---|---|
-| `eco` | cuántas veces se repite (`pulsos`: cada cuánto) |
-| `reverberacion` | el tamaño de la sala |
-| `paso_bajo`, `paso_alto` | cuántos agudos o graves quita |
-| `paso_banda` | de grave a agudo, la única zona que deja pasar |
-| `distorsion`, `bits` | la suciedad; `bits` suena a consola antigua |
-| `anillo` | lo metálico que se vuelve |
-| `coro` | la anchura |
-| `flanger`, `fase` | lo marcado del barrido (`pulsos`: cada vuelta) |
-| `tremolo`, `puerta` | cuánto baja el volumen, suave o de golpe (`pulsos`: cada cuánto) |
-| `vaiven` | cuánto va de un lado a otro (`pulsos`: cada vuelta) |
+| Efecto | Qué cambia la cantidad | Otros ajustes |
+|---|---|---|
+| `eco`, `ping` | cuántas veces se repite; `ping` rebota de un lado a otro | `pulsos`: cada cuánto; `corte`: lo oscuro que vuelve |
+| `reverberacion` | el tamaño de la sala | `retardo`: segundos hasta que empieza; `corte` |
+| `paso_bajo`, `paso_alto` | cuántos agudos o graves quita | `corte`: dónde, en hercios; `resonancia` |
+| `paso_banda` | de grave a agudo, la única zona que deja pasar | `corte`, `resonancia` |
+| `wah` | cuánto se abre y se cierra un filtro | `pulsos`: cada vuelta; `corte`: el centro; `resonancia`, `onda` |
+| `vocal` | la vocal: a, e, i, o, u | |
+| `distorsion` | la suciedad | `corte` |
+| `bits` | la suciedad, como en una consola antigua | |
+| `compresor` | cuánto iguala lo flojo y lo fuerte | |
+| `anillo` | lo metálico que se vuelve | `frecuencia`, en hercios |
+| `coro` | la anchura | `retardo` |
+| `flanger`, `fase` | lo marcado del barrido | `pulsos`: cada vuelta; `realimentacion`, `onda`; `retardo`, solo en `flanger` |
+| `tremolo` | cuánto baja el volumen | `pulsos`: cada cuánto; `onda` |
+| `puerta` | cuánto baja el volumen, de golpe | `pulsos`; `ancho`: qué parte está abierta |
+| `vaiven` | cuánto va de un lado a otro | `pulsos`: cada vuelta; `onda` |
+
+Las ondas son `"seno"`, `"triangulo"`, `"cuadrada"` y `"sierra"`. En un patrón se escribe igual: `.efecto("puerta", 1, ancho: 0.3, pulsos: 0.5)`.
 
 ### Grabar
 

@@ -308,3 +308,28 @@ test("los cambios que no pueden ser se explican", async () => {
     assert.match(e.fallos[0] ?? "nada", mensaje, codigo);
   }
 });
+test("cada efecto admite sus ajustes, y solo los suyos", async () => {
+  const e = escenario();
+  e.evaluar(`con_efecto("trémolo", onda: "cuadrada") { nota(Do4) }
+con_efecto("puerta", ancho: 0.25) { puerta => nota(Do4)\n puerta.cambiar(ancho: 0.75, pulsos: 1) }
+con_efecto("flánger", retardo: 0.01, realimentación: 0.9) { nota(Do4) }`);
+  await e.hasta(0.1);
+  assert.deepEqual(e.fallos, []);
+  const base = { mezcla: 1, cantidad: 0.5, segundos: 0.375, corte: null, resonancia: null };
+  assert.deepEqual(e.efectos.map(([{ propio: _, ...x }]) => x), [
+    { nombre: "tremolo", ...base, onda: "cuadrada" }, { nombre: "puerta", ...base, ancho: 0.25 }, { nombre: "flanger", ...base, mezcla: 0.5, retardo: 0.01, realimentacion: 0.9 },
+  ]);
+  assert.deepEqual(e.cambios, ["0 puerta {mezcla:1,cantidad:0.5,segundos:0.5,corte:null,resonancia:null,ancho:0.75}"]);
+  for (const [codigo, mensaje] of [
+    ['con_efecto("eco", ancho: 0.5) { }', /El efecto «eco» no tiene «ancho». Lo tienen: puerta/],
+    ['con_efecto("eco", onda: "seno") { }', /El efecto «eco» no tiene «onda». Lo tienen: tremolo, /],
+    ['con_efecto("trémolo", onda: "rara") { }', /No existe la onda «rara». Hay: seno, /],
+    ['con_efecto("flánger", realimentación: 2) { }', /La realimentación tiene que estar entre 0 y 0.95/],
+    ['con_efecto("anillo") { a => a.cambiar(frecuencia: 0) }', /La frecuencia tiene que estar entre 0.1 y 20000/],
+  ] as const) {
+    const otro = escenario();
+    otro.evaluar(codigo);
+    await otro.hasta(0.1);
+    assert.match(otro.fallos[0] ?? "nada", mensaje, codigo);
+  }
+});

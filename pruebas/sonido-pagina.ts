@@ -106,11 +106,24 @@ export async function medirTodo(): Promise<Medida[]> {
     await efecto(`${e} fijo`, { nombre: e, mezcla: e === "fase" ? 0.5 : 1 }, undefined);
     await efecto(`${e} cambia`, { nombre: e, mezcla: e === "fase" ? 0.5 : 1 }, c);
   }
+  // ── Ajustes propios de cada efecto: cada uno, con el mínimo y el máximo.
+  for (const [e, ajuste, valores, sinte] of PROPIOS) {
+    for (const [cual, x] of [["menos", valores[0]], ["más", valores[1]]] as const) {
+      await nota(`${e} ${ajuste} ${cual}`, { sinte, efectos: [{ nombre: e, mezcla: 1, cantidad: e === "puerta" || e === "tremolo" ? 1 : 0.5, segundos: 0.1, corte: null, resonancia: null, [ajuste]: x }] }, 69, 3);
+    }
+  }
   return r;
 }
+
+/** Cada ajuste, con dos valores que se tienen que distinguir. */
+export const PROPIOS: [efecto: string, ajuste: string, valores: [number | string, number | string], sinte: string][] = [
+  ["distorsion", "corte", [300, 12000], "sierra"], ["ping", "corte", [200, 12000], "sierra"], ["wah", "corte", [200, 3000], "sierra"], ["wah", "resonancia", [0, 1], "sierra"],
+  ["anillo", "frecuencia", [5, 3000], "seno"], ["reverberacion", "retardo", [0.001, 0.4], "seno"], ["coro", "retardo", [0.001, 0.4], "seno"], ["flanger", "retardo", [0.001, 0.02], "sierra"],
+  ["flanger", "realimentacion", [0, 0.9], "sierra"], ["fase", "realimentacion", [0, 0.9], "sierra"], ["puerta", "ancho", [0.1, 0.9], "seno"], ["tremolo", "onda", ["seno", "cuadrada"], "seno"],
+];
 
 /** Un cambio de cada efecto que se tiene que notar en un tono puro. */
 const CAMBIOS: Record<string, Partial<Efecto>> = {
   eco: { mezcla: 0 }, reverberacion: { mezcla: 0 }, paso_bajo: { corte: 80 }, paso_alto: { corte: 8000 }, paso_banda: { corte: 8000 }, distorsion: { cantidad: 0 }, coro: { mezcla: 0 },
-  tremolo: { mezcla: 0 }, bits: { cantidad: 0 }, anillo: { mezcla: 0 }, flanger: { mezcla: 0 }, fase: { mezcla: 0 }, puerta: { mezcla: 0 }, vaiven: { mezcla: 0 },
+  tremolo: { mezcla: 0 }, bits: { cantidad: 0 }, anillo: { mezcla: 0 }, flanger: { mezcla: 0 }, fase: { mezcla: 0 }, puerta: { mezcla: 0 }, vaiven: { mezcla: 0 }, ping: { mezcla: 0 }, wah: { mezcla: 0 }, vocal: { cantidad: 1 }, compresor: { mezcla: 0 },
 };

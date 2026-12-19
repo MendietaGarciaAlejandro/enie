@@ -889,9 +889,9 @@ Está explicada en el [README](README.md#música). Estas son sus funciones:
 | `nota(tono, duración = 1, volumen = 0.7, sinte = "triángulo", …)` | El tono es una nota, una lista o `nulo`. `sinte` es un sintetizador o un [instrumento grabado](README.md#instrumentos-grabados). Además: `ataque`, `caida`, `sosten`, `relajacion`, `corte`, `resonancia`, `lado` y `vibrato` |
 | `tocar(muestra, volumen = 1, velocidad = 1, desde = 0, hasta = 1, pulsos = nulo, …)` | Toca una percusión o un sonido propio. Además: `lado`, `corte`, `resonancia`, `trozo` y `de`, `semitonos` (sin cambiar la duración) y `mantener_tono` (al cambiar la duración) |
 | `pulsos_de(muestra)` | Lo que dura |
-| `con_efecto(efecto, cantidad = 0.5, mezcla, pulsos = 0.75, corte = nulo, resonancia = nulo) { … }` | Aplica el efecto a lo que suena dentro. El bloque puede recibirlo: `{ filtro => … }` |
+| `con_efecto(efecto, cantidad = 0.5, mezcla, pulsos = 0.75, …) { … }` | Aplica el efecto a lo que suena dentro. Cada uno tiene [sus ajustes](README.md#efectos): `corte`, `resonancia`, `frecuencia`, `retardo`, `realimentacion`, `ancho` y `onda`. El bloque puede recibirlo: `{ filtro => … }` |
 | `Sonando` | Lo que devuelven `nota` y `tocar`. `cambiar(tono, volumen, corte, resonancia, lado, velocidad, durante = 0)` lo modifica mientras suena; lo que no se indica no cambia |
-| `EfectoActivo` | Lo que recibe el bloque de `con_efecto`. `cambiar(cantidad, mezcla, pulsos, corte, resonancia, durante = 0)` |
+| `EfectoActivo` | Lo que recibe el bloque de `con_efecto`. `cambiar(cantidad, mezcla, pulsos, corte, resonancia, durante = 0, …)` |
 | `elegir(lista)` | Uno al azar |
 | `uno_de_cada(veces)` | Cierto una de cada tantas veces, al azar |
 | `semilla(n)` | Elige qué azar suena |
@@ -1018,7 +1018,7 @@ mostrar((pasos_de([1, 2]) * 10 + onda_sierra).eventos()) // → [(0, 0.5, 10), (
 | `trozos(muestra, cuántos, orden)` | La muestra cortada, en otro orden: `trozos("bateria_120", 8, "0 1 [2 2] 3")` |
 | `troceado(cuántos)` | Cada muestra, en trozos seguidos |
 | `encajado()` | Estira cada muestra para llenar su hueco, sin cambiar su tono |
-| `efecto(nombre, x = 0.5)` | Le pone un efecto |
+| `efecto(nombre, x = 0.5, …)` | Le pone un efecto, con los mismos ajustes que `con_efecto` |
 
 En todos, `x` puede ser un valor, una lista o un patrón: `.volumen([0.8, 0.4])`, `.volumen(onda_seno)`.
 

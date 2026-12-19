@@ -28,7 +28,7 @@ export function crearEfecto(ctx: BaseAudioContext, e: Efecto, destino: AudioNode
   /** Un ajuste que depende de los del efecto, y cambia con ellos. */
   const pon = (p: AudioParam, valor: (e: Efecto) => number, exponencial = false) => { const x = valor(e); moviles.push({ d: new Deslizador(p, x, exponencial), valor, ultimo: x }); };
   const entrada = ctx.createGain(), seco = ctx.createGain(), mojado = ctx.createGain();
-  const nodos: AudioNode[] = [entrada, seco, mojado], lfos: OscillatorNode[] = [];
+  const nodos: AudioNode[] = [entrada, seco, mojado], lfos: AudioScheduledSourceNode[] = [];
   const nodo = <T extends AudioNode>(n: T): T => { nodos.push(n); return n; };
   const filtro = (tipo: BiquadFilterType, hz: number | ((e: Efecto) => number), q: number | ((e: Efecto) => number) = 0.7) => {
     const f = nodo(ctx.createBiquadFilter());
@@ -38,11 +38,13 @@ export function crearEfecto(ctx: BaseAudioContext, e: Efecto, destino: AudioNode
     return f;
   };
   const ganancia = (valor: (e: Efecto) => number, exponencial = false) => { const g = nodo(ctx.createGain()); pon(g.gain, valor, exponencial); return g; };
-  const vaiven = (hz: (e: Efecto) => number, cuanto: (e: Efecto) => number, param: AudioParam, onda: OscillatorType = "sine", suave?: number) => {
+  const ONDAS: Record<string, OscillatorType> = { seno: "sine", triangulo: "triangle", cuadrada: "square", sierra: "sawtooth" };
+  const vaiven = (hz: (e: Efecto) => number, cuanto: (e: Efecto) => number, param: AudioParam) => {
     const o = nodo(ctx.createOscillator()), g = ganancia(cuanto);
-    o.type = onda;
+    o.type = ONDAS[e.onda ?? "seno"];
     pon(o.frequency, hz);
-    (suave ? o.connect(filtro("lowpass", suave)) : o).connect(g).connect(param);
+    // Una onda con esquinas haría «clic» en cada una.
+    (o.type === "square" || o.type === "sawtooth" ? o.connect(filtro("lowpass", 120)) : o).connect(g).connect(param);
     o.start(cuando);
     lfos.push(o);
   };
@@ -67,18 +69,34 @@ export function crearEfecto(ctx: BaseAudioContext, e: Efecto, destino: AudioNode
       f.connect(vuelve).connect(d);
       break;
     }
+    // Un eco que rebota de un lado a otro.
+    case "ping": {
+      const f = filtro("lowpass", (e) => e.corte ?? 5000), vuelve = ganancia((e) => e.cantidad * 0.9);
+      let n: AudioNode = entrada.connect(f);
+      for (const lado of [-0.9, 0.9]) {
+        const d = nodo(ctx.createDelay(10)), p = nodo(ctx.createStereoPanner());
+        pon(d.delayTime, (e) => Math.min(e.segundos, 10));
+        p.pan.value = lado;
+        n = n.connect(d);
+        n.connect(p).connect(mojado);
+      }
+      n.connect(vuelve).connect(f);
+      break;
+    }
     case "reverberacion": {
       const r = nodo(ctx.createConvolver());
       r.buffer = sala(ctx, e.cantidad);
+      const antes = nodo(ctx.createDelay(1));
+      pon(antes.delayTime, (e) => e.retardo ?? 0);
       // Sin corte, la sala no apaga nada.
-      entrada.connect(r).connect(filtro("lowpass", (e) => e.corte ?? 20000)).connect(mojado);
+      entrada.connect(antes).connect(r).connect(filtro("lowpass", (e) => e.corte ?? 20000)).connect(mojado);
       break;
     }
     case "paso_bajo": entrada.connect(filtro("lowpass", (e) => e.corte ?? 18000 * (150 / 18000) ** e.cantidad, resuena(1.5))).connect(mojado); break;
     case "paso_alto": entrada.connect(filtro("highpass", (e) => e.corte ?? 30 * (6000 / 30) ** e.cantidad, resuena(1.5))).connect(mojado); break;
     case "paso_banda": entrada.connect(filtro("bandpass", (e) => e.corte ?? 150 * (6000 / 150) ** e.cantidad, resuena(2))).connect(mojado); break;
     // La curva es fija: lo que cambia es con cuánta fuerza se entra en ella, y al salir se compensa.
-    case "distorsion": entrada.connect(ganancia((e) => (1 + e.cantidad * 40) / 41, true)).connect(curva((x) => Math.tanh(41 * x), "2x")).connect(ganancia((e) => 1 / (1 + e.cantidad * 6), true)).connect(mojado); break;
+    case "distorsion": entrada.connect(ganancia((e) => (1 + e.cantidad * 40) / 41, true)).connect(curva((x) => Math.tanh(41 * x), "2x")).connect(ganancia((e) => 1 / (1 + e.cantidad * 6), true)).connect(filtro("lowpass", (e) => e.corte ?? 20000)).connect(mojado); break;
     case "bits": {
       // Menos niveles de volumen, como en las consolas antiguas.
       const niveles = (e: Efecto) => 2 ** (7 - 3.5 * e.cantidad);
@@ -88,22 +106,22 @@ export function crearEfecto(ctx: BaseAudioContext, e: Efecto, destino: AudioNode
     case "anillo": {
       const g = nodo(ctx.createGain());
       g.gain.value = 0;
-      vaiven((e) => 30 * (1500 / 30) ** e.cantidad, () => 1, g.gain);
+      vaiven((e) => e.frecuencia ?? 30 * (1500 / 30) ** e.cantidad, () => 1, g.gain);
       entrada.connect(g).connect(mojado);
       break;
     }
     case "coro":
       for (const [base, hz] of [[0.018, 0.7], [0.026, 1.1]]) {
-        const d = nodo(ctx.createDelay(0.1));
-        d.delayTime.value = base;
+        const d = nodo(ctx.createDelay(1));
+        pon(d.delayTime, (e) => base + (e.retardo ?? 0));
         vaiven(() => hz, (e) => e.cantidad * 0.008, d.delayTime);
         entrada.connect(d).connect(mojado);
       }
       break;
     case "flanger": {
-      const d = nodo(ctx.createDelay(0.05)), vuelve = ganancia((e) => e.cantidad * 0.8);
-      d.delayTime.value = 0.0035;
-      vaiven(vuelta, () => 0.0025, d.delayTime);
+      const d = nodo(ctx.createDelay(1)), vuelve = ganancia((e) => e.realimentacion ?? e.cantidad * 0.8), medio = (e: Efecto) => e.retardo ?? 0.0035;
+      pon(d.delayTime, medio);
+      vaiven(vuelta, (e) => medio(e) * 0.7, d.delayTime);
       entrada.connect(d).connect(mojado);
       d.connect(vuelve).connect(d);
       break;
@@ -116,6 +134,34 @@ export function crearEfecto(ctx: BaseAudioContext, e: Efecto, destino: AudioNode
         n = n.connect(f);
       }
       n.connect(mojado);
+      // El navegador exige un retardo en todo lo que vuelve a entrar: el menor que hay.
+      const d = nodo(ctx.createDelay(0.05));
+      n.connect(ganancia((e) => e.realimentacion ?? 0)).connect(d).connect(entrada);
+      break;
+    }
+    case "wah": {
+      const f = filtro("bandpass", (e) => e.corte ?? 700, resuena(4));
+      vaiven(vuelta, (e) => e.cantidad * 2400, f.detune);
+      entrada.connect(f).connect(ganancia(() => 1.6)).connect(mojado);
+      break;
+    }
+    case "vocal": {
+      // Las tres resonancias de la boca en cada vocal; entre dos, un punto intermedio.
+      const VOCALES = [[730, 1090, 2440], [530, 1840, 2480], [300, 2290, 3010], [570, 840, 2410], [300, 870, 2240]];
+      [2.6, 1.8, 0.9].forEach((nivel, i) => {
+        const hz = (e: Efecto) => { const x = e.cantidad * 4, v = Math.min(3, Math.floor(x)); return VOCALES[v][i] * (VOCALES[v + 1][i] / VOCALES[v][i]) ** (x - v); };
+        entrada.connect(filtro("bandpass", hz, 7)).connect(ganancia(() => nivel)).connect(mojado);
+      });
+      break;
+    }
+    case "compresor": {
+      const c = nodo(ctx.createDynamicsCompressor());
+      c.knee.value = 8;
+      c.attack.value = 0.004;
+      c.release.value = 0.15;
+      pon(c.threshold, (e) => -12 - 34 * e.cantidad);
+      pon(c.ratio, (e) => 2 + 10 * e.cantidad);
+      entrada.connect(c).connect(mojado);
       break;
     }
     case "tremolo": {
@@ -125,9 +171,20 @@ export function crearEfecto(ctx: BaseAudioContext, e: Efecto, destino: AudioNode
       break;
     }
     case "puerta": {
-      // Abre media vuelta y cierra la otra media; suavizada, para que no haga «clic».
-      const g = ganancia((e) => 1 - e.cantidad / 2);
-      vaiven(vuelta, (e) => e.cantidad / 2, g.gain, "square", 120);
+      // Una rampa de -1 a 1 en cada vuelta: está abierta mientras no llega al ancho. Suavizada, para que no haga «clic».
+      const g = ganancia((e) => 1 - e.cantidad), rampa = nodo(ctx.createOscillator()), hasta = nodo(ctx.createConstantSource()), suma = nodo(ctx.createGain()), menos = nodo(ctx.createGain());
+      const n = 512, imag = new Float32Array(n);
+      for (let i = 1; i < n; i++) imag[i] = -2 / (Math.PI * i);
+      rampa.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(n), imag, { disableNormalization: true }));
+      pon(rampa.frequency, vuelta);
+      pon(hasta.offset, (e) => 2 * (e.ancho ?? 0.5) - 1);
+      menos.gain.value = -1;
+      rampa.connect(menos).connect(suma);
+      hasta.connect(suma);
+      suma.connect(curva((x) => (x > 0 ? 1 : 0), "none")).connect(filtro("lowpass", 120)).connect(ganancia((e) => e.cantidad)).connect(g.gain);
+      rampa.start(cuando);
+      hasta.start(cuando);
+      lfos.push(rampa, hasta);
       entrada.connect(g).connect(mojado);
       break;
     }

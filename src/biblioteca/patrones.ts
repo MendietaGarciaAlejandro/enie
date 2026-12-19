@@ -299,7 +299,8 @@ exportar estructura Sonido {
     // Qué parte de su hueco ocupa: 0.5 es la mitad.
     largo: Número = 1
     velocidad: Número = 1
-    efectos: Lista<(Texto, Número)> = []
+    // Del de fuera al de dentro: cada uno ejecuta un bloque con su efecto puesto.
+    efectos: Lista<(() => Nada) => Nada> = []
     ataque: Número? = nulo
     caída: Número? = nulo
     sostén: Número? = nulo
@@ -330,8 +331,8 @@ exportar estructura Sonido {
             devolver
         }
         si puestos < este.efectos.longitud() {
-            constante (nombre, cantidad) = este.efectos[puestos]
-            con_efecto(nombre, cantidad) { este.sonar(pulsos, puestos + 1) }
+            constante con_este = este.efectos[puestos]
+            con_este(() => { este.sonar(pulsos, puestos + 1) })
             devolver
         }
         constante muestra = este.muestra
@@ -643,10 +644,17 @@ exportar ampliar Patrón<Sonido> {
             sino { s.semitonos += semitonos }
         })
     }
-    función efecto(nombre: Texto, cantidad: Cualquiera = 0.5): Patrón<Sonido> {
+    // La cantidad puede ser un patrón; lo demás, como en con_efecto.
+    función efecto(
+        nombre: Texto, cantidad: Cualquiera = 0.5, mezcla: Número? = nulo, pulsos: Número = 0.75, corte: Número? = nulo, resonancia: Número? = nulo,
+        frecuencia: Número? = nulo, retardo: Número? = nulo, realimentación: Número? = nulo, ancho: Número? = nulo, onda: Texto? = nulo
+    ): Patrón<Sonido> {
         devolver cambiar(este, cantidad, (s, v) => {
             constante c: Número = v
-            s.efectos = [(nombre, c)] + s.efectos
+            constante este_efecto = (bloque: () => Nada) => {
+                con_efecto(nombre, c, mezcla, pulsos, corte, resonancia, frecuencia, retardo, realimentación, ancho, onda) { bloque() }
+            }
+            s.efectos = [este_efecto] + s.efectos
         })
     }
 

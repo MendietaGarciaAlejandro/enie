@@ -57,13 +57,13 @@ export function errores(fuente: string, otros?: Record<string, string>): string[
 export function escenario() {
   let t = 0;
   const sonidos: string[] = [], fallos: string[] = [], anotar = (c: number, s: string) => sonidos.push(`${+(c - 0.1).toFixed(3)} ${s}`);
-  const timbres: Timbre[] = [], cambios: string[] = [], sonados: Sonado[] = [];
+  const timbres: Timbre[] = [], cambios: string[] = [], efectos: Efecto[][] = [], sonados: Sonado[] = [];
   const anotarCambio = (quien: unknown, c: number, a: object, s: number) => { cambios.push(`${+(c - 0.1).toFixed(3)} ${quien} ${JSON.stringify(a).replaceAll('"', "")}${s ? ` en ${+s.toFixed(3)}` : ""}`); };
   const cambiable = (quien: unknown) => ({ soltar: () => { cambios.push(`${+(t - 0.1).toFixed(3)} suelta ${quien}`); }, cambiar: (c: number, a: Ajuste, s: number) => anotarCambio(quien, c, a, s) });
   const con = (es: Efecto[]) => es.map((x) => ` +${x.nombre}`).join("");
   const duraciones: Record<string, number> = { ...Object.fromEntries(MUESTRAS.map((m) => [m, 0.5])), loop: 4 };
   const motor = new MotorMusical({
-    ahora: () => t, nota: (c, tono, _d, timbre) => { timbres.push(timbre); anotar(c, tono + con(timbre.efectos)); return cambiable(tono); },
+    ahora: () => t, nota: (c, tono, _d, timbre) => { timbres.push(timbre); efectos.push(timbre.efectos); anotar(c, tono + con(timbre.efectos)); return cambiable(tono); },
     golpe: (c, m, g) => { anotar(c, m + (g.velocidad === 1 ? "" : ` x${+g.velocidad.toFixed(3)}`) + (g.estirar === 1 ? "" : ` estirada ${+g.estirar.toFixed(3)}`) + (g.desde > 0 || g.hasta < 1 ? ` ${+g.desde.toFixed(3)}-${+g.hasta.toFixed(3)}` : "") + con(g.efectos)); return cambiable(m); },
     cambiarEfecto: (_, { cuando, efecto: { nombre, propio, ...e }, segundos }) => anotarCambio(nombre, cuando, e, segundos),
     duracion: (m) => duraciones[m], muestras: () => Object.keys(duraciones),
@@ -76,7 +76,7 @@ export function escenario() {
   });
   const libs = { ...base, "ñ/motor": crearMusica(() => motor), "ñ/motor_midi": midi };
   return {
-    motor, sonidos, fallos, timbres, cambios, sonados, enviados,
+    motor, sonidos, fallos, timbres, cambios, efectos, sonados, enviados,
     /** Un mensaje MIDI que llega de fuera. */
     recibir: (...datos: number[]) => recibir(datos, "Teclado"),
     evaluar(fuente: string) {
