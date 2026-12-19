@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -171,14 +171,19 @@ test("los errores se ven en la página con su línea, y al guardar se recarga", 
   const pon = (dentro: string) => writeFileSync(join(dir, "errores.enie"), `usar "ñ/web"\nvariable n = 0\nconstante l = [1, 2]\npágina("E") {\n    ${dentro}\n}\n`);
   const error = `await hasta(() => document.getElementById("enie-error"), "que se vea el error"); return document.getElementById("enie-error").textContent;`;
   pon('botón("Más") { n += 1 }\n    párrafo("{l[n]}")');
+  // En segundos enteros, para poder repetirla luego exacta.
+  const ruta = join(dir, "errores.enie"), guardado = Math.floor(Date.now() / 1000) - 10;
+  utimesSync(ruta, guardado, guardado);
   const s = await servir("errores.enie");
   await ir(s.url);
   assert.match(await enRecarga(`await hasta(() => boton("Más"), "que se vea"); boton("Más").click(); await ya(); if (document.getElementById("enie-error")) throw new Error("antes de tiempo"); boton("Más").click(); ${error}`), /^errores\.enie, línea 6: .*2/);
   // Lo último que estaba bien se queda a la vista.
   assert.equal(await enRecarga(`return $$("p")[0].textContent`), "2");
   // Que cambie la fecha de acceso no es guardar: la página sigue como estaba.
-  const ruta = join(dir, "errores.enie");
-  utimesSync(ruta, new Date(), statSync(ruta).mtime);
+  for (const acceso of [guardado + 1, guardado + 2]) {
+    utimesSync(ruta, acceso, guardado);
+    await new Promise((r) => setTimeout(r, 200));
+  }
   assert.equal(await enRecarga(`await new Promise((r) => setTimeout(r, 500)); return $$("p")[0].textContent;`), "2");
   pon('párrafo("{l.volar()}")');
   assert.match(await enRecarga(`await hasta(() => document.body.innerText.includes("volar"), "que se recargue"); ${error}`), /errores\.enie, línea 5: .*volar[\s\S]*\^/);
@@ -187,9 +192,11 @@ test("los errores se ven en la página con su línea, y al guardar se recarga", 
   pon('enlace("x", "javascript:alert(1)")');
   assert.match(await enRecarga(`await hasta(() => !boton("Sin fin"), "que se recargue"); ${error}`), /línea 5: Un enlace no puede ejecutar código/);
   // Si el programa desaparece, no se cae: lo dice, y cuando vuelve se recarga.
-  renameSync(join(dir, "errores.enie"), join(dir, "otro.txt"));
+  renameSync(ruta, join(dir, "otro.txt"));
   await ir(s.url);
   assert.match(await enRecarga(error), /No encuentro el archivo/);
+  renameSync(join(dir, "otro.txt"), ruta);
+  assert.match(await enRecarga(`await hasta(() => document.body.innerText.includes("enlace"), "que vuelva el mismo"); ${error}`), /línea 5: Un enlace no puede ejecutar código/);
   pon('párrafo("de vuelta")');
   assert.equal(await enRecarga(`await hasta(() => $$("p").length, "que vuelva"); return $$("p")[0].textContent;`), "de vuelta");
   await s.parar();
