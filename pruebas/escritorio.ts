@@ -200,7 +200,8 @@ paso("da formato al código y se puede deshacer", async () => {
   await app.poner("si verdadero{\nmostrar( 1 )\n}");
   await app.menu("Dar formato");
   await hasta(async () => (await app.texto()) === "si verdadero {\n    mostrar(1)\n}\n", "que ordene el código");
-  await app.menu("Deshacer");
+  // En Mac, ese menú lo atiende el sistema y necesita la ventana delante.
+  await app.principal.ev(`${VENTANAS}[0].webContents.undo()`);
   await hasta(async () => (await app.texto()) === "si verdadero{\nmostrar( 1 )\n}", "que lo deshaga");
 });
 
