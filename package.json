@@ -47,6 +47,7 @@
     "files": [
       "construido/**",
       "LICENSE",
+      "EXCEPCION.md",
       "!node_modules/**"
     ],
     "icon": "escritorio/icono.png",

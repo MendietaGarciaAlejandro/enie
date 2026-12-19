@@ -119,7 +119,7 @@ De los dos proyectos se toman ideas, no código.
 - [x] Pruebas automáticas en GitHub con cada cambio, en Windows, Mac y Linux
 - [x] Pruebas de la app de escritorio dentro del proyecto
 - [ ] Crear allí las apps de los tres sistemas y publicarlas en *Releases*
-- [x] Licencia: GNU AGPL 3.0
+- [x] Licencia: GNU AGPL 3.0, con una excepción para los programas hechos con Ñ
 
 ### Android
 - [ ] Llevar la versión web a Android con Capacitor

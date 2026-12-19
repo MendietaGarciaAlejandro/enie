@@ -20,7 +20,7 @@ Primera versión de Ñ, un lenguaje de programación de propósito general con s
 **Páginas y servidores**
 - `ñ/web` para hacer páginas, también con música; `ñ/servidor` y `ñ/datos` para lo que hay detrás.
 
-**Licencia:** GNU AGPL 3.0.
+**Licencia:** GNU AGPL 3.0, con una [excepción](EXCEPCION.md) para que los programas hechos con Ñ sean de quien los hace.
 
 **Qué archivo descargar**
 

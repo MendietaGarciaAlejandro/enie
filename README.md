@@ -616,5 +616,6 @@ Copyright (C) 2026 Proyecto Ñ.
 Ñ es software libre: se puede usar, estudiar, cambiar y compartir con la [GNU AGPL, versión 3](LICENSE). Se ofrece sin ninguna garantía.
 
 - Quien distribuya Ñ o una versión modificada tiene que dar también su código con esta licencia. Quien ofrezca una versión modificada por internet, también.
-- `enie compilar` y `enie web` ponen dentro de lo que crean una parte de Ñ. Si lo distribuyes, a ese programa le afecta la licencia.
+- **Los programas y las páginas que hagas con Ñ son tuyos**, con la licencia que quieras, aunque lleven dentro una parte de Ñ: lo permite [esta excepción](EXCEPCION.md). No incluye los que llevan el compilador, como los que usan `ñ/enie`.
+- Los programas de la carpeta `ejemplos` se pueden copiar sin ninguna condición.
 - La música que hagas con Ñ en vivo es tuya.
