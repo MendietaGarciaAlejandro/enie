@@ -252,3 +252,53 @@ test("los ajustes de una nota llegan a la salida; sin ellos, los decide el sinte
   const t = { sinte: "triangulo", volumen: 0.7, efectos: [], ataque: null, caida: null, sosten: null, relajacion: null, corte: null, resonancia: 0, lado: 0, vibrato: 0 };
   assert.deepEqual(e.timbres, [t, { ...t, sinte: "organo", caida: 0.2, lado: -0.5, corte: 800 }]);
 });
+
+test("una nota y un golpe se pueden cambiar mientras suenan, cada uno a su tiempo", async () => {
+  const e = escenario();
+  e.evaluar(`constante n = nota(Do4, 8)
+constante a = nota([Do4, Mi4], 8)
+constante g = tocar(caja, volumen: 0)
+esperar(1)
+n.cambiar(tono: Sol4, corte: 2000, durante: 4)
+a.cambiar(tono: [Re4, Fa4])
+a.cambiar(volumen: 0)
+g.cambiar(velocidad: 2, lado: -1, volumen: 1, durante: 1)
+nota(nulo).cambiar(volumen: 1)`);
+  await e.hasta(1);
+  assert.deepEqual(e.fallos, []);
+  assert.deepEqual(e.cambios, ["0.5 60 {corte:2000,tono:67} en 2", "0.5 60 {tono:62}", "0.5 64 {tono:65}", "0.5 60 {volumen:0}", "0.5 64 {volumen:0}", "0.5 caja {volumen:1,lado:-1,velocidad:2} en 0.5"]);
+});
+test("un efecto se cambia desde su bloque, también desde otro bucle", async () => {
+  const e = escenario();
+  e.evaluar(`con_efecto("paso_bajo", corte: 300, resonancia: 0.5) { filtro =>
+    en_vivo "a" { nota(Do4)\n esperar(1) }
+    en_vivo "b" {
+      filtro.cambiar(corte: 3000, durante: 1)
+      esperar(1)
+      filtro.cambiar(cantidad: 0.2)
+      esperar(4)
+    }
+}
+con_efecto("eco") { nota(Do5) }`);
+  assert.deepEqual((await e.hasta(0.8)).sort(), ["0 60 +paso_bajo", "0 72 +eco", "0.5 60 +paso_bajo"]);
+  assert.deepEqual(e.fallos, []);
+  assert.deepEqual(e.cambios, [
+    "0 paso_bajo {mezcla:1,cantidad:0.5,segundos:0.375,corte:3000,resonancia:0.5} en 0.5",
+    "0.5 paso_bajo {mezcla:1,cantidad:0.2,segundos:0.375,corte:null,resonancia:0.5}",
+  ]);
+});
+test("los cambios que no pueden ser se explican", async () => {
+  for (const [codigo, mensaje] of [
+    ["nota(Do4).cambiar(velocidad: 2)", /Una nota no tiene velocidad: cambia su tono/],
+    ["tocar(caja).cambiar(tono: Do4)", /Un golpe no tiene tono: cambia su velocidad/],
+    ["nota([Do4, Mi4]).cambiar(tono: Do4)", /Suenan 2 notas, así que hacen falta 2 tonos, y hay 1/],
+    ["nota(Do4).cambiar(corte: 1)", /El corte tiene que estar entre 20 y 20000/],
+    [`con_efecto("coro", corte: 500) { }`, /El efecto «coro» no tiene «corte». Lo tienen: paso_bajo/],
+    [`con_efecto("reverberación") { r => r.cambiar(cantidad: 1) }`, /El tamaño de la sala no puede cambiar mientras suena/],
+  ] as const) {
+    const e = escenario();
+    e.evaluar(codigo);
+    await e.hasta(0.2);
+    assert.match(e.fallos[0] ?? "nada", mensaje, codigo);
+  }
+});

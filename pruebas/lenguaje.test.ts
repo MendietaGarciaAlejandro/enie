@@ -71,3 +71,19 @@ falla("módulo desconocido", `usar "ñ/muscia"`, /No existe el módulo/);
 test("error: módulos que se usan entre sí", () => {
   assert.match(errores(`usar "./a"`, { "./a": `usar "./b"`, "./b": `usar "./a"` })[0], /no pueden usarse el uno al otro/);
 });
+
+test("un bloque puede recibir valores", async () => {
+  const f = `función dos(bloque: (Número, Texto) => Nada) { bloque(3, "a") }\n`;
+  assert.deepEqual(await correr(f + `dos { n, t => mostrar(n + 1, t) }
+dos { (n, t) =>
+  mostrar(n)
+  mostrar(t)
+}
+dos { n => mostrar(n * 2) }
+dos() { mostrar("sin") }
+dos { n => }`), ["4 a", "3", "a", "6", "sin"]);
+  assert.match(errores(f + "dos { a, b, c => mostrar(a) }")[0], /^2: /);
+  assert.match(errores(f + "dos { n => n.volar() }")[0], /volar/);
+  // Una función que empieza el bloque sigue siendo una función.
+  assert.deepEqual(await correr(f + "dos {\n  constante g = x => x + 1\n  mostrar(g(1))\n}"), ["2"]);
+});

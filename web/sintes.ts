@@ -1,4 +1,5 @@
-import type { Timbre } from "../src/biblioteca/musica.ts";
+import type { Cambiable, Timbre } from "../src/biblioteca/musica.ts";
+import { Deslizador, Voz } from "./voz.ts";
 
 /** Los sintetizadores: cada uno es una receta, y `sintetizar` sabe tocarlas todas. */
 
@@ -99,12 +100,12 @@ export class Taller {
   }
 }
 
-/** Deja sonando una nota y devuelve cuándo acaba del todo. */
-export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: AudioNode, t: number, tono: number, duracion: number, timbre: Timbre): number {
+/** Deja sonando una nota y devuelve con qué cambiarla. */
+export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: AudioNode, t: number, tono: number, duracion: number, timbre: Timbre): Cambiable {
   const r = RECETAS[timbre.sinte], hz = 440 * 2 ** ((tono - 69) / 12), techo = ctx.sampleRate * 0.45;
   const a = Math.max(0.001, timbre.ataque ?? r.sobre?.a ?? 0.006), d = Math.max(0.005, timbre.caida ?? r.sobre?.d ?? 0.1);
   const s = timbre.sosten ?? r.sobre?.s ?? 1, rel = Math.max(0.01, timbre.relajacion ?? r.sobre?.r ?? 0.08);
-  const fuerza = Math.min(timbre.volumen, 2) * VOLUMEN * r.nivel / (1 + timbre.resonancia);
+  const fuerza = Math.min(timbre.volumen || 1, 2) * VOLUMEN * r.nivel / (1 + timbre.resonancia);
 
   // Envolvente: sube en `a`, baja a `s` en `d`, y al soltar la nota se apaga en `rel`.
   const suelta = t + duracion * 0.92, acaba = suelta + rel * 1.6 + 0.02;
@@ -119,13 +120,9 @@ export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: Audio
   g.setTargetAtTime(0, suelta, rel / 4);
   g.setValueAtTime(0, acaba);
 
-  let salida: AudioNode = sobre;
-  if (timbre.lado) {
-    const p = ctx.createStereoPanner();
-    p.pan.value = timbre.lado;
-    salida = salida.connect(p);
-  }
-  salida.connect(destino);
+  const salida = new Voz(ctx, sobre, destino);
+  if (timbre.lado) salida.lado(timbre.lado);
+  if (!timbre.volumen) salida.volumen(0);
 
   // Filtro: el de la receta o el que se pida, con su resonancia.
   let entrada: AudioNode = sobre;
@@ -133,7 +130,7 @@ export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: Audio
     const f = ctx.createBiquadFilter(), { x = 1, q = 0.7, env = 1, caida = 0.3 } = r.filtro ?? {};
     const corte = Math.min(timbre.corte ?? hz * x, techo);
     f.type = "lowpass";
-    f.Q.value = timbre.resonancia ? 0.7 + timbre.resonancia * 20 : q;
+    salida.conFiltro(f, corte, timbre.resonancia ? 0.7 + timbre.resonancia * 20 : q, timbre.corte !== null);
     f.frequency.setValueAtTime(Math.min(corte * env, techo), t);
     f.frequency.setTargetAtTime(corte, t, caida / 3);
     f.connect(sobre);
@@ -162,14 +159,14 @@ export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: Audio
     fuente.stop(acaba);
   };
   let voz = 0;
-  const afinables: AudioParam[] = [], frecuencias: AudioParam[] = [];
+  const afinables: AudioParam[] = [], tonos: [Deslizador, number][] = [], frecuencias: AudioParam[] = [];
   for (const { onda, x = 1, cents = 0, nivel = 1, caida } of r.osc ?? []) {
     voz++;
     if (hz * x > techo) continue;
     const o = ctx.createOscillator();
     if (onda === "pulso" || onda === "pulso_fino") o.setPeriodicWave(taller.onda(onda)); else o.type = onda;
     o.frequency.value = hz * x;
-    o.detune.value = cents;
+    tonos.push([new Deslizador(o.detune, cents), cents]);
     afinables.push(o.detune);
     if (x === 1) frecuencias.push(o.frequency);
     // Las voces desafinadas no empiezan a la vez: sumarían sus picos en un chasquido.
@@ -178,6 +175,7 @@ export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: Audio
   if (r.fm) {
     const m = ctx.createOscillator(), cuanto = ctx.createGain();
     m.frequency.value = hz * r.fm.x;
+    tonos.push([new Deslizador(m.detune, 0), 0]);
     cuanto.gain.setValueAtTime(hz * r.fm.x * r.fm.indice, t);
     if (r.fm.caida) cuanto.gain.setTargetAtTime(hz * r.fm.x * r.fm.indice * 0.15, t, r.fm.caida / 3);
     m.connect(cuanto);
@@ -192,6 +190,7 @@ export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: Audio
     f.type = "bandpass";
     f.frequency.value = Math.min(hz * r.ruido.x, techo);
     f.Q.value = r.ruido.q;
+    tonos.push([new Deslizador(f.detune, 0), 0]);
     // Cuanto más aguda la banda, más ancha: se compensa para que no suene más fuerte.
     suma.gain.setValueAtTime(r.ruido.nivel * Math.sqrt(440 / hz), t);
     if (r.ruido.caida) suma.gain.setTargetAtTime(0, t, r.ruido.caida);
@@ -203,6 +202,7 @@ export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: Audio
     const c = ctx.createBufferSource();
     c.buffer = taller.cuerda(hz, r.cuerda.brillo);
     afinables.push(c.detune);
+    tonos.push([new Deslizador(c.detune, 0), 0]);
     poner(c, 1);
   }
   const { hz: ritmo, cents, tarda } = timbre.vibrato ? { hz: 5.5, cents: timbre.vibrato * 100, tarda: 0.1 } : r.vibrato ?? { hz: 0, cents: 0, tarda: 0 };
@@ -216,5 +216,19 @@ export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: Audio
     o.start(t);
     o.stop(acaba);
   }
-  return acaba;
+  return {
+    cambiar(cuando, a, segundos) {
+      const t2 = Math.max(cuando, t);
+      if (t2 >= acaba) return;
+      if (a.tono !== undefined) {
+        const cents = (a.tono - tono) * 100;
+        for (const [d, suyo] of tonos) d.ir(suyo + cents, t2, segundos);
+        salida.tono(cents, t2, segundos);
+      }
+      if (a.volumen !== undefined) salida.volumen(Math.min(a.volumen, 2) / Math.min(timbre.volumen || 1, 2), t2, segundos);
+      if (a.corte !== undefined) salida.corte(a.corte, t2, segundos);
+      if (a.resonancia !== undefined) salida.resonancia(a.resonancia, t2, segundos);
+      if (a.lado !== undefined) salida.lado(a.lado, t2, segundos);
+    },
+  };
 }

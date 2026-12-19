@@ -89,6 +89,9 @@ export function* llamar(f: unknown, ...args: unknown[]): Gen {
   return yield* esperar((originales.get(f) ?? f as any)(...args));
 }
 
+/** Si la función usa algún valor de los que se le pasan. */
+export const recibe = (f: unknown): boolean => typeof f === "function" && ((originales.get(f) ?? f) as Function).length > 0;
+
 /** Ejecuta de una vez algo que podría pausarse; si de verdad se pausa, es un error. */
 export function ya(r: unknown): unknown {
   if (!esGen(r)) return r;

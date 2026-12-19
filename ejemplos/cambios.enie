@@ -1,0 +1,38 @@
+// Lo que ya suena se puede cambiar: una nota que se desliza, un filtro que se abre…
+usar "ñ/música"
+
+tempo(110)
+
+// Una sola nota larga que va cambiando de tono, sin volver a empezar.
+en_vivo "sirena" {
+    constante n = nota(La2, 8, 0.5, "supersierra", corte: 400)
+    esperar(2)
+    n.cambiar(tono: Mi3, corte: 3000, durante: 2)
+    esperar(4)
+    n.cambiar(tono: La1, volumen: 0.2, durante: 1.5)
+    esperar(2)
+}
+
+// El bloque recibe su efecto, y otro bucle lo mueve.
+con_efecto("paso_bajo", corte: 300, resonancia: 0.6) { filtro =>
+    en_vivo "arpegio" {
+        nota(acorde(La3, "menor7").turno(), 0.4, sinte: "pulso")
+        esperar(0.25)
+    }
+    en_vivo "mano" {
+        filtro.cambiar(corte: 5000, durante: 8)
+        esperar(8)
+        filtro.cambiar(corte: 300, durante: 8)
+        esperar(8)
+    }
+}
+
+en_vivo "batería" {
+    tocar(bombo_grave)
+    esperar(1)
+    tocar(palmas, 0.6)
+    esperar(0.5)
+    // El platillo se frena, como un disco que se para.
+    si uno_de_cada(4) { tocar(platillo, 0.4).cambiar(velocidad: 0.2, durante: 1) }
+    esperar(0.5)
+}

@@ -1,5 +1,5 @@
 import { matematicas, tiempo } from "../src/biblioteca/comun.ts";
-import { crearMusica, MotorMusical, MUESTRAS, type Efecto, type Timbre } from "../src/biblioteca/musica.ts";
+import { crearMusica, MotorMusical, MUESTRAS, type Ajuste, type Efecto, type Timbre } from "../src/biblioteca/musica.ts";
 import { correrPruebas, crearPruebas, type Prueba } from "../src/biblioteca/pruebas.ts";
 import { datos } from "../src/biblioteca/servidor.ts";
 import { cargar, ejecutarModulos, localizar, type Biblioteca } from "../src/ejecucion/ejecutor.ts";
@@ -56,17 +56,20 @@ export function errores(fuente: string, otros?: Record<string, string>): string[
 export function escenario() {
   let t = 0;
   const sonidos: string[] = [], fallos: string[] = [], anotar = (c: number, s: string) => sonidos.push(`${+(c - 0.1).toFixed(3)} ${s}`);
-  const timbres: Timbre[] = [];
+  const timbres: Timbre[] = [], cambios: string[] = [];
+  const anotarCambio = (quien: unknown, c: number, a: object, s: number) => { cambios.push(`${+(c - 0.1).toFixed(3)} ${quien} ${JSON.stringify(a).replaceAll('"', "")}${s ? ` en ${+s.toFixed(3)}` : ""}`); };
+  const cambiable = (quien: unknown) => ({ cambiar: (c: number, a: Ajuste, s: number) => anotarCambio(quien, c, a, s) });
   const con = (es: Efecto[]) => es.map((x) => ` +${x.nombre}`).join("");
   const duraciones: Record<string, number> = { ...Object.fromEntries(MUESTRAS.map((m) => [m, 0.5])), loop: 4 };
   const motor = new MotorMusical({
-    ahora: () => t, nota: (c, tono, _d, timbre) => { timbres.push(timbre); anotar(c, tono + con(timbre.efectos)); },
-    golpe: (c, m, g) => anotar(c, m + (g.velocidad === 1 ? "" : ` x${+g.velocidad.toFixed(3)}`) + con(g.efectos)),
+    ahora: () => t, nota: (c, tono, _d, timbre) => { timbres.push(timbre); anotar(c, tono + con(timbre.efectos)); return cambiable(tono); },
+    golpe: (c, m, g) => { anotar(c, m + (g.velocidad === 1 ? "" : ` x${+g.velocidad.toFixed(3)}`) + con(g.efectos)); return cambiable(m); },
+    cambiarEfecto: (_, { cuando, efecto: { nombre, propio, ...e }, segundos }) => anotarCambio(nombre, cuando, e, segundos),
     duracion: (m) => duraciones[m], muestras: () => Object.keys(duraciones),
   }, { anticipo: 0.1, alFallar: (b, e, sigue) => fallos.push(`${b}: ${localizar(e, { modulos: [] } as never).mensaje}${sigue ? " (sigue)" : ""}`) });
   const libs = { ...base, "ñ/motor": crearMusica(() => motor) };
   return {
-    motor, sonidos, fallos, timbres,
+    motor, sonidos, fallos, timbres, cambios,
     evaluar(fuente: string) {
       const $ = crearRuntime({ escribir: () => {}, fallar: (e) => fallos.push(String(e)) });
       motor.evaluar(ejecutarModulos($, cargar(preparar(`usar "ñ/musica"\n${fuente}`, libs, {}, true)), libs, {})).catch((e) => fallos.push(e.message));

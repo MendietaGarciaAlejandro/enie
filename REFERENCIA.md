@@ -302,7 +302,7 @@ Al pasar una función, sus parámetros no necesitan tipo: se deduce. También se
 
 ### Bloques
 
-Si el último parámetro es una función sin parámetros, se puede pasar como un bloque detrás de la llamada. Con un solo texto delante, sobran los paréntesis.
+Si el último parámetro es una función, se puede pasar como un bloque detrás de la llamada. Con un solo texto delante, sobran los paréntesis.
 
 ```enie
 función con_título(título: Texto, bloque: () => Nada) {
@@ -313,6 +313,16 @@ con_título("Uno") { mostrar("a") } // → == Uno ==
 // → a
 con_título "Dos" { mostrar("b") } // → == Dos ==
 // → b
+```
+
+El bloque puede recibir valores: sus nombres van al principio, antes de `=>`. Si no los necesita, se dejan fuera.
+
+```enie
+función con_cuenta(bloque: (Número) => Nada) {
+    para i en 1..2 { bloque(i) }
+}
+con_cuenta { i => mostrar("Vuelta {i}") } // → Vuelta 1
+// → Vuelta 2
 ```
 
 Así están hechos `en_vivo`, `con_efecto`, `prueba` o `hilo`: no son palabras del lenguaje.
@@ -879,7 +889,9 @@ Está explicada en el [README](README.md#música). Estas son sus funciones:
 | `nota(tono, duración = 1, volumen = 0.7, sinte = "triángulo", …)` | El tono es una nota, una lista o `nulo`. Además: `ataque`, `caida`, `sosten`, `relajacion`, `corte`, `resonancia`, `lado` y `vibrato` |
 | `tocar(muestra, volumen = 1, velocidad = 1, desde = 0, hasta = 1, pulsos = nulo, lado = 0, corte = nulo, resonancia = 0)` | Toca una percusión o un sonido propio |
 | `pulsos_de(muestra)` | Lo que dura |
-| `con_efecto(efecto, cantidad = 0.5, mezcla, pulsos = 0.75) { … }` | Aplica el efecto a lo que suena dentro |
+| `con_efecto(efecto, cantidad = 0.5, mezcla, pulsos = 0.75, corte = nulo, resonancia = nulo) { … }` | Aplica el efecto a lo que suena dentro. El bloque puede recibirlo: `{ filtro => … }` |
+| `Sonando` | Lo que devuelven `nota` y `tocar`. `cambiar(tono, volumen, corte, resonancia, lado, velocidad, durante = 0)` lo modifica mientras suena; lo que no se indica no cambia |
+| `EfectoActivo` | Lo que recibe el bloque de `con_efecto`. `cambiar(cantidad, mezcla, pulsos, corte, resonancia, durante = 0)` |
 | `elegir(lista)` | Uno al azar |
 | `uno_de_cada(veces)` | Cierto una de cada tantas veces, al azar |
 | `semilla(n)` | Elige qué azar suena |

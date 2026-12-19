@@ -1,7 +1,8 @@
-import { MUESTRAS, type Efecto, type Golpe, type Salida, type Timbre } from "../src/biblioteca/musica.ts";
+import { MUESTRAS, type Cambiable, type CambioEfecto, type Efecto, type Golpe, type Salida, type Timbre } from "../src/biblioteca/musica.ts";
 import { crearEfecto, type Cadena } from "./efectos.ts";
 import { fabricar } from "./percusion.ts";
 import { sintetizar, Taller } from "./sintes.ts";
+import { Deslizador, Voz } from "./voz.ts";
 
 /** Hace sonar la música con Web Audio. Con otro contexto, la calcula sin tocarla (para las pruebas). */
 export class Audio<C extends BaseAudioContext = AudioContext> implements Salida {
@@ -16,7 +17,7 @@ export class Audio<C extends BaseAudioContext = AudioContext> implements Salida 
   private propias = new Map<string, AudioBuffer>();
   private alReves = new WeakMap<AudioBuffer, AudioBuffer>();
   /** Efectos en marcha. Se reutilizan entre vueltas para que sus colas no se corten. */
-  private cadenas = new Map<string, Cadena>();
+  private cadenas = new Map<string, Cadena & { id?: number }>();
 
   constructor(ctx: C) {
     this.ctx = ctx;
@@ -63,44 +64,52 @@ export class Audio<C extends BaseAudioContext = AudioContext> implements Salida 
     this.mezcla = this.nuevaMezcla();
   }
 
-  nota(cuando: number, tono: number, duracion: number, timbre: Timbre): void {
+  nota(cuando: number, tono: number, duracion: number, timbre: Timbre): Cambiable {
     const t = Math.max(cuando, this.ahora());
     // Cuánto durará en total no se sabe hasta tocarla; para conservar sus efectos basta con un margen.
     const destino = this.destino(timbre.efectos, t, t + duracion + (timbre.relajacion ?? 2) * 2);
-    sintetizar(this.ctx, this.taller, destino, t, tono, duracion, timbre);
+    return sintetizar(this.ctx, this.taller, destino, t, tono, duracion, timbre);
   }
 
-  golpe(cuando: number, muestra: string, { volumen, velocidad, desde, hasta, lado, corte, resonancia, efectos }: Golpe): void {
+  golpe(cuando: number, muestra: string, { volumen, velocidad, desde, hasta, lado, corte, resonancia, efectos }: Golpe): Cambiable | void {
     const { ctx } = this;
     let b = this.buscar(muestra);
     if (!b) return;
     if (velocidad < 0) { b = this.invertir(b); [desde, hasta] = [1 - hasta, 1 - desde]; }
     const ritmo = Math.abs(velocidad), dentro = (hasta - desde) * b.duration, dura = dentro / ritmo;
-    const t = Math.max(cuando, this.ahora()), v = Math.min(volumen, 2);
+    const t = Math.max(cuando, this.ahora()), v = Math.min(volumen || 1, 2);
     const s = ctx.createBufferSource(), g = ctx.createGain();
     s.buffer = b;
-    s.playbackRate.value = ritmo;
+    const marcha = new Deslizador(s.playbackRate, ritmo, true);
     // Entrada y salida suaves, para que un corte no haga «clic».
     const borde = Math.min(0.003, dura / 4);
     g.gain.setValueAtTime(desde > 0 ? 0 : v, t);
     if (desde > 0) g.gain.linearRampToValueAtTime(v, t + borde);
     g.gain.setValueAtTime(v, t + dura - borde);
     g.gain.linearRampToValueAtTime(0, t + dura);
-    let n: AudioNode = s;
-    if (corte !== null) {
-      const f = ctx.createBiquadFilter();
-      f.type = "lowpass";
-      f.frequency.value = Math.min(corte, ctx.sampleRate * 0.45);
-      f.Q.value = 0.7 + resonancia * 20;
-      n = n.connect(f);
-    }
-    if (lado) {
-      const p = ctx.createStereoPanner();
-      p.pan.value = lado;
-      n = n.connect(p);
-    }
-    n.connect(g).connect(this.destino(efectos, t, t + dura));
+    const voz = new Voz(ctx, s.connect(g), this.destino(efectos, t, t + dura), b.numberOfChannels === 1);
+    if (corte !== null) voz.corte(corte);
+    if (resonancia) voz.resonancia(resonancia);
+    if (lado) voz.lado(lado);
+    if (!volumen) voz.volumen(0);
     s.start(t, desde * b.duration, dentro);
+    let final = t + dura;
+    return {
+      cambiar(cuando, a, segundos) {
+        const t2 = Math.max(cuando, t);
+        if (t2 >= final) return;
+        if (a.velocidad !== undefined) {
+          // Ya no acabará cuando se pensaba: se quita el final previsto y termina con la muestra.
+          g.gain.cancelScheduledValues(Math.max(t2, t + borde + 0.0001));
+          final = Infinity;
+          marcha.ir(a.velocidad, t2, segundos);
+        }
+        if (a.volumen !== undefined) voz.volumen(Math.min(a.volumen, 2) / v, t2, segundos);
+        if (a.corte !== undefined) voz.corte(a.corte, t2, segundos);
+        if (a.resonancia !== undefined) voz.resonancia(a.resonancia, t2, segundos);
+        if (a.lado !== undefined) voz.lado(a.lado, t2, segundos);
+      },
+    };
   }
   private invertir(b: AudioBuffer): AudioBuffer {
     let r = this.alReves.get(b);
@@ -112,13 +121,18 @@ export class Audio<C extends BaseAudioContext = AudioContext> implements Salida 
     return r;
   }
 
+  cambiarEfecto(id: number, cambio: CambioEfecto): void {
+    // Si no está en marcha, ya recibirá sus cambios al crearse.
+    for (const c of this.cadenas.values()) if (c.id === id) c.cambiar(cambio);
+  }
+
   /** Por dónde entra el sonido; `efectos` va del bloque de fuera al de dentro. */
   private destino(efectos: Efecto[], t: number, fin: number): AudioNode {
     let d: AudioNode = this.mezcla, clave = "";
     for (const e of efectos) {
-      clave += JSON.stringify(e);
+      clave += e.propio ? `#${e.propio.id}` : JSON.stringify(e);
       let c = this.cadenas.get(clave);
-      if (!c) this.cadenas.set(clave, c = crearEfecto(this.ctx, e, d, t));
+      if (!c) this.cadenas.set(clave, c = { ...crearEfecto(this.ctx, e, d, t), id: e.propio?.id });
       c.uso = Math.max(c.uso, fin);
       d = c.entrada;
     }

@@ -79,10 +79,11 @@ class Analizador {
     if (this.t.tipo === "fin" || this.es("}") || this.t.salto) return;
     throw new ErrorEnie(`No esperaba ${this.describir()} aquí`, this.t.pos, "Cada instrucción va en su propia línea");
   }
-  bloque(de: string): Sent[] {
+  bloque(de: string, alAbrir?: () => void): Sent[] {
     const abre = this.pedir("{", `para empezar ${de}`);
     return this.aislado(0, () => {
       const r: Sent[] = [];
+      alAbrir?.();
       while (this.si(";"));
       while (!this.es("}")) {
         if (this.t.tipo === "fin") throw new ErrorEnie(`Falta cerrar ${de}`, abre.pos, "Añade una } al final");
@@ -564,12 +565,27 @@ class Analizador {
       return r;
     });
   }
-  /** `f(x) { … }` pasa el bloque a `f` como último argumento. */
+  /** `f(x) { … }` pasa el bloque a `f` como último argumento. Puede recibir valores: `f(x) { a, b => … }`. */
   bloqueFinal(e: Llamada): Expr {
     if (this.sinBloque || !this.es("{") || this.t.salto) return e;
     const pos = this.t.pos;
-    e.args.push({ pos, esBloque: true, valor: { k: "funcion", pos, genericos: [], params: [], cuerpo: this.bloque("el bloque") } });
+    let params: Parametro[] = [];
+    const cuerpo = this.bloque("el bloque", () => {
+      if (this.es("(") && this.esFlecha()) params = this.parametros();
+      else if (this.recibe()) do { const { pos, valor, original } = this.tomar(); params.push({ nombre: valor, original, pos }); } while (this.si(","));
+      else return;
+      this.pedir("=>", "en el bloque");
+    });
+    e.args.push({ pos, esBloque: true, valor: { k: "funcion", pos, genericos: [], params, cuerpo } });
     return e;
+  }
+  /** Si lo que viene es `a =>` o `a, b =>`. */
+  private recibe(): boolean {
+    for (let j = this.i; this.tokens[j]?.tipo === "nombre"; j += 2) {
+      if (this.es("=>", this.tokens[j + 1])) return true;
+      if (!this.es(",", this.tokens[j + 1])) return false;
+    }
+    return false;
   }
 
   texto(t: Token): Expr {

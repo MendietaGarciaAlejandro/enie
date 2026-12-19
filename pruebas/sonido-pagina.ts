@@ -1,4 +1,4 @@
-import { EFECTOS_DISPONIBLES, MUESTRAS, SINTES, type Golpe, type Timbre } from "../src/biblioteca/musica.ts";
+import { EFECTOS_DISPONIBLES, MUESTRAS, SINTES, type Ajuste, type Cambiable, type CambioEfecto, type Efecto, type Golpe, type Timbre } from "../src/biblioteca/musica.ts";
 import { Audio } from "../web/audio.ts";
 import type { Medida } from "./sonido.ts";
 
@@ -10,10 +10,12 @@ const INICIO = 0.5;
 const NOTA: Timbre = { sinte: "triangulo", volumen: 0.7, efectos: [], ataque: null, caida: null, sosten: null, relajacion: null, corte: null, resonancia: 0, lado: 0, vibrato: 0 };
 const GOLPE: Golpe = { volumen: 1, velocidad: 1, desde: 0, hasta: 1, lado: 0, corte: null, resonancia: 0, efectos: [] };
 
-async function medir(nombre: string, dura: number, hz: number, tocar: (a: Audio<OfflineAudioContext>) => void): Promise<Medida> {
+async function medir(nombre: string, dura: number, hz: number, tocar: (a: Audio<OfflineAudioContext>) => unknown, luego?: { en: number; haz: (a: Audio<OfflineAudioContext>, sonando: Cambiable) => void }): Promise<Medida> {
   const ctx = new OfflineAudioContext(2, HZ * 5.5, HZ), a = new Audio(ctx);
   await a.listo;
-  tocar(a);
+  const suena = tocar(a) as Cambiable;
+  // Como en la realidad: el cambio llega con el sonido en marcha, un poco antes de su momento.
+  if (luego) ctx.suspend(INICIO + luego.en - 0.1).then(() => { luego.haz(a, suena); ctx.resume(); });
   const b = await ctx.startRendering(), [i, d] = [0, 1].map((c) => b.getChannelData(c).subarray(HZ * INICIO));
   const suma = i.map((x, n) => (x + d[n]) / 2);
   const rms = (x: Float32Array) => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
@@ -21,7 +23,7 @@ async function medir(nombre: string, dura: number, hz: number, tocar: (a: Audio<
   // Lo agudo: la energía de la diferencia entre muestras seguidas, que crece con la frecuencia.
   const trozo = sonando(suma), resta = trozo.map((x, n) => (n ? x - trozo[n - 1] : 0));
   return {
-    nombre, pico: i.reduce((m, x, n) => Math.max(m, Math.abs(x), Math.abs(d[n])), 0), volumen: rms(trozo), cola: rms(suma.subarray(HZ * 4.5)),
+    nombre, aspereza: suma.reduce((m, _, n) => (n > 1 ? Math.max(m, Math.abs(suma[n] - 2 * suma[n - 1] + suma[n - 2])) : 0), 0), pico: i.reduce((m, x, n) => Math.max(m, Math.abs(x), Math.abs(d[n])), 0), volumen: rms(trozo), cola: rms(suma.subarray(HZ * 4.5)),
     cents: hz && desafinado(suma, hz), brillo: rms(resta) / (2 * rms(trozo)), izquierda: rms(sonando(i)), derecha: rms(sonando(d)), raro: suma.some((x) => !Number.isFinite(x)),
   };
 }
@@ -65,6 +67,36 @@ export async function medirTodo(): Promise<Medida[]> {
   await golpe("golpe a la derecha", "caja", { lado: 0.8 });
   await golpe("golpe apagado", "caja", { corte: 400 });
   await nota("sin efecto", { sinte: "sierra" });
-  for (const [e, mezcla] of Object.entries(EFECTOS_DISPONIBLES)) await nota(`con ${e}`, { sinte: "sierra", efectos: [{ nombre: e, mezcla, cantidad: 0.5, segundos: 0.375 }] });
+  for (const [e, mezcla] of Object.entries(EFECTOS_DISPONIBLES)) await nota(`con ${e}`, { sinte: "sierra", efectos: [{ nombre: e, mezcla, cantidad: 0.5, segundos: 0.375, corte: null, resonancia: null }] });
+
+  // ── Cambios mientras suena. Se mide desde el 0.1 hasta el 0.6, y el cambio llega en el 0.15.
+  const cambiar = (nombre: string, cambio: Partial<Timbre>, ajustes: [en: number, Ajuste, segundos: number][], tono = 69, hz = 440) =>
+    medir(nombre, 0.6, hz, (a) => a.nota(INICIO, tono, 3, { ...NOTA, sosten: 1, ...cambio }), { en: 0.15, haz: (_, s) => { for (const [en, a, d] of ajustes) s.cambiar(INICIO + en, a, d); } }).then((m) => r.push(m));
+  await nota("seno largo", { sinte: "seno" }, 69, 3);
+  for (const sinte of ["sierra", "electrico", "guitarra", "acido"]) await cambiar(`${sinte} sube`, { sinte }, [[0.15, { tono: 69 }, 0]], 64);
+  await cambiar("se calla", { sinte: "seno" }, [[0.15, { volumen: 0 }, 0.05]]);
+  await cambiar("aparece", { sinte: "seno", volumen: 0 }, [[0.15, { volumen: 0.7 }, 0.05]]);
+  await cambiar("se arrepiente", { sinte: "seno" }, [[0.15, { volumen: 0 }, 0.4], [0.25, { volumen: 0.7 }, 0.05]]);
+  await cambiar("se va a la derecha", { sinte: "seno" }, [[0.15, { lado: 1 }, 0.05]]);
+  await cambiar("se filtra", { sinte: "seno" }, [[0.15, { corte: 60 }, 0.05]]);
+  await cambiar("se abre", { sinte: "sierra", corte: 300 }, [[0.15, { corte: 12000 }, 0.05]]);
+  await nota("cerrado", { sinte: "sierra", corte: 300 }, 69, 3);
+  await medir("golpe que se frena", 0.6, 0, (a) => a.golpe(INICIO, "platillo", GOLPE), { en: 0.15, haz: (_, s) => s.cambiar(INICIO + 0.15, { velocidad: 0.3 }, 0.1) }).then((m) => r.push(m));
+  const efecto = async (nombre: string, e: Partial<Efecto>, c: Partial<Efecto> | undefined) => {
+    const base: Efecto = { nombre: "paso_bajo", mezcla: 1, cantidad: 0.5, segundos: 0.375, corte: null, resonancia: null, ...e }, propio = { id: 1, cambios: [] as CambioEfecto[] };
+    await medir(nombre, 0.6, 0, (a) => a.nota(INICIO, 69, 3, { ...NOTA, sinte: "seno", efectos: [{ ...base, propio }] }), {
+      en: 0.15, haz: (a) => { if (c) a.cambiarEfecto(1, { cuando: INICIO + 0.15, segundos: 0.05, efecto: { ...base, ...c } }); },
+    }).then((m) => r.push(m));
+  };
+  for (const [e, c] of Object.entries(CAMBIOS)) {
+    await efecto(`${e} fijo`, { nombre: e, mezcla: e === "fase" ? 0.5 : 1 }, undefined);
+    await efecto(`${e} cambia`, { nombre: e, mezcla: e === "fase" ? 0.5 : 1 }, c);
+  }
   return r;
 }
+
+/** Un cambio de cada efecto que se tiene que notar en un tono puro. */
+const CAMBIOS: Record<string, Partial<Efecto>> = {
+  eco: { mezcla: 0 }, reverberacion: { mezcla: 0 }, paso_bajo: { corte: 80 }, paso_alto: { corte: 8000 }, paso_banda: { corte: 8000 }, distorsion: { cantidad: 0 }, coro: { mezcla: 0 },
+  tremolo: { mezcla: 0 }, bits: { cantidad: 0 }, anillo: { mezcla: 0 }, flanger: { mezcla: 0 }, fase: { mezcla: 0 }, puerta: { mezcla: 0 }, vaiven: { mezcla: 0 },
+};

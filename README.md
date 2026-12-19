@@ -390,6 +390,18 @@ tocar("mi_loop", pulsos: 4)                // ajustado para durar 4 pulsos (camb
 esperar(pulsos_de("mi_loop"))              // lo que dura
 ```
 
+### Cambiar lo que ya suena
+
+`nota` y `tocar` devuelven el sonido, y `cambiar` lo modifica sin volver a empezar. Con `durante`, el cambio es gradual y tarda esos pulsos:
+
+```
+constante n = nota(La2, 8, sinte: "supersierra", corte: 400)
+esperar(2)
+n.cambiar(tono: Mi3, corte: 3000, durante: 2)
+```
+
+Se pueden cambiar `tono`, `volumen`, `corte`, `resonancia` y `lado`; en los golpes, `velocidad` en vez de `tono`.
+
 ### Efectos
 
 ```
@@ -399,7 +411,22 @@ con_efecto("eco", 0.6, pulsos: 0.5) {
 }
 ```
 
-El primer número es la cantidad, de 0 a 1. Con `mezcla` se elige cuánto se oye el efecto frente al sonido original. Los bloques se pueden anidar o poner alrededor de un `en_vivo`.
+El primer número es la cantidad, de 0 a 1. Con `mezcla` se elige cuánto se oye el efecto frente al sonido original. En los filtros, `corte` (en hercios) y `resonancia` permiten afinar más; en `eco` y `reverberacion`, `corte` oscurece lo que se repite. Los bloques se pueden anidar o poner alrededor de un `en_vivo`.
+
+Si el bloque recibe un valor, es su efecto, y se puede cambiar mientras suena, también desde otro bucle:
+
+```
+con_efecto("paso_bajo", corte: 300) { filtro =>
+    en_vivo "arpegio" {
+        nota([La3, Do4, Mi4].turno(), 0.4)
+        esperar(0.25)
+    }
+    en_vivo "mano" {
+        filtro.cambiar(corte: 5000, durante: 8)
+        esperar(16)
+    }
+}
+```
 
 | Efecto | Qué cambia la cantidad |
 |---|---|

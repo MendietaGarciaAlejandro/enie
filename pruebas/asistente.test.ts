@@ -54,7 +54,7 @@ explica("un método añadido", `${E}"a".ec|o()`, "función eco(): Texto", "./m:3
 explica("una estructura al crearla", `${E}Clie|nte("x")`, "estructura Cliente(nombre: Texto, saldo: Decimal = …)", "p:2:12");
 explica("un tipo", `${E}variable x: Clie|nte = c`, "estructura Cliente(nombre: Texto, saldo: Decimal = …)", "p:2:12");
 explica("un caso con datos", `${E}mostrar(Color.Ver|de(1))`, "Color.Verde(tono: Número)", "./m:4:36");
-explica("una biblioteca en JavaScript, sin lugar", `usar "ñ/musica"\nno|ta(Do4)`, 'función nota(tono: Cualquiera, duracion: Número = …, volumen: Número = …, sinte: Texto = …, ataque: Número? = …, caida: Número? = …, sosten: Número? = …, relajacion: Número? = …, corte: Número? = …, resonancia: Número = …, lado: Número = …, vibrato: Número = …)');
+explica("una biblioteca en JavaScript, sin lugar", `usar "ñ/musica"\nno|ta(Do4)`, 'función nota(tono: Cualquiera, duracion: Número = …, volumen: Número = …, sinte: Texto = …, ataque: Número? = …, caida: Número? = …, sosten: Número? = …, relajacion: Número? = …, corte: Número? = …, resonancia: Número = …, lado: Número = …, vibrato: Número = …): Sonando');
 explica("nada en un hueco", `mostrar(1) | `, undefined);
 
 test("los errores no impiden explicar el resto, y llevan su módulo", () => {

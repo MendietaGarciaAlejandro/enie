@@ -21,6 +21,8 @@ export interface Medida {
   cents: number;
   /** Cuánto pesa lo agudo, de 0 a 1. */
   brillo: number;
+  /** El salto más brusco de la onda: un «clic» lo dispara. */
+  aspereza: number;
   izquierda: number; derecha: number; raro: boolean;
 }
 
@@ -48,7 +50,7 @@ rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 if (!Array.isArray(leido)) throw new Error(`No se pudo medir (código ${codigo}): ${leido.error}`);
 const medidas = new Map(leido.map((m) => [m.nombre, m]));
 if (process.env.ENIE_VER) {
-  for (const m of leido) console.log(m.nombre.padEnd(20), ...[m.pico, m.volumen, m.cola, m.brillo, m.izquierda, m.derecha].map((x) => x.toFixed(4)), m.cents);
+  for (const m of leido) console.log(m.nombre.padEnd(20), ...[m.pico, m.volumen, m.cola, m.brillo, m.izquierda, m.derecha, m.aspereza].map((x) => x.toFixed(4)), m.cents);
 }
 
 const de = (n: string) => { const m = medidas.get(n); assert.ok(m, `falta ${n}`); return m; };
@@ -89,5 +91,29 @@ test("cada efecto cambia el sonido", () => {
     const m = de(`con ${e}`), d = Math.abs(db(m.volumen, seco.volumen)) + Math.abs(m.brillo - seco.brillo) * 20 + Math.abs(db(m.pico, seco.pico)) + Math.abs(db(Math.max(m.cola, 1e-5), Math.max(seco.cola, 1e-5))) / 10;
     assert.ok(d > 0.3, `${e} casi no se nota (${d.toFixed(2)})`);
     assert.ok(Math.abs(db(m.volumen, seco.volumen)) < 8, `${e} cambia demasiado el volumen`);
+  }
+});
+
+test("una nota cambia mientras suena", () => {
+  for (const n of ["sierra", "electrico", "guitarra", "acido"]) assert.ok(Math.abs(de(`${n} sube`).cents) < 20, `${n} se queda a ${de(`${n} sube`).cents} cents`);
+  const normal = de("seno largo");
+  assert.ok(de("se calla").volumen < normal.volumen * 0.65 && de("se calla").volumen > normal.volumen * 0.4);
+  assert.ok(de("aparece").volumen > normal.volumen * 0.7 && de("aparece").volumen < normal.volumen * 0.95);
+  assert.ok(de("se arrepiente").volumen > normal.volumen * 0.85 && de("se arrepiente").volumen < normal.volumen * 0.99);
+  assert.ok(de("se va a la derecha").derecha > de("se va a la derecha").izquierda * 1.8);
+  assert.ok(de("se filtra").volumen < normal.volumen * 0.7);
+  assert.ok(de("se abre").brillo > de("cerrado").brillo * 1.5);
+  assert.ok(de("golpe que se frena").brillo < de("platillo").brillo * 0.9);
+});
+test("los cambios no hacen «clic»", () => {
+  const normal = de("seno largo").aspereza;
+  for (const n of ["se calla", "aparece", "se arrepiente", "se va a la derecha", "se filtra"]) assert.ok(de(n).aspereza < normal * 2, `${n}: ${(de(n).aspereza / normal).toFixed(1)} veces más brusco`);
+});
+test("cada efecto cambia mientras suena", () => {
+  for (const n of Object.keys(EFECTOS_DISPONIBLES)) {
+    const a = de(`${n} fijo`), b = de(`${n} cambia`);
+    const d = Math.abs(db(b.volumen, a.volumen)) + Math.abs(db(b.izquierda / b.derecha, a.izquierda / a.derecha)) + Math.abs(db(b.brillo, a.brillo));
+    assert.ok(d > 0.1, `${n} no se entera del cambio (${d.toFixed(3)})`);
+    assert.ok(!b.raro && b.pico < 0.35, `${n} da un golpe de volumen al cambiar: ${b.pico}`);
   }
 });

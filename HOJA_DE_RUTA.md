@@ -71,8 +71,9 @@ Es la prioridad actual. Tan completa como Sonic Pi y Strudel, con las dos formas
 ### Lo que hace grande a Sonic Pi
 - [x] Muchos más sintetizadores y efectos
 - [x] Moldear cada nota: ataque, caída, filtro, lado y vibrato
-- [ ] Ajustar por separado cada parámetro de un efecto
-- [ ] Cambiar un sonido o un efecto mientras suena
+- [x] Corte y resonancia propios en los efectos que filtran
+- [ ] Ajustar por separado todo lo demás de cada efecto
+- [x] Cambiar un sonido o un efecto mientras suena
 - [x] Bucles que se avisan y se esperan entre sí
 - [x] Azar repetible: la misma semilla da la misma música
 - [x] Listas circulares y ritmos euclidianos
