@@ -1,0 +1,82 @@
+name: Publicar
+
+# Con una etiqueta como v0.1.0 crea las apps y las publica en Releases.
+# Lanzado a mano, solo las crea: quedan unos días como archivos de la ejecución.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  crear:
+    name: ${{ matrix.sistema }}
+    strategy:
+      matrix:
+        include:
+          - sistema: windows-latest
+            app: instaladores/win-unpacked/enie-en-vivo.exe
+          - sistema: ubuntu-latest
+            app: instaladores/linux-unpacked/enie-en-vivo
+          - sistema: macos-latest
+            app: instaladores/mac-arm64/*.app/Contents/MacOS/*
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Comprobar que la etiqueta coincide con la versión
+        if: github.ref_type == 'tag'
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::La etiqueta es $GITHUB_REF_NAME, pero package.json dice $version"
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run tipos
+      - run: npm run pruebas
+      - name: Crear la app
+        run: npm run escritorio:instalador
+      - name: Probar la app creada
+        run: |
+          app=(${{ matrix.app }})
+          export ENIE_APP="${app[0]}"
+          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node --test pruebas/escritorio.ts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.sistema }}
+          path: |
+            instaladores/enie-*.exe
+            instaladores/enie-*.zip
+            instaladores/enie-*.dmg
+            instaladores/enie-*.AppImage
+          if-no-files-found: error
+          # Ya están comprimidos.
+          compression-level: 0
+          retention-days: 5
+
+  publicar:
+    if: github.ref_type == 'tag'
+    needs: crear
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: apps
+          merge-multiple: true
+      - name: Publicar en Releases
+        run: gh release create "$GITHUB_REF_NAME" apps/* --repo "$GITHUB_REPOSITORY" --title "Ñ ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

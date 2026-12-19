@@ -43,7 +43,7 @@ Está hecho o configurado, pero nadie lo ha probado todavía:
 
 - [ ] Pruebas automáticas en GitHub con cada cambio, en Windows, Mac y Linux
 - [ ] Crear allí las apps de los tres sistemas y publicarlas en *Releases*
-- [ ] Guardar en el proyecto las pruebas de la app de escritorio, que hasta ahora se han hecho aparte
+- [x] Pruebas de la app de escritorio dentro del proyecto
 - [ ] Elegir una licencia antes de hacer público el repositorio
 
 **Hecho cuando** cada versión se publica sola, probada en los tres sistemas.

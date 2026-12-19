@@ -28,7 +28,8 @@ node src/cli.ts compilar ejemplos/hola.enie   crear un .mjs que funciona con Nod
 npm run escritorio                            app de escritorio
 npm run escritorio:instalador                 la app para este sistema, en instaladores/
 npm run web:construir                         página estática en sitio/
-npm run pruebas
+npm run pruebas                               lenguaje, música y ejemplos
+npm run pruebas:escritorio                    maneja la app de verdad: abre ventanas unos segundos
 ```
 
 En la terminal, la música se escribe en lugar de sonar.
@@ -174,6 +175,17 @@ El primer número es la cantidad, de 0 a 1. Con `mezcla` se elige cuánto se oye
 | `distorsion` | la suciedad |
 | `coro` | la anchura |
 | `tremolo` | la profundidad (`pulsos`: cada cuánto) |
+
+## Publicar una versión
+
+GitHub pasa las pruebas en Windows, Mac y Linux con cada cambio que se sube. Para publicar, cambia `version` en `package.json`, guarda el commit y sube una etiqueta con el mismo número:
+
+```
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+GitHub crea las apps de los tres sistemas, las prueba y, si todo va bien, las publica en *Releases*. Para crearlas sin publicar, lanza «Publicar» a mano desde la pestaña *Actions*.
 
 ## Por dentro
 

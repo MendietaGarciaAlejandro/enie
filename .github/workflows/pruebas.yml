@@ -1,0 +1,39 @@
+name: Pruebas
+
+on:
+  push:
+    branches: ["**"]
+    # Los minutos de un repositorio privado son limitados: los textos no necesitan pruebas.
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probar:
+    name: ${{ matrix.sistema }}
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run tipos
+      - run: npm run pruebas
+      - run: npm run web:construir
+      - name: Descargar Electron
+        run: npx --no-install install-electron
+      - name: Probar la app de escritorio
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run pruebas:escritorio
