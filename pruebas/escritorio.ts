@@ -34,14 +34,24 @@ const opciones = [
 /** Todo lo que se abre, para no dejar nada en marcha si algo falla. */
 const procesos: ChildProcess[] = [];
 function lanzar(...args: string[]) {
-  const p = spawn(ejecutable, args, { stdio: "ignore" });
+  const p = spawn(ejecutable, args, { stdio: ["ignore", "ignore", "pipe"] });
   procesos.push(p);
-  return { proceso: p, fin: new Promise<true>((r) => { p.on("exit", () => r(true)); p.on("error", () => r(true)); }) };
+  let dicho = "", muerta = "";
+  p.stderr!.on("data", (d) => { dicho = (dicho + d).slice(-4000); });
+  return {
+    proceso: p,
+    fin: new Promise<true>((r) => {
+      p.on("exit", (codigo, senal) => { muerta = `se ha cerrado (${senal ?? codigo})`; r(true); });
+      p.on("error", (e) => { muerta = `no se puede ejecutar (${e.message})`; r(true); });
+    }),
+    /** Vacío mientras sigue en marcha. */
+    muerta: () => muerta, dicho: () => dicho.trim() || "(nada)",
+  };
 }
 
-async function hasta<T>(f: () => T | Promise<T>, que: string, max = 20_000): Promise<NonNullable<T>> {
+async function hasta<T>(f: () => T | Promise<T>, que: string, max = 20_000, rendirse = () => false): Promise<NonNullable<T>> {
   let ultimo: unknown;
-  for (const t = Date.now(); Date.now() - t < max;) {
+  for (const t = Date.now(); Date.now() - t < max && !rendirse();) {
     try { const v = await f(); if (v) return v; } catch (e) { ultimo = e; }
     await new Promise((r) => setTimeout(r, 25));
   }
@@ -64,11 +74,11 @@ async function puertoUdpLibre(): Promise<number> {
 }
 
 /** Conexión con el protocolo de depuración de Chromium o de Node. */
-async function conectar(puerto: number, tipo?: string) {
+async function conectar(puerto: number, tipo?: string, rendirse?: () => boolean) {
   const url = await hasta(async () => {
     const l = await (await fetch(`http://127.0.0.1:${puerto}/json`)).json() as { type: string; url: string; webSocketDebuggerUrl: string }[];
     return l.find((x) => !tipo || (x.type === tipo && x.url.endsWith("index.html")))?.webSocketDebuggerUrl;
-  }, `conectar con ${tipo ?? "el proceso principal"}`, 60_000);
+  }, `conectar con ${tipo ?? "el proceso principal"}`, 60_000, rendirse);
   const ws = new WebSocket(url), esperas = new Map<number, { bien(d: any): void; mal(e: Error): void }>();
   let n = 0, parada = "";
   await new Promise((r) => { ws.onopen = r; });
@@ -101,8 +111,11 @@ const $ = (id: string) => `document.getElementById("${id}")`;
 
 async function abrir(...args: string[]) {
   const [p1, p2] = await puertosLibres(2);
-  const { proceso, fin } = lanzar(`--remote-debugging-port=${p1}`, `--inspect=${p2}`, ...opciones, ...base, ...args);
-  const [pagina, principal] = await Promise.all([conectar(p1, "page"), conectar(p2)]);
+  const { proceso, fin, muerta, dicho } = lanzar(`--remote-debugging-port=${p1}`, `--inspect=${p2}`, ...opciones, ...base, ...args);
+  const rendirse = () => !!muerta();
+  const [pagina, principal] = await Promise.all([conectar(p1, "page", rendirse), conectar(p2, undefined, rendirse)]).catch((e) => {
+    throw new Error(`La app no se abre: ${muerta() || "sigue en marcha, pero no contesta"}. Ha dicho:\n${dicho()}`, { cause: e });
+  });
   // La página se comporta como si tuviera el foco, aunque haya otra ventana delante.
   await pagina.enviar("Emulation.setFocusEmulationEnabled", { enabled: true });
   const app = {
