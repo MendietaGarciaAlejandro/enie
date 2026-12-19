@@ -58,7 +58,7 @@ Es la prioridad actual. Las bibliotecas se apoyan en él, así que va primero.
 ### Herramientas
 - [x] Pruebas escritas en Ñ
 - [x] Formateador de código
-- [ ] Extensión de VS Code: colores, errores y autocompletado
+- [x] Extensión de VS Code: colores, errores y autocompletado
 - [ ] Referencia completa del lenguaje
 
 **Hecho cuando** una biblioteca grande, como la de música, se puede escribir entera en Ñ.

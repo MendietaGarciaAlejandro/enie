@@ -1,0 +1,94 @@
+{
+  "name": "Ñ",
+  "scopeName": "source.enie",
+  "patterns": [{ "include": "#codigo" }],
+  "repository": {
+    "codigo": {
+      "patterns": [
+        { "include": "#comentarios" },
+        { "include": "#textos" },
+        { "include": "#definiciones" },
+        { "include": "#claves" },
+        { "include": "#numeros" },
+        { "include": "#nombres" },
+        { "include": "#signos" }
+      ]
+    },
+    "comentarios": {
+      "patterns": [
+        { "name": "comment.line.double-slash.enie", "match": "//.*$" },
+        { "name": "comment.block.enie", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "textos": {
+      "patterns": [
+        { "name": "string.quoted.triple.enie", "begin": "\"\"\"", "end": "\"\"\"", "patterns": [{ "include": "#dentro" }] },
+        { "name": "string.quoted.double.enie", "begin": "\"", "end": "\"|$", "patterns": [{ "include": "#dentro" }] }
+      ]
+    },
+    "dentro": {
+      "patterns": [
+        { "name": "constant.character.escape.enie", "match": "\\\\[nt\"\\\\{}]" },
+        { "name": "invalid.illegal.escape.enie", "match": "\\\\." },
+        {
+          "name": "meta.embedded.expression.enie",
+          "begin": "\\{",
+          "end": "\\}",
+          "beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.enie" } },
+          "endCaptures": { "0": { "name": "punctuation.section.embedded.end.enie" } },
+          "patterns": [{ "include": "#llaves" }, { "include": "#codigo" }]
+        }
+      ]
+    },
+    "llaves": { "begin": "\\{", "end": "\\}", "patterns": [{ "include": "#llaves" }, { "include": "#codigo" }] },
+    "definiciones": {
+      "patterns": [
+        {
+          "match": "(?<![.\\p{L}\\p{N}_])(funci[oó]n)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": { "1": { "name": "storage.type.function.enie" }, "2": { "name": "entity.name.function.enie" } }
+        },
+        {
+          "match": "(?<![.\\p{L}\\p{N}_])(estructura|interfaz|enumeraci[oó]n)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": { "1": { "name": "storage.type.enie" }, "2": { "name": "entity.name.type.enie" } }
+        },
+        {
+          "match": "(?<![.\\p{L}\\p{N}_])(operador)\\s+(\\*\\*|[-+*/%<])",
+          "captures": { "1": { "name": "storage.type.function.enie" }, "2": { "name": "entity.name.function.operator.enie" } }
+        }
+      ]
+    },
+    "claves": {
+      "patterns": [
+        {
+          "name": "keyword.control.enie",
+          "match": "(?<![.\\p{L}\\p{N}_])(devolver|si|sino|entonces|mientras|para|en|repetir|veces|romper|continuar|seg[uú]n|intentar|capturar|finalmente|lanzar|producir|usar|como|exportar)(?![\\p{L}\\p{N}_]|\\s*:)"
+        },
+        { "name": "storage.type.enie", "match": "(?<![.\\p{L}\\p{N}_])(variable|constante|funci[oó]n|estructura|interfaz|enumeraci[oó]n|ampliar)(?![\\p{L}\\p{N}_]|\\s*:)" },
+        { "name": "constant.language.enie", "match": "(?<![.\\p{L}\\p{N}_])(verdadero|falso|nulo)(?![\\p{L}\\p{N}_])" },
+        { "name": "variable.language.this.enie", "match": "(?<![.\\p{L}\\p{N}_])este(?![\\p{L}\\p{N}_])" },
+        { "name": "keyword.operator.logical.enie", "match": "(?<![.\\p{L}\\p{N}_])no(?![\\p{L}\\p{N}_])|(?<=\\s)[yo](?=\\s+[^=+*/%.,)\\]}\\s-])" },
+        { "name": "keyword.control.enie", "match": "(?<=\\s)de(?=\\s+\")" }
+      ]
+    },
+    "numeros": {
+      "patterns": [{ "name": "constant.numeric.enie", "match": "(?<![\\p{L}\\p{N}_])\\d[\\d_]*(\\.\\d[\\d_]*)?([eE][+-]?\\d+)?" }]
+    },
+    "nombres": {
+      "patterns": [
+        { "name": "constant.other.note.enie", "match": "(?<![.\\p{L}\\p{N}_])(Do|Re|Mi|Fa|Sol|La|Si)[0-8][sb]?(?![\\p{L}\\p{N}_])" },
+        { "name": "support.type.enie", "match": "(?<![.\\p{L}\\p{N}_])(N[uú]mero|Texto|L[oó]gico|Decimal|Lista|Mapa|Secuencia|Cualquiera|Nada|SQL)(?![\\p{L}\\p{N}_])" },
+        { "name": "variable.other.constant.enie", "match": "(?<![.\\p{L}\\p{N}_])\\p{Lu}[\\p{Lu}\\p{N}_]+(?![\\p{L}\\p{N}_])" },
+        { "name": "entity.name.type.enie", "match": "(?<![\\p{L}\\p{N}_])\\p{Lu}[\\p{L}\\p{N}_]*" },
+        { "name": "entity.name.function.enie", "match": "(?<![\\p{L}\\p{N}_])[\\p{L}_][\\p{L}\\p{N}_]*(?=\\(|\\s+\"[^\"]*\"\\s*\\{)" },
+        { "name": "variable.other.property.enie", "match": "(?<=\\.)[\\p{L}_][\\p{L}\\p{N}_]*" },
+        { "name": "variable.other.enie", "match": "[\\p{L}_][\\p{L}\\p{N}_]*" }
+      ]
+    },
+    "signos": {
+      "patterns": [
+        { "name": "storage.type.function.arrow.enie", "match": "=>" },
+        { "name": "keyword.operator.enie", "match": "\\.\\.<|\\.\\.\\.|\\.\\.|==|!=|<=|>=|\\+=|-=|\\*=|/=|\\?\\?|\\*\\*|[-+*/%=<>?]" }
+      ]
+    }
+  }
+}

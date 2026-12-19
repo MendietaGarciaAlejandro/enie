@@ -4,3 +4,6 @@ construido/
 instaladores/
 *.db
 .claude/
+vscode/dist/
+vscode/dist-prueba/
+*.vsix

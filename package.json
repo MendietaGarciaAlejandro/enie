@@ -18,13 +18,17 @@
     "pruebas": "node --test \"pruebas/*.test.ts\"",
     "escritorio": "node escritorio/construir.ts && electron .",
     "escritorio:instalador": "node escritorio/construir.ts && electron-builder --publish never",
-    "pruebas:escritorio": "node escritorio/construir.ts && node --test pruebas/escritorio.ts"
+    "pruebas:escritorio": "node escritorio/construir.ts && node --test pruebas/escritorio.ts",
+    "vscode": "node vscode/construir.ts && node -e \"fs.mkdirSync('instaladores',{recursive:true})\" && cd vscode && vsce package --no-dependencies --allow-missing-repository --skip-license -o ../instaladores/enie-vscode.vsix",
+    "pruebas:vscode": "node vscode/construir.ts && node vscode/probar.ts"
   },
   "dependencies": {
     "esbuild": "^0.28.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/vscode": "^1.150.0",
+    "@vscode/vsce": "^4.1.1",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "typescript": "^7.1.2"

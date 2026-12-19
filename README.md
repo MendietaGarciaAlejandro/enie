@@ -29,9 +29,11 @@ node src/cli.ts formatear ejemplos            ordenar el código; con --comproba
 node src/cli.ts compilar ejemplos/hola.enie   crear un .mjs que funciona con Node, sin Ñ
 npm run escritorio                            app de escritorio
 npm run escritorio:instalador                 la app para este sistema, en instaladores/
+npm run vscode                                extensión de VS Code, en instaladores/
 npm run web:construir                         página estática en sitio/
 npm run pruebas                               lenguaje, música y ejemplos
 npm run pruebas:escritorio                    maneja la app de verdad: abre ventanas unos segundos
+npm run pruebas:vscode                        prueba la extensión en el VS Code instalado
 ```
 
 En la terminal, la música se escribe en lugar de sonar.
@@ -51,6 +53,15 @@ En Windows se crean tres formatos:
 En Mac se crea un `.dmg` y en Linux un `.AppImage`. Cada formato se crea en su propio sistema. No están firmados, así que Windows y Mac avisan al abrirlos.
 
 Un programa de Ñ tiene en la app los mismos permisos que tú: no ejecutes los de alguien en quien no confíes.
+
+## VS Code
+
+```
+npm run vscode
+code --install-extension instaladores/enie-vscode.vsix
+```
+
+Da colores, errores mientras escribes, sugerencias, ayuda al pasar el ratón, ir a la definición, formato y botones para ejecutar y pasar las pruebas. Usa el mismo compilador que la orden `enie`, así que dice siempre lo mismo.
 
 ## El lenguaje
 
@@ -329,6 +340,7 @@ src/nucleo       léxico → sintaxis → comprobador de tipos → generador de 
 src/ejecucion    lo que necesita un programa en marcha: hilos, Decimal, operaciones
 src/biblioteca   los módulos ñ/…: sus firmas se escriben en Ñ y su código en TypeScript
 src/cli.ts       la orden enie
+vscode           la extensión de VS Code; lo que sabe del código está en src/nucleo/asistente.ts
 web              el editor en vivo (editor.ts) y su versión web (app.ts)
 escritorio       la app: principal.ts (ventana, menús), marco.ts (cristal) y pantalla.ts (archivos, sesión)
 ```

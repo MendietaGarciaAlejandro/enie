@@ -1,0 +1,53 @@
+{
+  "name": "enie",
+  "displayName": "Ñ",
+  "description": "Colores, errores, sugerencias y formato para Ñ, el lenguaje de programación en español",
+  "version": "0.1.0",
+  "publisher": "enie",
+  "private": true,
+  "type": "module",
+  "engines": { "vscode": "^1.100.0" },
+  "categories": ["Programming Languages", "Formatters"],
+  "icon": "dist/icono.png",
+  "main": "./dist/extension.cjs",
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "enie",
+        "aliases": ["Ñ", "enie"],
+        "extensions": [".enie"],
+        "configuration": "./lenguaje.json",
+        "icon": { "light": "./dist/icono.png", "dark": "./dist/icono.png" }
+      }
+    ],
+    "grammars": [
+      { "language": "enie", "scopeName": "source.enie", "path": "./colores.json" }
+    ],
+    "taskDefinitions": [
+      { "type": "enie", "required": ["orden"], "properties": { "orden": { "type": "string", "description": "ejecutar o probar" } } }
+    ],
+    "commands": [
+      { "command": "enie.ejecutar", "title": "Ejecutar el programa", "category": "Ñ", "icon": "$(play)" },
+      { "command": "enie.probar", "title": "Pasar las pruebas", "category": "Ñ", "icon": "$(beaker)" }
+    ],
+    "menus": {
+      "editor/title/run": [
+        { "command": "enie.ejecutar", "when": "resourceLangId == enie", "group": "1" },
+        { "command": "enie.probar", "when": "resourceLangId == enie", "group": "2" }
+      ],
+      "commandPalette": [
+        { "command": "enie.ejecutar", "when": "editorLangId == enie" },
+        { "command": "enie.probar", "when": "editorLangId == enie" }
+      ]
+    },
+    "configurationDefaults": {
+      "[enie]": {
+        "editor.defaultFormatter": "enie.enie",
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true,
+        "editor.wordSeparators": "`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?"
+      }
+    }
+  }
+}
