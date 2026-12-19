@@ -11,7 +11,8 @@ import { cargar, localizar } from "./ejecucion/ejecutor.ts";
 import { AUSENTES_WEB, crearSitio, prepararPagina, servirSitio, type Compilar } from "./sitio.ts";
 import { BIBLIOTECAS, iniciar, pruebas, servidor } from "./terminal.ts";
 
-const AYUDA = `Ñ 0.1
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+const AYUDA = `Ñ ${version}
 
   enie programa.enie                     ejecuta un programa
   enie revisar programa.enie             busca errores sin ejecutarlo
