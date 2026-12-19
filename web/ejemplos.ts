@@ -4,6 +4,7 @@ export const EJEMPLOS: Record<string, string> = {
 tempo(120)
 
 // Cambia algo y pulsa Ctrl + Intro sin parar la música.
+// ¿Es tu primera vez? Pulsa «Aprender», aquí arriba.
 en_vivo "batería" {
     tocar(bombo)
     esperar(1)

@@ -174,6 +174,7 @@ test("con un error de sintaxis no hace nada", () => assert.throws(() => formatea
 
 test("los ejemplos y las bibliotecas en Ñ están en orden", () => {
   const todos: [string, string][] = [["ñ/fechas", FECHAS.trimStart()], ["ñ/música", MUSICA.trimStart()], ["ñ/patrones", PATRONES.trimStart()], ...Object.entries(EJEMPLOS),
+    ...readdirSync(join(raiz, "interfaz")).filter((f) => f.endsWith(".enie")).map((f): [string, string] => [f, readFileSync(join(raiz, "interfaz", f), "utf8").replaceAll("\r\n", "\n")]),
     ...readdirSync(join(raiz, "ejemplos"), { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".enie")).map((f): [string, string] => [f, readFileSync(join(raiz, "ejemplos", f), "utf8").replaceAll("\r\n", "\n")])];
   for (const [nombre, codigo] of todos) assert.equal(formatear(codigo), codigo, nombre);
 });

@@ -1,5 +1,9 @@
 # Cambios
 
+## Sin publicar
+
+- Un tutorial dentro de Ñ en vivo: 17 lecciones cortas, con música, que enseñan Ñ desde cero. Se abre con el botón «Aprender».
+
 ## 0.2.0
 
 Ñ ya sirve para hacer un programa de gestión completo, y lo lleva de ejemplo.

@@ -454,6 +454,38 @@ test("la interfaz de Ñ en vivo, escrita en Ñ", { timeout: 120_000 }, async () 
   await s.parar();
 });
 
+test("el tutorial: se sigue paso a paso, y el programa de quien lo usa no se toca", { timeout: 60_000 }, async () => {
+  const s = await servir(join(raiz, "interfaz/principal.enie"));
+  await ir(s.url);
+  assert.deepEqual(await ev(`
+    localStorage.clear(); const r = {}, c = () => document.getElementById("codigo"), salida = () => document.getElementById("salida").innerText, id = (i) => document.getElementById(i);
+    await hasta(() => c()?.value.includes("Aprender"), "que se abra, y hable del tutorial");
+    const pon = async (t) => { c().focus(); c().value = t; c().dispatchEvent(new Event("input", { bubbles: true })); await ya(); }, pulsa = async (t) => { boton(t).click(); await ya(); await ya(); };
+    const cual = () => document.querySelector("#leccion h2").textContent + "|" + campo("Lección").selectedOptions[0].textContent;
+    await pon('mostrar("lo mío")');
+    id("aprender").click(); await hasta(() => id("leccion"), "que se abra"); r.primera = [cual(), c().value, boton("Anterior").disabled, $$("#leccion code").length > 0, $$("#bucles").length];
+    await pulsa("Siguiente"); r.segunda = cual();
+    // Lo que se escribe en una lección sigue ahí al volver, y se puede dejar como estaba o ver cómo era.
+    await pon("nota(La3)"); await pulsa("Anterior"); await pulsa("Siguiente"); r.sigue = c().value;
+    await pulsa("Ver una solución"); r.solucion = [c().value.includes("Do5"), boton("Ver una solución").disabled];
+    await pulsa("Empezar de nuevo"); r.nuevo = [c().value.includes("Do5"), c().value.includes("Sol4"), boton("Empezar de nuevo").disabled];
+    // La de los errores: se ve el fallo, y al pasar a otra ya no está.
+    await pulsa("Siguiente"); id("tocar").click(); await hasta(() => salida().includes("Línea 4"), "que falle"); await pulsa("Siguiente"); r.limpia = salida();
+    r.guardado = JSON.parse(localStorage.getItem("enie:código"));
+    await pulsa("Salir"); r.vuelta = [c().value, !!id("leccion"), !!id("bucles")];
+    // Lo que sonaba en una lección calla al salir.
+    id("aprender").click(); await hasta(() => id("leccion"), "que se abra otra vez"); r.donde = cual();
+    elegir("Lección", "En vivo"); await ya(); id("tocar").click(); await hasta(() => $$("#pulsos .ya").length === 1, "que suene"); await pulsa("Salir"); await hasta(() => !$$("#pulsos .ya").length, "que calle");
+    // Elegir un ejemplo también sale del tutorial.
+    id("aprender").click(); await hasta(() => id("leccion"), "que se abra"); elegir("Lección", "Tu canción"); await ya(); r.ultima = [!!boton("Siguiente"), cual()];
+    elegir("Ejemplo", "Solo lenguaje"); await ya(); await ya(); r.ejemplo = [!!id("leccion"), c().value.includes("Producto")];
+    return r;`), {
+    primera: ["Lección 1 de 17|Tu primer sonido", 'usar "ñ/música"\n\nnota(Do4)\n', true, true, 0], segunda: "Lección 2 de 17|Una detrás de otra", sigue: "nota(La3)", solucion: [true, true], nuevo: [false, true, true],
+    limpia: "", guardado: 'mostrar("lo mío")', vuelta: ['mostrar("lo mío")', false, true], donde: "Lección 4 de 17|Más sobre cada nota", ultima: [false, "Lección 17 de 17|Tu canción"], ejemplo: [false, true],
+  });
+  await s.parar();
+});
+
 test("elegir, soltar y descargar archivos", { timeout: 60_000 }, async () => {
   writeFileSync(join(dir, "archivos.enie"), `usar "ñ/web"
 variable visto = ""

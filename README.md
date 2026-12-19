@@ -13,6 +13,8 @@ en_vivo "batería" {
 }
 ```
 
+**¿Es tu primera vez?** Abre Ñ en vivo y pulsa «Aprender»: son 17 lecciones cortas, con música, que empiezan por tocar una nota y acaban en una canción. No hace falta haber programado antes.
+
 Todo el lenguaje está en la [referencia](REFERENCIA.md). Lo hecho y lo que viene, en la [hoja de ruta](HOJA_DE_RUTA.md).
 
 ## Empezar

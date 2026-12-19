@@ -387,6 +387,19 @@ paso("guardar como, nuevo y abrir", async () => {
   await hasta(async () => (await app.texto()).includes("en_vivo"), "que abra la canción");
 });
 
+paso("en el tutorial, guardar no pone la lección en el archivo", async () => {
+  const antes = await app.texto(), disco = readFileSync(cancion, "utf8");
+  await app.pagina.ev(`${$("aprender")}.click()`);
+  await hasta(async () => (await app.texto()).includes("nota(Do4)"), "que se abra la primera lección");
+  await app.poner("nota(Re4)");
+  await app.menu("Guardar");
+  await app.pagina.ev("new Promise((r) => setTimeout(r, 100))");
+  assert.equal(readFileSync(cancion, "utf8"), disco);
+  assert.ok(!(await app.titulo()).startsWith("●"));
+  await app.pagina.ev(`${$("aprender")}.click()`);
+  await hasta(async () => (await app.texto()) === antes, "que vuelva la canción");
+});
+
 paso("al abrir otro programa, deshacer no trae el anterior, y los fallos de otro archivo dicen cuál es", async () => {
   await app.pagina.ev(`${$("codigo")}.focus()`);
   await app.principal.ev(`${VENTANAS}[0].webContents.undo()`);

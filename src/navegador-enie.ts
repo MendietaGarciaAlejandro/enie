@@ -1,6 +1,7 @@
 import { Audio } from "../web/audio.ts";
 import { ayudarAEscribir, colorear, irA, numerar, reemplazar } from "../web/campo.ts";
 import { EJEMPLOS } from "../web/ejemplos.ts";
+import { LECCIONES } from "../web/lecciones.ts";
 import { Grabadora, nombreDeGrabacion } from "../web/grabar.ts";
 import { PuertoWeb } from "../web/midi.ts";
 import { SonidosPropios, type Propio } from "../web/propios.ts";
@@ -195,6 +196,7 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
           }
         },
         ejemplos: () => Object.keys(EJEMPLOS),
+        lecciones: () => LECCIONES,
         ejemplo(nombre: string) { if (!Object.hasOwn(EJEMPLOS, nombre)) throw new ErrorEjecucion(`No hay ningún ejemplo que se llame «${nombre}»`); return EJEMPLOS[nombre]; },
         bucles: () => [...motor.bucles.keys()],
         pulso_que_suena: pulsoOido,

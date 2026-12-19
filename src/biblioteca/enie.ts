@@ -25,6 +25,14 @@ estructura SonidoPropio {
   es_banco: Lógico
   instrumentos: Lista<Texto>
 }
+/* Un paso del tutorial. En los textos, lo que va entre acentos graves es código. */
+estructura Leccion {
+  titulo: Texto
+  explicacion: Lista<Texto>
+  codigo: Texto
+  reto: Texto
+  solucion: Texto
+}
 función sonidos_propios(): Lista<SonidoPropio>
 /* Añade archivos de audio o bancos .sf2, y los recuerda para la próxima vez. Dice cómo se usa cada uno. */
 suspende función añadir_sonidos(archivos: Lista<Cualquiera>, al_mostrar: (Texto) => Nada, al_fallar: (Fallo) => Nada)
@@ -42,6 +50,8 @@ función detener_programa()
 función dar_formato(codigo: Texto, al_fallar: (Fallo) => Nada): Texto
 función ejemplos(): Lista<Texto>
 función ejemplo(nombre: Texto): Texto
+/* El tutorial que enseña Ñ desde cero. */
+función lecciones(): Lista<Leccion>
 /* Los en_vivo que suenan. */
 función bucles(): Lista<Texto>
 /* El pulso que se está oyendo, sin decimales; nulo si no suena nada. */

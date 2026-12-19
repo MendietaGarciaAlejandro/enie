@@ -130,7 +130,7 @@ De los dos proyectos se toman ideas, no código.
 
 ### Comunidad
 - [ ] Autocompletado y ayuda dentro del editor
-- [ ] Un tutorial musical que enseñe Ñ desde cero
+- [x] Un tutorial musical que enseñe Ñ desde cero, dentro del editor
 - [ ] Web del lenguaje, con el editor para probarlo sin instalar nada
 - [ ] Forma de compartir canciones y bibliotecas
 - [ ] Pedir que GitHub reconozca Ñ; exige que lo usen cientos de repositorios de personas distintas

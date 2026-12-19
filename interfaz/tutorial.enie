@@ -1,0 +1,69 @@
+// El tutorial: las lecciones y por dónde va quien las sigue. Cada una tiene su propio texto, para no tocar el programa que hubiera.
+usar "ñ/web"
+usar "ñ/enie"
+
+constante todas = lecciones()
+
+// La que se está siguiendo, o nulo fuera del tutorial.
+variable abierta: Número? = nulo
+// Lo que se ha escrito en cada una: al volver atrás sigue ahí.
+constante escrito: Mapa<Texto> = {}
+
+exportar función en_tutorial(): Lógico { devolver abierta != nulo }
+función lección(): Lección { devolver todas[abierta ?? 0] }
+
+exportar función código_de_lección(): Texto { devolver escrito.obtener(lección().título) ?? lección().código }
+exportar función escribir_en_lección(nuevo: Texto) { escrito[lección().título] = nuevo }
+
+// Empieza por donde se dejó la última vez.
+exportar función abrir_tutorial() { ir_a_lección(guardado("lección") ?? 0) }
+exportar función cerrar_tutorial() { abierta = nulo }
+función ir_a_lección(n: Número) {
+    abierta = si n < 0 o n >= todas.longitud() entonces 0 sino n
+    guardar("lección", abierta)
+}
+
+// Lo que va entre ` ` se enseña como código.
+función con_código(contenido: Texto) {
+    para i, trozo en contenido.dividir("`") {
+        si i % 2 == 1 { elemento("code", trozo) }
+        sino si trozo != "" { texto(trozo) }
+    }
+}
+
+// «al_cambiar» se llama cada vez que lo que hay que ver en el editor es otra cosa.
+exportar función panel_del_tutorial(al_cambiar: () => Nada) {
+    constante l = lección()
+    constante n = abierta ?? 0
+    función ir(a: Número) {
+        ir_a_lección(a)
+        al_cambiar()
+    }
+    función poner(código: Texto) {
+        escribir_en_lección(código)
+        al_cambiar()
+    }
+    elemento("section") {
+        título("Lección {n + 1} de {todas.longitud()}", 2)
+        opciones("Lección", todas.mapear(x => x.título), l.título) { x => ir(todas.mapear(y => y.título).posición(x) ?? 0) }.clase("cual")
+        grupo {
+            para p en l.explicación { elemento("p") { con_código(p) } }
+            elemento("p") {
+                elemento("strong", "Prueba tú: ")
+                con_código(l.reto)
+            }.clase("reto")
+            fila {
+                botón("Ver una solución") { poner(l.solución) }.desactivado(código_de_lección() == l.solución)
+                botón("Empezar de nuevo") { poner(l.código) }.desactivado(código_de_lección() == l.código)
+            }
+        }.clase("explicacion").clave(l.título)
+        fila {
+            botón("Anterior") { ir(n - 1) }.desactivado(n == 0)
+            si n < todas.longitud() - 1 { botón("Siguiente") { ir(n + 1) }.atributo("id", "siguiente") }
+            botón("Salir") {
+                cerrar_tutorial()
+                al_cambiar()
+            }.ayuda("Volver a tu programa")
+        }.clase("pasos")
+    }.atributo("id", "leccion")
+}

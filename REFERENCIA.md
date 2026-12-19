@@ -1141,6 +1141,7 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `detener_programa()` | |
 | `dar_formato(código, al_fallar)` | El código ordenado |
 | `ejemplos()`, `ejemplo(nombre)` | Los programas de ejemplo |
+| `lecciones()` | El tutorial, como lista de `Lección` |
 | `añadir_sonidos(archivos, al_mostrar, al_fallar)` | Añade archivos de audio o bancos `.sf2`, y los recuerda |
 | `sonidos_propios()`, `quitar_sonido(sonido)`, `oír_sonido(sonido, instrumento = nulo)` | Los añadidos, como lista de `SonidoPropio` |
 | `grabar()`, `terminar_grabación()` | `grabar` espera hasta que se termina, guarda un WAV y devuelve su nombre |
@@ -1149,7 +1150,7 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `sonados()`, `onda(puntos = 256)` | Lo que ha sonado hace poco, como lista de `Sonado`, y la onda de los altavoces |
 | `segundo()`, `pulso_en(segundo)`, `segundo_de(pulso)` | El reloj de lo que se oye |
 
-Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`.
+Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`. Una `Lección`, `título`, `explicación`, `código`, `reto` y `solución`.
 
 ### ñ/red
 

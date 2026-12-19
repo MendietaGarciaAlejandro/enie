@@ -2,6 +2,7 @@
 usar "ñ/web"
 usar "ñ/enie"
 usar "./notas"
+usar "./tutorial"
 
 // Lo que sale en el panel de salida: lo que muestra el programa o algo que ha fallado.
 enumeración Línea {
@@ -28,27 +29,31 @@ función anotar_fallo(f: Fallo) { anotar(Línea.Error(f.mensaje, f.línea, f.col
 exportar función código_actual(): Texto { devolver código }
 // Qué hacer cada vez que cambia lo que hay escrito.
 exportar función al_cambiar_código(bloque: () => Nada) { avisar_cambio = bloque }
+// Lo que se ve en el editor: lo de quien lo usa o, en el tutorial, la lección.
+función a_la_vista(): Texto { devolver si en_tutorial() entonces código_de_lección() sino código }
 // Pone otro programa en el editor.
 exportar función abrir_código(nuevo: Texto) {
+    cerrar_tutorial()
     código = nuevo
     documento += 1
 }
 exportar función avisar_error(motivo: Texto, pista: Texto? = nulo) { anotar(Línea.Error(motivo, nulo, nulo, pista)) }
 
 función cambiar_código(nuevo: Texto) {
-    si nuevo == código { devolver }
-    código = nuevo
+    si nuevo == a_la_vista() { devolver }
+    constante es_lección = en_tutorial()
+    si es_lección { escribir_en_lección(nuevo) } sino { código = nuevo }
     // Al corregir, las líneas ya no son las que eran.
     salida = salida.filtrar(l => según l { Mensaje => verdadero, Error => falso })
-    avisar_cambio()
+    si no es_lección { avisar_cambio() }
 }
 exportar función tocar_programa() {
     salida = []
-    ejecutar(código, x => anotar(Línea.Mensaje(x)), anotar_fallo)
+    ejecutar(a_la_vista(), x => anotar(Línea.Mensaje(x)), anotar_fallo)
 }
 exportar función ordenar() {
     salida = []
-    cambiar_código(dar_formato(código, anotar_fallo))
+    cambiar_código(dar_formato(a_la_vista(), anotar_fallo))
 }
 función líneas_mal(): Lista<Número> {
     constante r: Lista<Número> = []
@@ -59,6 +64,13 @@ función líneas_mal(): Lista<Número> {
         }
     }
     devolver r
+}
+
+// Al pasar de un texto a otro, lo que sonaba y lo que decía ya no vienen a cuento.
+función cambiar_de_texto() {
+    detener_programa()
+    salida = []
+    documento += 1
 }
 
 exportar función nuevos_sonidos(archivos: Lista<Archivo>) {
@@ -97,8 +109,21 @@ función barra(menús: () => Nada) {
                 .atributo("aria-pressed", "{si ver_notas entonces "true" sino "false"}")
                 .ayuda("Enseñar u ocultar las notas que suenan")
             botón("Dar formato") { ordenar() }.ayuda("Ordenar el código (Alt + Mayús + F)")
+            botón("Aprender") {
+                si en_tutorial() { cerrar_tutorial() } sino { abrir_tutorial() }
+                cambiar_de_texto()
+            }
+                .atributo("id", "aprender")
+                .atributo("aria-pressed", "{si en_tutorial() entonces "true" sino "false"}")
+                .ayuda("Aprender Ñ desde cero, paso a paso")
             opciones("Ejemplo", [ELIGE] + ejemplos(), ELIGE) { x =>
-                si x != ELIGE { cambiar_código(ejemplo(x)) }
+                si x != ELIGE {
+                    si en_tutorial() {
+                        cerrar_tutorial()
+                        cambiar_de_texto()
+                    }
+                    cambiar_código(ejemplo(x))
+                }
             }
         }.clase("derecha")
     }.clase("barra").atributo("aria-label", "Opciones")
@@ -133,23 +158,7 @@ función un_sonido(s: SonidoPropio) {
 
 función panel() {
     elemento("aside") {
-        elemento("section") {
-            título("Sonando", 2)
-            elemento("ul") {
-                constante suenan = bucles()
-                si suenan.está_vacía() { elemento("li", "Nada todavía").clase("nada") }
-                para b en suenan { elemento("li", b).estilo("--color", color_de(b)).clave(b) }
-            }.atributo("id", "bucles")
-        }
-        elemento("section") {
-            título("Tus sonidos", 2)
-            elemento("ul") {
-                constante suyos = sonidos_propios()
-                si suyos.está_vacía() { elemento("li", "Arrastra aquí un archivo de audio").clase("nada") }
-                para s en suyos { un_sonido(s) }
-            }.atributo("id", "sonidos")
-            botón("Añadir sonidos…") { nuevos_sonidos(pedir_archivos("audio/*,.sf2")) }.atributo("id", "anadir")
-        }
+        si en_tutorial() { panel_del_tutorial(cambiar_de_texto) } sino { lo_que_suena() }
         elemento("section") {
             título("Salida", 2)
             grupo {
@@ -161,6 +170,25 @@ función panel() {
                 }
             }.atributo("id", "salida").atributo("role", "log").atributo("aria-live", "polite").al_final()
         }.clase("crece")
+    }.clase("tutorial", en_tutorial())
+}
+función lo_que_suena() {
+    elemento("section") {
+        título("Sonando", 2)
+        elemento("ul") {
+            constante suenan = bucles()
+            si suenan.está_vacía() { elemento("li", "Nada todavía").clase("nada") }
+            para b en suenan { elemento("li", b).estilo("--color", color_de(b)).clave(b) }
+        }.atributo("id", "bucles")
+    }
+    elemento("section") {
+        título("Tus sonidos", 2)
+        elemento("ul") {
+            constante suyos = sonidos_propios()
+            si suyos.está_vacía() { elemento("li", "Arrastra aquí un archivo de audio").clase("nada") }
+            para s en suyos { un_sonido(s) }
+        }.atributo("id", "sonidos")
+        botón("Añadir sonidos…") { nuevos_sonidos(pedir_archivos("audio/*,.sf2")) }.atributo("id", "anadir")
     }
 }
 
@@ -220,7 +248,7 @@ exportar función ventana_del_editor(rótulo: Texto, menús: () => Nada, botones
         grupo {
             barra(menús)
             elemento("main") {
-                campo_de_código("Código en Ñ", código, líneas_mal(), documento) { x => cambiar_código(x) }
+                campo_de_código("Código en Ñ", a_la_vista(), líneas_mal(), documento) { x => cambiar_código(x) }
                 si ver_notas { lienzo(dibujar_notas).atributo("id", "notas") }
                 panel()
             }
