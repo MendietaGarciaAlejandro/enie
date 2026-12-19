@@ -267,14 +267,14 @@ if (marcoPropio) paso("los menús de cristal funcionan con ratón y teclado", as
   const antes = await app.texto();
   const boton = (n: number) => `document.querySelectorAll(".menu > button")[${n}]`;
   const elegir = (n: number, opcion: string) => app.pagina.ev(`${$("codigo")}.focus(); ${boton(n)}.focus(); ${boton(n)}.click();
-    [...document.querySelectorAll(".menu:nth-child(${n + 1}) [role=menuitem]")].find((b) => b.firstChild.data === ${JSON.stringify(opcion)}).click()`);
+    [...document.querySelectorAll(".menu:nth-child(${n + 1}) [role=menuitem]")].find((b) => b.firstChild.textContent === ${JSON.stringify(opcion)}).click()`);
   await hasta(() => app.pagina.ev(`!!${boton(3)}`), "que aparezcan los menús");
-  assert.deepEqual(await app.pagina.ev(`(() => {
-    const tecla = (key) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-    ${$("codigo")}.focus(); ${boton(0)}.focus(); ${boton(0)}.click();
-    tecla("ArrowRight"); tecla("ArrowDown");
-    const opcion = document.activeElement.firstChild.data;
-    tecla("Escape");
+  assert.deepEqual(await app.pagina.ev(`(async () => {
+    const luego = () => new Promise((r) => setTimeout(r, 0)), tecla = (key) => { document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); return luego(); };
+    ${$("codigo")}.focus(); ${boton(0)}.focus(); ${boton(0)}.click(); await luego();
+    await tecla("ArrowRight"); await tecla("ArrowDown");
+    const opcion = document.activeElement.firstChild.textContent;
+    await tecla("Escape");
     return [opcion, document.activeElement.id];
   })()`), ["Deshacer", "codigo"]);
   await elegir(1, "Seleccionar todo");
@@ -343,6 +343,22 @@ paso("guardar como, nuevo y abrir", async () => {
   await app.responder("showOpenDialog", { filePaths: [cancion] });
   await app.menu("Abrir…");
   await hasta(async () => (await app.texto()).includes("en_vivo"), "que abra la canción");
+});
+
+paso("al abrir otro programa, deshacer no trae el anterior, y los fallos de otro archivo dicen cuál es", async () => {
+  await app.pagina.ev(`${$("codigo")}.focus()`);
+  await app.principal.ev(`${VENTANAS}[0].webContents.undo()`);
+  await app.pagina.ev("new Promise((r) => setTimeout(r, 50))");
+  assert.ok((await app.texto()).includes("en_vivo"), "deshacer ha cambiado el programa recién abierto");
+  archivo("roto.enie", "constante x = 1\nmostrar(y)\n");
+  const antes = await app.texto();
+  await app.poner('usar "./roto"');
+  await app.ejecutar();
+  await hasta(async () => (await app.salida()).includes("En roto.enie, línea 2: "), "que diga en qué archivo está");
+  // Esa línea no es de este programa, así que aquí no se marca ninguna.
+  assert.equal(await app.pagina.ev(`document.querySelectorAll("#numeros .mal").length`), 0);
+  await app.poner(antes);
+  await hasta(async () => (await app.titulo()).startsWith("canción.enie"), "que vuelva a estar como en el disco");
 });
 
 paso("abrir otro .enie usa la ventana que ya hay", async () => {

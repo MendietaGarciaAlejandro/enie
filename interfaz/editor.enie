@@ -1,0 +1,230 @@
+// La ventana de Ñ en vivo, escrita en Ñ. Es la misma en la web (principal.enie) y en la app (escritorio.enie).
+usar "ñ/web"
+usar "ñ/enie"
+usar "./notas"
+
+// Lo que sale en el panel de salida: lo que muestra el programa o algo que ha fallado.
+enumeración Línea {
+    Mensaje(contenido: Texto)
+    Error(motivo: Texto, línea: Número?, columna: Número?, pista: Texto?)
+}
+
+constante ELIGE = "Elige uno"
+constante MÁXIMO = 300
+
+variable código = ""
+// Cambia con cada programa que se abre: así, deshacer no vuelve al anterior.
+variable documento = 0
+variable avisar_cambio: () => Nada = () => {}
+variable salida: Lista<Línea> = []
+variable ver_notas: Lógico = guardado("ver-notas") ?? verdadero
+
+función anotar(l: Línea) {
+    salida.agregar(l)
+    si salida.longitud() > MÁXIMO { salida.quitar(0) }
+}
+función anotar_fallo(f: Fallo) { anotar(Línea.Error(f.mensaje, f.línea, f.columna, f.pista)) }
+
+exportar función código_actual(): Texto { devolver código }
+// Qué hacer cada vez que cambia lo que hay escrito.
+exportar función al_cambiar_código(bloque: () => Nada) { avisar_cambio = bloque }
+// Pone otro programa en el editor.
+exportar función abrir_código(nuevo: Texto) {
+    código = nuevo
+    documento += 1
+}
+exportar función avisar_error(motivo: Texto, pista: Texto? = nulo) { anotar(Línea.Error(motivo, nulo, nulo, pista)) }
+
+función cambiar_código(nuevo: Texto) {
+    si nuevo == código { devolver }
+    código = nuevo
+    // Al corregir, las líneas ya no son las que eran.
+    salida = salida.filtrar(l => según l { Mensaje => verdadero, Error => falso })
+    avisar_cambio()
+}
+exportar función tocar_programa() {
+    salida = []
+    ejecutar(código, x => anotar(Línea.Mensaje(x)), anotar_fallo)
+}
+exportar función ordenar() {
+    salida = []
+    cambiar_código(dar_formato(código, anotar_fallo))
+}
+función líneas_mal(): Lista<Número> {
+    constante r: Lista<Número> = []
+    para l en salida {
+        según l {
+            Error(_, n, _, _) => si n != nulo { r.agregar(n) }
+            sino => {}
+        }
+    }
+    devolver r
+}
+
+exportar función nuevos_sonidos(archivos: Lista<Archivo>) {
+    añadir_sonidos(archivos, x => anotar(Línea.Mensaje(x)), anotar_fallo)
+}
+función grabar_o_terminar() {
+    si grabando() != nulo {
+        terminar_grabación()
+        devolver
+    }
+    constante nombre = grabar()
+    si nombre == nulo { anotar(Línea.Mensaje("No se ha grabado nada, porque no ha sonado nada")) }
+    sino si nombre != "" { anotar(Línea.Mensaje("Grabación guardada: {nombre}")) }
+}
+// 75 segundos son 1:15.
+función en_minutos(segundos: Número): Texto {
+    constante sueltos = segundos % 60
+    devolver "{(segundos / 60).piso()}:{si sueltos < 10 entonces "0" sino ""}{sueltos}"
+}
+
+atajo("ctrl+intro") { tocar_programa() }
+atajo("ctrl+.") { detener_programa() }
+atajo("alt+mayús+f") { ordenar() }
+
+// ── Las partes de la ventana ───────────────────────
+
+función barra(menús: () => Nada) {
+    elemento("nav") {
+        grupo { menús() }.atributo("id", "menus")
+        grupo {
+            botón("Ver notas") {
+                ver_notas = no ver_notas
+                guardar("ver-notas", ver_notas)
+            }
+                .atributo("id", "ver-notas")
+                .atributo("aria-pressed", "{si ver_notas entonces "true" sino "false"}")
+                .ayuda("Enseñar u ocultar las notas que suenan")
+            botón("Dar formato") { ordenar() }.ayuda("Ordenar el código (Alt + Mayús + F)")
+            opciones("Ejemplo", [ELIGE] + ejemplos(), ELIGE) { x =>
+                si x != ELIGE { cambiar_código(ejemplo(x)) }
+            }
+        }.clase("derecha")
+    }.clase("barra").atributo("aria-label", "Opciones")
+}
+
+función un_error(motivo: Texto, n: Número?, columna: Número?, pista: Texto?) {
+    grupo {
+        si n != nulo { botón("Línea {n}") { ir_a(n, columna ?? 1) } }
+        texto(" {motivo}")
+        si pista != nulo { grupo { texto(pista) }.clase("pista") }
+    }.clase("error")
+}
+
+función un_sonido(s: SonidoPropio) {
+    elemento("li") {
+        si s.es_banco {
+            elemento("details") {
+                constante n = s.instrumentos.longitud()
+                elemento("summary", "{s.nombre}: {si n == 1 entonces "1 instrumento" sino "{n} instrumentos"}")
+                elemento("ul") {
+                    para i en s.instrumentos {
+                        elemento("li") { botón("\"{i}\"") { oír_sonido(s, i) }.clase("oir").ayuda("Escuchar {i}") }
+                    }
+                }
+            }
+        } sino {
+            botón("\"{s.nombre}\"") { oír_sonido(s) }.clase("oir").ayuda("Escuchar {s.nombre}")
+        }
+        botón("Quitar") { quitar_sonido(s) }.clase("quitar").atributo("aria-label", "Quitar {s.nombre}")
+    }.clave("{s.es_banco} {s.nombre}")
+}
+
+función panel() {
+    elemento("aside") {
+        elemento("section") {
+            título("Sonando", 2)
+            elemento("ul") {
+                constante suenan = bucles()
+                si suenan.está_vacía() { elemento("li", "Nada todavía").clase("nada") }
+                para b en suenan { elemento("li", b).estilo("--color", color_de(b)).clave(b) }
+            }.atributo("id", "bucles")
+        }
+        elemento("section") {
+            título("Tus sonidos", 2)
+            elemento("ul") {
+                constante suyos = sonidos_propios()
+                si suyos.está_vacía() { elemento("li", "Arrastra aquí un archivo de audio").clase("nada") }
+                para s en suyos { un_sonido(s) }
+            }.atributo("id", "sonidos")
+            botón("Añadir sonidos…") { nuevos_sonidos(pedir_archivos("audio/*,.sf2")) }.atributo("id", "anadir")
+        }
+        elemento("section") {
+            título("Salida", 2)
+            grupo {
+                para l en salida {
+                    según l {
+                        Mensaje(x) => grupo { texto(x) }
+                        Error(motivo, n, columna, pista) => un_error(motivo, n, columna, pista)
+                    }
+                }
+            }.atributo("id", "salida").atributo("role", "log").atributo("aria-live", "polite").al_final()
+        }.clase("crece")
+    }
+}
+
+función mandos() {
+    elemento("footer") {
+        grupo {
+            grupo {
+                lienzo(dibujar_tilde).atributo("id", "tilde")
+                texto("N")
+            }.clase("enie")
+            elemento("ol") {
+                constante pulso = pulso_que_suena()
+                para i en 0..3 { elemento("li").clase("ya", pulso != nulo y pulso % 4 == i) }
+            }.atributo("id", "pulsos")
+            constante van = grabando()
+            texto(si van == nulo entonces "" sino en_minutos(van)).atributo("id", "tiempo")
+        }.clase("pantalla").atributo("aria-hidden", "true")
+        grupo {
+            mando("parar", "Parar", "Parar (Ctrl + punto)", "M6 6h12v12H6z") { detener_programa() }
+            mando("tocar", "Ejecutar", "Ejecutar (Ctrl + Intro)", "M7.5 3.5v17l13.5-8.5z") { tocar_programa() }
+            constante graba = grabando() != nulo
+            mando("grabar", "Grabar", si graba entonces "Terminar la grabación y guardarla" sino "Grabar lo que suena", "M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12z") { grabar_o_terminar() }
+                .atributo("aria-pressed", "{si graba entonces "true" sino "false"}")
+        }.clase("transporte")
+        elemento("p") {
+            atajo_visto("Intro", "Ejecutar")
+            atajo_visto(".", "Parar")
+        }.clase("atajos")
+    }.clase("mandos")
+}
+función mando(id: Texto, nombre: Texto, ayuda: Texto, dibujo: Texto, al_pulsar: () => Nada): Elemento {
+    devolver elemento("button") {
+        elemento("svg") { elemento("path").atributo("d", dibujo) }.atributo("viewBox", "0 0 24 24").atributo("aria-hidden", "true")
+    }
+        .atributo("id", id)
+        .atributo("type", "button")
+        .atributo("aria-label", nombre)
+        .ayuda(ayuda)
+        .al("click") { _ => al_pulsar() }
+}
+función atajo_visto(tecla: Texto, qué: Texto) {
+    elemento("span") {
+        elemento("kbd", "Ctrl")
+        texto(" + ")
+        elemento("kbd", tecla)
+        texto(" {qué}")
+    }
+}
+
+// La ventana entera. En la app, con sus menús y sus botones.
+exportar función ventana_del_editor(rótulo: Texto, menús: () => Nada, botones: () => Nada) {
+    grupo {
+        elemento("header") {
+            título(rótulo).atributo("id", "titulo")
+            botones()
+        }.clase("marco")
+        grupo {
+            barra(menús)
+            elemento("main") {
+                campo_de_código("Código en Ñ", código, líneas_mal(), documento) { x => cambiar_código(x) }
+                si ver_notas { lienzo(dibujar_notas).atributo("id", "notas") }
+                panel()
+            }
+            mandos()
+        }.clase("contenido")
+    }.clase("ventana")
+}

@@ -604,8 +604,8 @@ src/biblioteca   los módulos ñ/…: sus firmas se escriben en Ñ y su código 
 src/cli.ts       la orden enie
 vscode           la extensión de VS Code; lo que sabe del código está en src/nucleo/asistente.ts
 web              el editor en vivo (editor.ts) y su versión web (app.ts)
-interfaz         la nueva interfaz del editor, escrita en Ñ con ñ/web y ñ/enie
-escritorio       la app: principal.ts (ventana, menús), marco.ts (cristal) y pantalla.ts (archivos, sesión)
+interfaz         la interfaz, escrita en Ñ: editor.enie (la ventana), escritorio.enie (la app) y principal.enie (la web)
+escritorio       lo que la app necesita del sistema: principal.ts (ventana, menús y diálogos) y biblioteca.ts (archivos)
 ```
 
 Las funciones que pueden pausarse se traducen a generadores; las demás, a funciones normales, que son más rápidas.

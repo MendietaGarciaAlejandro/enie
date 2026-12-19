@@ -30,7 +30,7 @@ función sonidos_propios(): Lista<SonidoPropio>
 suspende función añadir_sonidos(archivos: Lista<Cualquiera>, al_mostrar: (Texto) => Nada, al_fallar: (Fallo) => Nada)
 función quitar_sonido(sonido: SonidoPropio)
 función oir_sonido(sonido: SonidoPropio, instrumento: Texto? = nulo)
-/* Graba lo que suena hasta terminar_grabación(), y lo guarda en un WAV. Devuelve su nombre, o nulo si no ha sonado nada. */
+/* Graba lo que suena hasta terminar_grabación(), y lo guarda en un WAV. Devuelve su nombre, vacío si se cancela, o nulo si no ha sonado nada. */
 suspende función grabar(): Texto?
 función terminar_grabacion()
 /* Los segundos que lleva la grabación; nulo si no se está grabando. */
@@ -54,8 +54,8 @@ función segundo_de(pulso: Número): Número
 función sonados(): Lista<Sonado>
 /* La onda que sale por los altavoces, de -1 a 1. */
 función onda(puntos: Número = 256): Lista<Número>
-/* Un editor con colores. Ilumina lo que suena y marca las líneas que se indiquen. */
-función campo_de_codigo(nombre: Texto, valor: Texto, lineas_mal: Lista<Número> = [], bloque: (Texto) => Nada)
+/* Un editor con colores. Ilumina lo que suena y marca las líneas que se indiquen. Si cambia «documento», es otro texto: se empieza por el principio y no se puede deshacer hasta el anterior. */
+función campo_de_codigo(nombre: Texto, valor: Texto, lineas_mal: Lista<Número> = [], documento: Número = 0, bloque: (Texto) => Nada)
 /* Pone el cursor en un sitio del editor. */
 función ir_a(linea: Número, columna: Número = 1)
 `;

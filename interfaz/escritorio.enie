@@ -1,0 +1,140 @@
+// La app de escritorio: la misma ventana que en la web, con archivos, menús y lo que no se guardó la última vez.
+usar "ñ/web"
+usar "ñ/enie"
+usar "ñ/escritorio"
+usar "./editor"
+usar "./marco"
+
+constante SIN_NOMBRE = "sin título.enie"
+
+// Dónde está el programa, y cómo estaba la última vez que se leyó o se guardó.
+variable ruta: Texto? = nulo
+variable en_disco = ""
+variable con_retorno = falso
+
+función nombre(): Texto { devolver si ruta == nulo entonces SIN_NOMBRE sino nombre_de(ruta) }
+función con_cambios(): Lógico { devolver código_actual() != en_disco }
+
+// Apunta cómo está todo: en el título, en la app y en la sesión, por si se cierra de golpe.
+función anotar_estado() {
+    cambiar_título("{si con_cambios() entonces "● " sino ""}{nombre()} · Ñ en vivo")
+    avisar_de_cambios(con_cambios(), ruta != nulo)
+    grabar_sesión(ruta, si con_cambios() entonces código_actual() sino nulo)
+}
+
+// ── Abrir y guardar ────────────────────────────────
+
+función mostrar_programa(texto: Texto, dónde: Texto? = nulo) {
+    ruta = dónde
+    en_disco = texto
+    programa_abierto(dónde)
+    abrir_código(texto)
+    anotar_estado()
+}
+función abrir_ruta(r: Texto): Lógico {
+    intentar {
+        constante leído = leer_programa(r)
+        con_retorno = leído.con_retorno
+        mostrar_programa(leído.texto, r)
+        devolver verdadero
+    } capturar e {
+        avisar_error("No se puede abrir {nombre_de(r)}", e.mensaje)
+        devolver falso
+    }
+}
+función guardar_programa(en_otro: Lógico = falso): Lógico {
+    constante r = si ruta == nulo o en_otro entonces elegir_para_guardar(ruta ?? en_carpeta_personal(SIN_NOMBRE)) sino ruta
+    si r == nulo { devolver falso }
+    constante texto = código_actual()
+    intentar { escribir_programa(r, texto, con_retorno) } capturar e {
+        avisar_error("No se ha podido guardar {nombre_de(r)}", e.mensaje)
+        devolver falso
+    }
+    ruta = r
+    en_disco = texto
+    programa_abierto(r)
+    anotar_estado()
+    devolver verdadero
+}
+// Antes de perder lo que hay, ofrece guardarlo.
+función se_puede_seguir(): Lógico {
+    si no con_cambios() o código_actual().recortar() == "" { devolver verdadero }
+    devolver según preguntar_si_guardar(nombre()) {
+        "guardar" => guardar_programa()
+        "descartar" => verdadero
+        sino => falso
+    }
+}
+función cerrar_app() {
+    si no se_puede_seguir() { devolver }
+    // Si se ha elegido no guardar, la próxima vez tampoco se recupera.
+    grabar_sesión(ruta, nulo)
+    cerrar_ya()
+}
+
+al_ordenar { orden, dato =>
+    según orden {
+        "nuevo" => si se_puede_seguir() {
+            con_retorno = falso
+            mostrar_programa("")
+        }
+        "abrir" => {
+            constante r = elegir_para_abrir()
+            si r != nulo y se_puede_seguir() { abrir_ruta(r) }
+        }
+        "abrir-ruta" => si dato != nulo y se_puede_seguir() { abrir_ruta(dato) }
+        "guardar" => guardar_programa()
+        "guardar-como" => guardar_programa(verdadero)
+        "ejecutar" => tocar_programa()
+        "parar" => detener_programa()
+        "formato" => ordenar()
+        "cerrar" => cerrar_app()
+        sino => {}
+    }
+}
+al_soltar { archivos =>
+    constante sonidos: Lista<Archivo> = []
+    para a en archivos {
+        constante r = ruta_de(a)
+        si r != nulo y a.nombre.minúsculas().termina_con(".enie") {
+            si se_puede_seguir() { abrir_ruta(r) }
+        } sino { sonidos.agregar(a) }
+    }
+    nuevos_sonidos(sonidos)
+}
+al_cambiar_código { anotar_estado() }
+
+// ── Empezar por donde se dejó ──────────────────────
+
+función recuperar() {
+    constante s = sesión()
+    constante pedido = programa_pedido()
+    constante última = s.ruta
+    constante sin_guardar = s.texto
+    si última != nulo y (pedido == nulo o pedido == última) y existe_programa(última) {
+        si abrir_ruta(última) {
+            si sin_guardar != nulo { abrir_código(sin_guardar) }
+            anotar_estado()
+            devolver
+        }
+    }
+    // Lo que quedó sin guardar nunca se descarta sin preguntar.
+    si sin_guardar != nulo y sin_guardar.recortar() != "" {
+        mostrar_programa("")
+        abrir_código(sin_guardar)
+        anotar_estado()
+    } sino { mostrar_programa(ejemplo("Primer ritmo")) }
+    si pedido != nulo y pedido != última y se_puede_seguir() { abrir_ruta(pedido) }
+}
+
+hoja_de_estilo("estilo.css")
+página("Ñ en vivo") {
+    grupo {
+        ventana_del_editor("{si con_cambios() entonces "● " sino ""}{nombre()} · Ñ en vivo", barra_de_menús, botones_de_ventana)
+    }
+        .clase("escritorio")
+        .clase("mac", en_mac())
+        .clase("inactiva", no activa())
+    si soltando() { elemento("div").clase("soltar") }
+}
+recuperar()

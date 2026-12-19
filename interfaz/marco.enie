@@ -1,0 +1,116 @@
+// El marco de cristal de la app de escritorio: los botones de la ventana y los menús. En Mac, los pone el sistema.
+usar "ñ/web"
+usar "ñ/escritorio"
+
+exportar función botones_de_ventana() {
+    si en_mac() { devolver }
+    grupo {
+        botón_de_ventana("minimizar", "Minimizar", "M1 9h10")
+        botón_de_ventana("maximizar", si maximizada() entonces "Restaurar" sino "Maximizar", "M1.500 2h9v8h-9z")
+        botón_de_ventana("cerrar", "Cerrar", "M2 2l8 8M10 2l-8 8")
+    }.clase("botones")
+}
+función botón_de_ventana(acción: Texto, nombre: Texto, dibujo: Texto) {
+    elemento("button") {
+        elemento("svg") { elemento("path").atributo("d", dibujo) }.atributo("viewBox", "0 0 12 12").atributo("aria-hidden", "true")
+    }
+        .clase(acción)
+        .ayuda(nombre)
+        .atributo("aria-label", nombre)
+        .al("click") { _ => ventana(acción) }
+}
+
+// ── Los menús ──────────────────────────────────────
+
+constante propios = menús()
+// Cuál está abierto y en qué entrada está el foco; sin entrada, está en el propio botón.
+variable abierto: Número? = nulo
+variable elegida: Número? = nulo
+// Con los menús cerrados, el botón al que se ha llegado con las flechas.
+variable en_botón: Número? = nulo
+
+función plegar() {
+    abierto = nulo
+    elegida = nulo
+    en_botón = nulo
+}
+función cerrar() {
+    plegar()
+    // «Copiar» o «Pegar» tienen que actuar donde se estaba escribiendo.
+    volver_al_campo()
+}
+función abrir(i: Número, entrada: Número? = nulo) {
+    abierto = i
+    elegida = entrada
+    en_botón = nulo
+}
+// Las entradas en que se puede estar: los separadores no cuentan.
+función entradas_de(i: Número): Lista<Número> {
+    constante e = propios[i].entradas
+    devolver (0..<e.longitud()).filtrar(j => no e[j].separador)
+}
+función mover(tecla: Texto, botón: Número) {
+    constante n = propios.longitud()
+    constante lado = según tecla { "ArrowRight" => 1, "ArrowLeft" => n - 1, sino => 0 }
+    constante i = abierto ?? botón
+    constante suyas = entradas_de(i)
+    constante j = elegida
+    constante lugar = si j == nulo entonces nulo sino suyas.posición(j)
+    si lado > 0 {
+        constante otro = (i + lado) % n
+        si abierto == nulo { en_botón = otro }
+        sino { abrir(otro, si j == nulo entonces nulo sino entradas_de(otro)[0]) }
+    } sino si tecla == "ArrowDown" {
+        abrir(i, si abierto == nulo o lugar == nulo entonces suyas[0] sino suyas[(lugar + 1) % suyas.longitud()])
+    } sino si tecla == "ArrowUp" y abierto != nulo {
+        constante desde = si lugar == nulo o lugar == 0 entonces suyas.longitud() sino lugar
+        elegida = suyas[desde - 1]
+    } sino si tecla == "Escape" { cerrar() }
+}
+
+exportar función barra_de_menús() {
+    si no activa() { plegar() }
+    para i en 0..<propios.longitud() { un_menú(i) }
+}
+función un_menú(i: Número) {
+    constante m = propios[i]
+    constante visible = abierto == i
+    grupo {
+        botón(m.etiqueta) { si abierto == i { cerrar() } sino { abrir(i) } }
+            .atributo("aria-haspopup", "menu")
+            .atributo("aria-expanded", "{si visible entonces "true" sino "false"}")
+            .enfocado((visible y elegida == nulo) o en_botón == i)
+            .al("pointerenter") { _ => si abierto != nulo y abierto != i { abrir(i) } }
+        grupo {
+            para j en 0..<m.entradas.longitud() {
+                constante e = m.entradas[j]
+                si e.separador { elemento("hr") }
+                sino {
+                    elemento("button") {
+                        texto(e.etiqueta)
+                        texto(e.atajo)
+                    }
+                        .atributo("role", "menuitem")
+                        .atributo("tabindex", "-1")
+                        .enfocado(visible y elegida == j)
+                        .al("pointerenter") { _ => elegida = j }
+                        .al("click") { _ =>
+                            cerrar()
+                            pulsar_menú(i, j)
+                        }
+                }
+            }
+        }
+            .atributo("role", "menu")
+            .atributo("aria-label", m.etiqueta)
+            .atributo("hidden", no visible)
+    }
+        .clase("menu")
+        .al("keydown") { s =>
+            si ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Escape"].contiene(s.tecla) {
+                s.evitar()
+                mover(s.tecla, i)
+            }
+        }
+        .al_pulsar_fuera { si abierto == i { plegar() } }
+}

@@ -1080,6 +1080,8 @@ Páginas escritas en Ñ. Se abren con `enie web programa.enie`; se explica en el
 | `lienzo { p => … }` | Un dibujo que se mueve: el bloque se repite en cada imagen, con un `Pincel` |
 | `hoja_de_estilo(dirección)` | Un archivo de CSS de la carpeta `publico`. Si se usa, la página no lleva los estilos de fábrica |
 | `atajo("ctrl+intro") { … }` | Qué hacer al pulsar unas teclas a la vez, con `ctrl`, `alt` y `mayús` |
+| `cambiar_título(título)` | Lo que se lee en la pestaña |
+| `volver_al_campo()` | Devuelve el cursor al último campo en que se escribió |
 | `estilos(selector, propiedades, pantalla = "")` | CSS: `estilos(".aviso", { color: "red", font_weight: 600 })` |
 | `ruta()` | Lo que va tras `#` en la dirección, para tener varias pantallas |
 | `guardar(nombre, valor)`, `guardado(nombre)` | Recuerda algo en ese navegador; si no está, `nulo` |
@@ -1096,7 +1098,9 @@ Todo lo que se pone en la página es un `Elemento`, con estos métodos, que se e
 | `clase(nombre, cuando = verdadero)`, `estilo(propiedad, valor)` | Su aspecto |
 | `desactivado(cuando = verdadero)`, `ayuda(texto)`, `atributo(nombre, valor = verdadero)` | |
 | `al_intro { … }` | Al pulsar Intro en un campo |
-| `al(suceso) { s => … }` | Cualquier suceso del navegador. El `Suceso` tiene `tecla`, `x`, `y` y `valor` |
+| `al(suceso) { s => … }` | Cualquier suceso del navegador. El `Suceso` tiene `tecla`, `x`, `y`, `valor` y `evitar()`, para que el navegador no haga lo suyo |
+| `enfocado(cuando = verdadero)` | Cuando pasa a ser cierto, recibe el foco |
+| `al_pulsar_fuera { … }` | Al pulsar en cualquier otro sitio, para cerrar un menú |
 | `clave(valor)` | En una lista que cambia de orden, dice cuál es cuál |
 | `al_final()` | Si tiene barra de desplazamiento, al añadir algo se ve lo último |
 
@@ -1115,7 +1119,7 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 
 | Función | Qué hace |
 |---|---|
-| `campo_de_código(nombre, valor, líneas_mal = []) { x => … }` | Un editor con colores, que ilumina lo que suena y marca esas líneas |
+| `campo_de_código(nombre, valor, líneas_mal = [], documento = 0) { x => … }` | Un editor con colores, que ilumina lo que suena y marca esas líneas. Al cambiar `documento`, empieza otro texto, y deshacer no vuelve al anterior |
 | `ir_a(línea, columna = 1)` | Pone allí el cursor |
 | `ejecutar(código, al_mostrar, al_fallar)` | Ejecuta un programa. Si ya sonaba otro, lo cambia sin parar la música |
 | `detener_programa()` | |

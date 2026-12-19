@@ -33,6 +33,9 @@ const PUBLICO = "publico";
 /** Recarga la página cuando cambia el programa. */
 const RECARGAR = `new EventSource("/cambios").onmessage = () => location.reload();`;
 
+/** Los módulos de un programa como código de JavaScript, para ponerlos dentro de otro. */
+export const comoCodigo = (p: Programa): string => `[${sinRutas(p).modulos.map((m) => `[${JSON.stringify(m.id)}, function* ($, $m) {\n${m.codigo}\n}]`).join(",\n")}]`;
+
 async function empaquetar(p: Programa, desarrollo: boolean, recargar = desarrollo): Promise<string> {
   const externos = p.externos.filter((x) => x !== "js"), aqui = fileURLToPath(new URL(".", import.meta.url));
   const importar = externos.map((x, i) => `import * as x${i} from ${JSON.stringify(x.slice(3))};`).join("\n"), suyos = `{ ${externos.map((x, i) => `${JSON.stringify(x)}: x${i}`).join(", ")} }`;
@@ -42,7 +45,7 @@ async function empaquetar(p: Programa, desarrollo: boolean, recargar = desarroll
   const codigo = desarrollo
     // Como texto, para que un error pueda decir en qué línea de Ñ está.
     ? `import { cargar } from ${JSON.stringify(join(aqui, "ejecucion/ejecutor.ts"))};\nconst p = ${JSON.stringify(p)};\niniciarWeb(cargar(p), ${suyos}, p, ${musica}, ${mas});\n${recargar ? RECARGAR : ""}`
-    : `iniciarWeb([${p.modulos.map((m) => `[${JSON.stringify(m.id)}, function* ($, $m) {\n${m.codigo}\n}]`).join(",\n")}], ${suyos}, undefined, ${musica}, ${mas});`;
+    : `iniciarWeb(${comoCodigo(p)}, ${suyos}, undefined, ${musica}, ${mas});`;
   const r = await build({
     stdin: { contents: `import { iniciarWeb } from ${JSON.stringify(join(aqui, "navegador.ts"))};\n${suena ? `import { prepararMusica } from ${JSON.stringify(join(aqui, "navegador-musica.ts"))};\n` : ""}${propia ? `import { crearEnie } from ${JSON.stringify(join(aqui, "navegador-enie.ts"))};\n` : ""}${importar}\n${codigo}`, resolveDir: dirname(p.entrada), loader: "js" },
     bundle: true, format: "iife", platform: "browser", target: "es2024", minify: !desarrollo, charset: "utf8", write: false, logLevel: "silent",
@@ -52,7 +55,7 @@ async function empaquetar(p: Programa, desarrollo: boolean, recargar = desarroll
 
 /** Crea una carpeta que funciona en cualquier alojamiento de páginas. */
 export async function crearSitio(p: Programa, carpeta: string): Promise<void> {
-  const app = await empaquetar(sinRutas(p), false);
+  const app = await empaquetar(p, false);
   mkdirSync(carpeta, { recursive: true });
   const publico = join(dirname(p.entrada), PUBLICO);
   if (existsSync(publico)) cpSync(publico, carpeta, { recursive: true });

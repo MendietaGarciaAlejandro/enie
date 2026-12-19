@@ -212,7 +212,7 @@ kbd { font: inherit; padding: 0 .35rem; border: 1px solid #7d93a5; border-radius
 .menu hr { margin: 2px 0 2px 29px; border: 0; border-top: 1px solid #e0e0e0; }
 
 @media (max-width: 760px) {
-  body:not(.escritorio) .ventana { inset: 0; border-radius: 0; --marco: 4px; }
+  .ventana:not(.escritorio *) { inset: 0; border-radius: 0; --marco: 4px; }
   main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) auto minmax(0, 2fr); }
   #notas { height: 5rem; }
   aside { grid-column: 1; grid-row: auto; border-left: 0; border-top: 1px solid #a9bfd6; overflow: auto; }

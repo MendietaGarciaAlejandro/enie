@@ -245,7 +245,8 @@ class Analizador {
     if (this.es("=")) throw new ErrorEnie("Para comparar se usa ==, no =", this.t.pos);
     const siSi = this.bloque("el «si»");
     let siNo: Sent[] | undefined;
-    if (this.si("sino")) siNo = this.es("si") ? [this.condicional()] : this.bloque("el «sino»");
+    // En un «según», `sino =>` es su última rama, y no lo contrario de este «si».
+    if (this.es("sino") && !this.es("=>", this.sig) && this.si("sino")) siNo = this.es("si") ? [this.condicional()] : this.bloque("el «sino»");
     return { k: "si", pos, cond, siSi, siNo };
   }
   /** Distingue `si x entonces a sino b` (un valor) de `si x { … }` (una instrucción). */

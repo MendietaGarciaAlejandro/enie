@@ -24,31 +24,54 @@ import { formatear } from "./nucleo/formateador.ts";
 /** La parte de ñ/enie que hay detrás de una página: el compilador, el sonido y el campo donde se escribe. */
 
 const ENTRADA = "tu programa", EN_ESCRITORIO = "Este módulo necesita la app de escritorio o la orden «enie»", CON_ORDEN = "Se abre o se ejecuta con la orden «enie»";
-const AUSENTES = { "ñ/archivos": EN_ESCRITORIO, "ñ/datos": EN_ESCRITORIO, "ñ/osc": EN_ESCRITORIO, "ñ/servidor": CON_ORDEN, "ñ/web": CON_ORDEN, "ñ/enie": CON_ORDEN };
+const AUSENTES = { "ñ/servidor": CON_ORDEN, "ñ/web": CON_ORDEN, "ñ/enie": CON_ORDEN };
 /** Segundos de lo que ya ha sonado que se recuerdan. */
 const MEMORIA = 8;
 
 interface Fallo { mensaje: string; linea: number | null; columna: number | null; pista: string | null }
 
-export function crearEnie(): Biblioteca {
+/** Lo que cambia entre una página y la app de escritorio. */
+export interface PlataformaEnie {
+  /** Cómo se identifica el programa que se está escribiendo. */
+  entrada(): string;
+  bibliotecas(motor: () => MotorMusical): Record<string, Biblioteca>;
+  ausentes?: Record<string, string>;
+  leer(id: string): string | undefined;
+  resolver(desde: string, ruta: string): string;
+  cargarJs(nombre: string): Promise<unknown>;
+  antesDeEjecutar?(): void;
+  /** Guarda una grabación; devuelve si lo ha hecho. */
+  guardarAudio(audio: Blob, nombre: string): Promise<boolean>;
+}
+const EN_PAGINA: PlataformaEnie = {
+  entrada: () => ENTRADA, bibliotecas: () => ({}), leer: () => undefined, resolver: (_, r) => r,
+  ausentes: { "ñ/archivos": EN_ESCRITORIO, "ñ/datos": EN_ESCRITORIO, "ñ/osc": EN_ESCRITORIO },
+  cargarJs: () => Promise.reject(new Error("en la web solo se puede usar \"js\"")),
+  guardarAudio: async (audio, nombre) => { descargar(nombre, audio); return true; },
+};
+
+export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
   return {
     firmas: FIRMAS_ENIE,
     crear: () => {
       const audio = new Audio(new AudioContext({ latencyHint: "interactive" })), puerto = new PuertoWeb(audio.ctx), propios = new SonidosPropios(audio), grabadora = new Grabadora(audio.ctx, audio.analizador);
       void propios.listos.then(() => Hilo.alAvanzar?.());
       const segundosGrabados = () => (grabadora.grabando ? Math.floor(grabadora.segundos) : null), propio = (s: { nombre: string; es_banco: boolean; instrumentos: string[] }): Propio => (s.es_banco ? s : { nombre: s.nombre });
-      let sonados: ConTramos[] = [], programa: Programa | undefined, suelto: Hilo | undefined, pruebas: Prueba[] = [], alFallar: unknown, ultimo: HTMLTextAreaElement | undefined;
+      let sonados: ConTramos[] = [], programa: Programa | undefined, suelto: Hilo | undefined, pruebas: Prueba[] = [], alFallar: unknown, ejecutado = "", ultimo: HTMLTextAreaElement | undefined;
       const decir = (b: unknown, x: unknown) => { if (b) piezas.reaccionar!(b, x); };
+      /** Un fallo en el programa que se está escribiendo lleva su línea; en otro archivo, se dice cuál. */
+      const fallo = (mensaje: string, modulo?: string, linea?: number, columna?: number, pista?: string | null): Fallo =>
+        linea && modulo !== undefined && modulo !== ejecutado ? { mensaje: `En ${modulo.split(/[\\/]/).at(-1)}, línea ${linea}: ${mensaje}`, linea: null, columna: null, pista: pista ?? null } : { mensaje, linea: linea ?? null, columna: columna ?? null, pista: pista ?? null };
       const contar = (e: unknown, antes = "", pista: string | null = null) => {
         const l = localizar(e, programa!);
-        decir(alFallar, { mensaje: antes + l.mensaje, linea: l.linea ?? null, columna: null, pista } satisfies Fallo);
+        decir(alFallar, fallo(antes + l.mensaje, l.modulo, l.linea, undefined, pista));
       };
       const motor = new MotorMusical(audio, {
         alSonar: (s) => { if (sonados.length > 2000) sonados.splice(0, 1000); sonados.push({ ...s, tramos: tramosDe(s) }); },
         alFallar: (bucle, e, sigue) => contar(e, bucle && `En «${bucle}»: `, sigue ? "Sigue sonando la versión anterior" : bucle ? "Este bucle se ha parado" : "Se ha parado la música"),
       });
       const bibliotecas: Record<string, Biblioteca> = {
-        "ñ/pruebas": crearPruebas((x) => pruebas.push(x)), "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/red": red, "ñ/motor": crearMusica(() => motor), "ñ/motor_midi": crearMidi(() => motor, puerto),
+        "ñ/pruebas": crearPruebas((x) => pruebas.push(x)), "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/red": red, "ñ/motor": crearMusica(() => motor), "ñ/motor_midi": crearMidi(() => motor, puerto), ...plataforma.bibliotecas(() => motor),
       };
       const firmas = Object.fromEntries(Object.entries(bibliotecas).map(([n, b]) => [n, b.firmas]));
 
@@ -69,7 +92,7 @@ export function crearEnie(): Biblioteca {
         dom.innerHTML = '<div id="numeros" aria-hidden="true"></div><div class="capas"><pre id="pintado" aria-hidden="true"></pre><textarea id="codigo" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></div>';
         const [numeros, pintado, codigo] = ["#numeros", "#pintado", "#codigo"].map((s) => dom.querySelector(s)!) as [HTMLElement, HTMLElement, HTMLTextAreaElement];
         const luces = new Luces(codigo, pintado);
-        let bloque: unknown, mal: ReadonlySet<number> = new Set(), dibujado = "\0", primera = true;
+        let bloque: unknown, mal: ReadonlySet<number> = new Set(), dibujado = "\0", documento: number | undefined;
         const pintar = () => {
           const firma = `${[...mal].join()}\n${codigo.value}`;
           if (firma === dibujado) return;
@@ -89,17 +112,17 @@ export function crearEnie(): Biblioteca {
           requestAnimationFrame(iluminar);
         };
         requestAnimationFrame(iluminar);
-        return (d: { nombre: string; valor: string; mal: number[]; bloque: unknown }) => {
+        return (d: { nombre: string; valor: string; mal: number[]; documento: number; bloque: unknown }) => {
           bloque = d.bloque;
           mal = new Set(d.mal);
           codigo.setAttribute("aria-label", d.nombre);
           dom.setAttribute("aria-label", "Editor");
           if (codigo.value !== d.valor) {
-            // Lo que cambia el programa también se puede deshacer, salvo lo primero que se pone.
-            if (primera) codigo.value = d.valor; else reemplazar(codigo, d.valor);
-            if (primera) codigo.setSelectionRange(0, 0);
+            // Lo que cambia el programa también se puede deshacer, salvo si es otro documento.
+            if (documento === d.documento) reemplazar(codigo, d.valor); else codigo.value = d.valor;
           }
-          primera = false;
+          if (documento !== d.documento) { codigo.setSelectionRange(0, 0); queueMicrotask(() => codigo.focus()); }
+          documento = d.documento;
           pintar();
         };
       };
@@ -107,21 +130,27 @@ export function crearEnie(): Biblioteca {
       return {
         async ejecutar(codigo: string, alMostrar: unknown, fallar: unknown) {
           alFallar = fallar;
+          const entrada = ejecutado = plataforma.entrada();
           let p: Programa;
           try {
-            p = compilar(ENTRADA, { leer: (id) => (id === ENTRADA ? codigo : undefined), resolver: (_, r) => r, firmas, ausentes: AUSENTES }, { vigilar: true, origen: true });
+            p = compilar(entrada, { leer: (id) => (id === entrada ? codigo : plataforma.leer(id)), resolver: plataforma.resolver, firmas, ausentes: { ...AUSENTES, ...plataforma.ausentes } }, { vigilar: true, origen: true });
           } catch (e) {
             if (!(e instanceof ErroresCompilacion)) throw e;
-            for (const x of e.errores) decir(fallar, { mensaje: x.message, linea: x.posicion.linea, columna: x.posicion.columna, pista: x.pista ?? null } satisfies Fallo);
+            for (const x of e.errores) decir(fallar, fallo(x.message, x.modulo, x.posicion.linea, x.posicion.columna, x.pista));
             return null;
           }
-          const fuera = p.externos.find((x) => x !== "js");
-          if (fuera) { decir(fallar, { mensaje: `No se pudo cargar "${fuera}": en la web solo se puede usar "js"`, linea: null, columna: null, pista: null } satisfies Fallo); return null; }
+          const externos: Record<string, unknown> = { js: globalThis };
+          for (const x of p.externos) {
+            if (x === "js") continue;
+            try { externos[x] = await plataforma.cargarJs(x.slice(3)); } catch (e) { decir(fallar, fallo(`No se pudo cargar "${x}": ${(e as Error).message}`)); return null; }
+          }
           if (p.bibliotecas.includes("ñ/motor_midi")) await puerto.preparar().catch((e: Error) => { throw new ErrorEjecucion(`No se puede usar MIDI: ${e.message}`); });
+
+          plataforma.antesDeEjecutar?.();
 
           programa = p;
           const suyas: Prueba[] = pruebas = [], mostrar = (s: string) => decir(alMostrar, s || " ");
-          const $ = crearRuntime({ escribir: mostrar, fallar: (e) => contar(e) }), gen = ejecutarModulos($, cargar(p), bibliotecas, { js: globalThis });
+          const $ = crearRuntime({ escribir: mostrar, fallar: (e) => contar(e) }), gen = ejecutarModulos($, cargar(p), bibliotecas, externos);
           suelto?.cancelar();
           try {
             if (p.bibliotecas.includes("ñ/motor")) {
@@ -132,7 +161,7 @@ export function crearEnie(): Biblioteca {
               callar();
               await (suelto = new Hilo(gen, {})).iniciar().fin;
             }
-            await correrPruebas(suyas, ENTRADA, (n, e) => (e === undefined ? mostrar(`✓ ${n}`) : contar(e, `✗ ${n}: `)));
+            await correrPruebas(suyas, entrada, (n, e) => (e === undefined ? mostrar(`✓ ${n}`) : contar(e, `✗ ${n}: `)));
           } catch (e) { contar(e); }
           return null;
         },
@@ -153,8 +182,7 @@ export function crearEnie(): Biblioteca {
           const b = await archivo;
           if (!b) return null;
           const nombre = nombreDeGrabacion();
-          descargar(nombre, b);
-          return nombre;
+          return (await plataforma.guardarAudio(b, nombre)) ? nombre : "";
         },
         terminar_grabacion: () => { grabadora.terminar(); return null; },
         grabando: segundosGrabados,
@@ -179,7 +207,7 @@ export function crearEnie(): Biblioteca {
           audio.analizador.getFloatTimeDomainData(todo);
           return Array.from({ length: n }, (_, i) => todo[Math.floor((i * (todo.length - 1)) / (n - 1))]);
         },
-        campo_de_codigo(nombre: string, valor: string, mal: number[] = [], bloque: unknown) { piezas.poner!("section", montarCampo, { nombre, valor, mal, bloque }); return null; },
+        campo_de_codigo(nombre: string, valor: string, mal: number[] = [], documento = 0, bloque: unknown) { piezas.poner!("section", montarCampo, { nombre, valor, mal, documento, bloque }); return null; },
         ir_a: (linea: number, columna = 1) => { if (ultimo) irA(ultimo, linea, columna); return null; },
       };
     },

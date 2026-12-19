@@ -25,6 +25,9 @@ interface Nodo {
   dom?: HTMLElement;
   /** Al añadir algo, se ve lo último. */
   alFinal?: boolean;
+  /** Al pasar a serlo, recibe el foco. */
+  enfocar?: boolean;
+  fuera?: () => void;
   /** En un lienzo, el bloque que lo dibuja. */
   pintar?: unknown;
   /** Una pieza hecha en JavaScript, que se ocupa ella misma de lo que tiene dentro. */
@@ -103,9 +106,13 @@ function ponerValor(dom: HTMLElement, n: Nodo) {
 const nodos = new WeakMap<EventTarget, Nodo>(), SVG = "http://www.w3.org/2000/svg";
 /** Los lienzos que hay en la página, para dibujarlos en cada imagen. */
 const lienzos = new Set<HTMLCanvasElement>();
+/** Los que esperan a que se pulse fuera de ellos, y los que recibirán el foco cuando la página esté lista. */
+const conFuera = new Set<HTMLElement>(), porEnfocar: HTMLElement[] = [];
 function crear(n: Nodo, antes: Nodo | undefined, padre: HTMLElement): HTMLElement {
   const dom = n.dom = antes?.dom ?? (n.etiqueta === "svg" || padre.namespaceURI === SVG ? document.createElementNS(SVG, n.etiqueta) as unknown as HTMLElement : document.createElement(n.etiqueta));
   nodos.set(dom, n);
+  if (n.fuera) conFuera.add(dom);
+  if (n.enfocar && !antes?.enfocar) porEnfocar.push(dom);
   ponerAtributos(dom, antes, n);
   for (const s of Object.keys(n.sucesos)) {
     // Se escucha una vez; qué hacer lo dice lo último que se haya dibujado.
@@ -164,6 +171,8 @@ estructura Elemento {
   función al(suceso: Texto, bloque: (Suceso) => Nada): Elemento
   función al_intro(bloque: () => Nada): Elemento
   función al_final(): Elemento
+  función enfocado(cuando: Lógico = verdadero): Elemento
+  función al_pulsar_fuera(bloque: () => Nada): Elemento
 }
 /* Con qué se dibuja en un lienzo. Las medidas son las de la página, y el origen, arriba a la izquierda. */
 estructura Pincel {
@@ -183,6 +192,8 @@ estructura Suceso {
   x: Número
   y: Número
   valor: Texto
+  /* Que el navegador no haga lo que haría por su cuenta. */
+  función evitar()
 }
 /* Un archivo que ha elegido quien usa la página. */
 estructura Archivo {
@@ -214,6 +225,10 @@ función lienzo(bloque: (Pincel) => Nada): Elemento
 función elemento(etiqueta: Texto, contenido: Cualquiera = nulo, bloque: () => Nada = nulo): Elemento
 /* Estilos de CSS: estilos(".aviso", { color: "red", font_weight: 600 }). Con «pantalla», solo si se cumple: "(max-width: 600px)". */
 función estilos(selector: Texto, propiedades: Mapa<Cualquiera>, pantalla: Texto = "")
+/* Lo que se lee en la pestaña, si cambia. */
+función cambiar_titulo(titulo: Texto)
+/* Devuelve el cursor al último campo en que se escribió. */
+función volver_al_campo()
 /* Un archivo de estilos. Si se usa, la página no lleva los de fábrica. */
 función hoja_de_estilo(direccion: Texto)
 /* Qué hacer al pulsar unas teclas a la vez: atajo("ctrl+intro") { … }. En Mac, «ctrl» es también la tecla Comando. */
@@ -251,6 +266,7 @@ función guardado(nombre: Texto): Cualquiera
         try { vigilado(() => describir(bloque, n)); } catch (e) { fallar(e); return; }
         actualizar(raiz, dibujado, n.hijos);
         dibujado = n.hijos;
+        for (const x of porEnfocar.splice(0)) x.focus();
         if (lienzos.size && !animando) { animando = true; requestAnimationFrame(animar); }
         bien?.();
       };
@@ -258,6 +274,11 @@ función guardado(nombre: Texto): Cualquiera
       // Cada vez que un hilo hace algo, puede haber cambiado lo que se ve.
       Hilo.alAvanzar = pedir;
       addEventListener("hashchange", pedir);
+      let campoUsado: HTMLElement | undefined;
+      addEventListener("focusin", (e) => { if (e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLInputElement && !/checkbox|radio|range|button/.test(e.target.type))) campoUsado = e.target; });
+      addEventListener("pointerdown", (e) => {
+        for (const x of conFuera) if (!x.isConnected) conFuera.delete(x); else if (!x.contains(e.target as Node)) nodos.get(x)!.fuera?.();
+      }, true);
 
       /** Lo que hace el programa cuando pasa algo. Puede esperar, y mientras tanto la página sigue viva. */
       const reaccionar = (b: unknown, ...valores: unknown[]) => { new Hilo($.llamar(b, ...valores), datos?.() ?? {}).iniciar().fin.catch(fallar); };
@@ -296,10 +317,12 @@ función guardado(nombre: Texto): Cualquiera
           al(suceso: string, b: unknown) {
             dentro.sucesos[suceso] = (x) => {
               const { left = 0, top = 0 } = dentro.dom?.getBoundingClientRect() ?? {}, { key = "", clientX = left, clientY = top } = x as KeyboardEvent & MouseEvent;
-              reaccionar(b, { tecla: key, x: clientX - left, y: clientY - top, valor: (x.target as HTMLInputElement).value ?? "" });
+              reaccionar(b, { tecla: key, x: clientX - left, y: clientY - top, valor: (x.target as HTMLInputElement).value ?? "", evitar: () => { x.preventDefault(); return null; } });
             };
             return e;
           },
+          enfocado(cuando = true) { dentro.enfocar = cuando; return e; },
+          al_pulsar_fuera(b: unknown) { fuera.fuera = () => reaccionar(b); return e; },
           al_final() { fuera.alFinal = true; return e; },
           al_intro(b: unknown) { dentro.sucesos.keydown = (x) => { if ((x as KeyboardEvent).key === "Enter" && !(x as KeyboardEvent).isComposing) { x.preventDefault(); reaccionar(b); } }; return e; },
         };
@@ -383,6 +406,8 @@ función guardado(nombre: Texto): Cualquiera
           document.head.append(s);
           return null;
         },
+        cambiar_titulo: (t: string) => { document.title = t; return null; },
+        volver_al_campo: () => { if (campoUsado?.isConnected) campoUsado.focus(); return null; },
         hoja_de_estilo(direccion: string) {
           const l = document.createElement("link");
           l.rel = "stylesheet";

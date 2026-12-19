@@ -113,3 +113,12 @@ test("donde se espera una función que devuelva cualquier cosa, vale una que no 
   assert.deepEqual(await correr(f + "con { n => mostrar(n) }\ncon { n => devolver { a: n } }\ncon { _ => }"), ["1", "nulo", "{ a: 1 }", "nulo"]);
   assert.equal(errores("función con(b: (Número) => Número) { mostrar(b(1)) }\ncon { n => mostrar(n) }").length, 1);
 });
+
+test("dentro de un según, «sino =>» no es del «si» de la rama anterior", async () => {
+  const f = (x: number) => `según ${x} {
+  1 => si verdadero { mostrar("uno") }
+  2 => si falso { mostrar("no") } sino { mostrar("dos") }
+  sino => mostrar("otro")
+}`;
+  assert.deepEqual([await correr(f(1)), await correr(f(2)), await correr(f(3))], [["uno"], ["dos"], ["otro"]]);
+});
