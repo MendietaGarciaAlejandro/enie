@@ -77,7 +77,7 @@ Es la prioridad actual. Tan completa como Sonic Pi y Strudel, con las dos formas
 - [x] Bucles que se avisan y se esperan entre sí
 - [x] Azar repetible: la misma semilla da la misma música
 - [x] Listas circulares y ritmos euclidianos
-- [ ] Cortar, estirar y ajustar muestras al tempo sin cambiar su tono
+- [x] Cortar, estirar y ajustar muestras al tempo sin cambiar su tono
 
 ### Lo que hace grande a Strudel
 - [x] Una notación breve para escribir ritmos y melodías en un texto

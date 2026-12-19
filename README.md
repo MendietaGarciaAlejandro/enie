@@ -289,7 +289,7 @@ Al volver a ejecutar sin parar la música:
 
 Las notas van de `Do0` a `Si8`, con `s` para sostenido y `b` para bemol (`Fa3s`, `Si4b`). Son números MIDI: `Do4 + 12` es `Do5`.
 
-Percusión: `bombo`, `bombo_grave`, `caja`, `aro`, `palmas`, `charles`, `charles_abierto`, `platillo`, `tom`, `conga`, `claves`, `cencerro`, `maraca`.
+Percusión: `bombo`, `bombo_grave`, `caja`, `aro`, `palmas`, `charles`, `charles_abierto`, `platillo`, `tom`, `conga`, `claves`, `cencerro`, `maraca`. Y `bateria_120`, un compás entero a 120 pulsos por minuto, para cortar y estirar.
 
 | Sintetizadores | |
 |---|---|
@@ -387,6 +387,9 @@ tocar("mi_loop")
 tocar("mi_loop", velocidad: -1)            // al revés; 2 es el doble de rápido y de agudo
 tocar("mi_loop", desde: 0.5, hasta: 0.75)  // solo un trozo
 tocar("mi_loop", pulsos: 4)                // ajustado para durar 4 pulsos (cambia el tono)
+tocar("mi_loop", pulsos: 4, mantener_tono: verdadero)  // lo mismo, sin cambiar el tono
+tocar("mi_loop", semitonos: 5)             // más agudo, sin cambiar lo que dura
+tocar("mi_loop", trozo: 3, de: 8)          // el cuarto de ocho trozos; el primero es el 0
 esperar(pulsos_de("mi_loop"))              // lo que dura
 ```
 

@@ -297,11 +297,17 @@ exportar estructura Sonido {
     resonancia: Número = 0
     lado: Número = 0
     vibrato: Número = 0
+    // De una muestra: el trozo que suena, cuánto sube y si se estira para llenar su hueco.
+    principio: Número = 0
+    final: Número = 1
+    semitonos: Número = 0
+    encajado: Lógico = falso
 
     función copia(): Sonido {
         devolver Sonido(
             este.tono, este.muestra, este.sinte, este.volumen, este.largo, este.velocidad, este.efectos,
-            este.ataque, este.caída, este.sostén, este.relajación, este.corte, este.resonancia, este.lado, este.vibrato
+            este.ataque, este.caída, este.sostén, este.relajación, este.corte, este.resonancia, este.lado, este.vibrato,
+            este.principio, este.final, este.semitonos, este.encajado
         )
     }
     función sonar(pulsos: Número, puestos: Número = 0) {
@@ -311,7 +317,16 @@ exportar estructura Sonido {
             devolver
         }
         constante muestra = este.muestra
-        si muestra != nulo { tocar(muestra, este.volumen, este.velocidad, lado: este.lado, corte: este.corte, resonancia: este.resonancia) }
+        variable hueco: Número? = nulo
+        si este.encajado { hueco = pulsos * este.largo }
+        si muestra != nulo {
+            tocar(
+                muestra, este.volumen, este.velocidad, este.principio, este.final,
+                pulsos: hueco,
+                lado: este.lado, corte: este.corte, resonancia: este.resonancia,
+                semitonos: este.semitonos, mantener_tono: este.encajado
+            )
+        }
         sino {
             nota(
                 este.tono, pulsos * este.largo, este.volumen, este.sinte,
@@ -537,6 +552,16 @@ exportar función grados(números: Cualquiera, escala: Lista<Número>): Patrón<
 exportar función golpes(muestras: Cualquiera): Patrón<Sonido> {
     devolver a_patrón(muestras).con(m => Sonido(muestra: Texto(m)))
 }
+// La muestra, cortada en trozos iguales que suenan en el orden que se diga. El primero es el 0.
+exportar función trozos(muestra: Texto, cuántos: Número, orden: Cualquiera = nulo): Patrón<Sonido> {
+    si cuántos < 1 o no cuántos.es_entero() { lanzar "Hay que cortar en uno o más trozos" }
+    constante p: Patrón<Cualquiera> = si orden == nulo entonces a_patrón(0..<cuántos) sino a_patrón(orden)
+    devolver p.con(v => {
+        constante x: Número = v
+        constante i = ((x.piso() % cuántos) + cuántos) % cuántos
+        devolver Sonido(muestra: muestra, principio: i / cuántos, final: (i + 1) / cuántos)
+    })
+}
 
 función cambiar(p: Patrón<Sonido>, x: Cualquiera, f: (Sonido, Cualquiera) => Nada): Patrón<Sonido> {
     devolver p.combinar(a_patrón(x), (s, v) => {
@@ -564,11 +589,35 @@ exportar ampliar Patrón<Sonido> {
     función a_los_lados(f: (Patrón<Sonido>) => Patrón<Sonido>): Patrón<Sonido> {
         devolver apilar([este.lado(-0.8), f(este).lado(0.8)])
     }
+    // Estira o encoge cada muestra para que llene su hueco, sin cambiar su tono.
+    función encajado(x: Cualquiera = verdadero): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.encajado = v }) }
+    // Cada muestra, en trozos seguidos que se reparten su hueco. Con al_revés() o a_veces() después, se desordenan.
+    función troceado(cuántos: Número): Patrón<Sonido> {
+        devolver Patrón((a, b) => {
+            constante r: Lista<Evento<Sonido>> = []
+            para e en este.consultar(a, b) {
+                constante largo = e.fin - e.inicio
+                para i en 0..<cuántos {
+                    constante x = e.inicio + entero(largo * i / cuántos)
+                    constante y = e.inicio + entero(largo * (i + 1) / cuántos)
+                    si x < e.hasta y y > e.desde {
+                        constante s = e.valor.copia()
+                        constante parte = (s.final - s.principio) / cuántos
+                        s.final = s.principio + parte * (i + 1)
+                        s.principio += parte * i
+                        r.agregar(Evento(s, x, y, mayor(x, e.desde), menor(y, e.hasta)))
+                    }
+                }
+            }
+            devolver r
+        })
+    }
     función subir(x: Cualquiera): Patrón<Sonido> {
         devolver cambiar(este, x, (s, v) => {
             constante semitonos: Número = v
             constante tono = s.tono
             si tono != nulo { s.tono = tono + semitonos }
+            sino { s.semitonos += semitonos }
         })
     }
     función efecto(nombre: Texto, cantidad: Cualquiera = 0.5): Patrón<Sonido> {

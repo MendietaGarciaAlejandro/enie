@@ -111,7 +111,13 @@ test("muestras: velocidad, ajuste a pulsos y duración", async () => {
   tocar("loop", desde: 0.5, pulsos: 8)
   esperar(pulsos_de("loop") / 8)
   nota(Do4)`);
-  assert.deepEqual(await e.hasta(0.6), ["0 bombo x-2", "0 loop x2", "0 loop x0.5", "0.5 60"]);
+  assert.deepEqual(await e.hasta(0.6), ["0 bombo x-2", "0 loop x2", "0 loop x0.5 0.5-1", "0.5 60"]);
+});
+test("muestras: trozos, estirar sin cambiar el tono y cambiar el tono sin estirar", async () => {
+  const e = escenario();
+  e.evaluar(`tocar("loop", trozo: 9, de: 8)\ntocar("loop", pulsos: 4, mantener_tono: verdadero)\ntocar("loop", semitonos: 12)`);
+  assert.deepEqual(await e.hasta(0.1), ["0 loop 0.125-0.25", "0 loop estirada 0.5", "0 loop x2 estirada 2"]);
+  assert.deepEqual(e.fallos, []);
 });
 
 for (const [que, codigo, patron] of [

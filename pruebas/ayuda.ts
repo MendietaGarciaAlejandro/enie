@@ -63,7 +63,7 @@ export function escenario() {
   const duraciones: Record<string, number> = { ...Object.fromEntries(MUESTRAS.map((m) => [m, 0.5])), loop: 4 };
   const motor = new MotorMusical({
     ahora: () => t, nota: (c, tono, _d, timbre) => { timbres.push(timbre); anotar(c, tono + con(timbre.efectos)); return cambiable(tono); },
-    golpe: (c, m, g) => { anotar(c, m + (g.velocidad === 1 ? "" : ` x${+g.velocidad.toFixed(3)}`) + con(g.efectos)); return cambiable(m); },
+    golpe: (c, m, g) => { anotar(c, m + (g.velocidad === 1 ? "" : ` x${+g.velocidad.toFixed(3)}`) + (g.estirar === 1 ? "" : ` estirada ${+g.estirar.toFixed(3)}`) + (g.desde > 0 || g.hasta < 1 ? ` ${+g.desde.toFixed(3)}-${+g.hasta.toFixed(3)}` : "") + con(g.efectos)); return cambiable(m); },
     cambiarEfecto: (_, { cuando, efecto: { nombre, propio, ...e }, segundos }) => anotarCambio(nombre, cuando, e, segundos),
     duracion: (m) => duraciones[m], muestras: () => Object.keys(duraciones),
   }, { anticipo: 0.1, alFallar: (b, e, sigue) => fallos.push(`${b}: ${localizar(e, { modulos: [] } as never).mensaje}${sigue ? " (sigue)" : ""}`) });

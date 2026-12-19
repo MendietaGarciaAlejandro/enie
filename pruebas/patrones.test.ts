@@ -95,6 +95,11 @@ test("cada ajuste del sonido llega hasta el final, y también puede ser un patr�
   const t = { sinte: "acido", volumen: 0.7, efectos: [], ataque: 0.1, caida: 0.2, sosten: 0.3, relajacion: 0.4, corte: 500, resonancia: 0.5, lado: -1, vibrato: 0.6 };
   assert.deepEqual(e.timbres, [t, { ...t, corte: 900, lado: 1 }]);
 });
+test("trozos de una muestra: en otro orden, encajados y troceados", async () => {
+  assert.deepEqual(await suena(`sonar("a", trozos("bombo", 4, "3 0"))`, 1.05), ["0 bombo 0.75-1", "1 bombo 0-0.25", "2 bombo 0.75-1"].slice(0, 2));
+  assert.deepEqual(await suena(`sonar("a", golpes("bombo").encajado().subir(12))`, 1), ["0 bombo x2 estirada 8"]);
+  assert.deepEqual(await suena(`sonar("a", golpes("bombo").troceado(2))`, 1.05), ["0 bombo 0-0.5", "1 bombo 0.5-1"]);
+});
 test("a los lados: el original por la izquierda y la copia por la derecha", async () => {
   const e = escenario();
   e.evaluar(`usar "ñ/patrones"\nsonar("a", notas("do4").a_los_lados(p => p.subir(12)))`);

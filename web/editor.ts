@@ -225,7 +225,7 @@ function pintarSonidos() {
     oir.title = `Escuchar ${n}`;
     oir.onclick = async () => {
       await audio.ctx.resume();
-      audio.golpe(audio.ahora(), n, { volumen: 1, velocidad: 1, desde: 0, hasta: 1, lado: 0, corte: null, resonancia: 0, efectos: [] });
+      audio.golpe(audio.ahora(), n, { volumen: 1, velocidad: 1, estirar: 1, desde: 0, hasta: 1, lado: 0, corte: null, resonancia: 0, efectos: [] });
     };
     quitar.className = "quitar";
     quitar.textContent = "Quitar";

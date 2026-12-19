@@ -1,5 +1,6 @@
 import { MUESTRAS, type Cambiable, type CambioEfecto, type Efecto, type Golpe, type Salida, type Timbre } from "../src/biblioteca/musica.ts";
 import { crearEfecto, type Cadena } from "./efectos.ts";
+import { estirar as estirarMuestras } from "./estirar.ts";
 import { fabricar } from "./percusion.ts";
 import { sintetizar, Taller } from "./sintes.ts";
 import { Deslizador, Voz } from "./voz.ts";
@@ -15,6 +16,7 @@ export class Audio<C extends BaseAudioContext = AudioContext> implements Salida 
   private mezcla: GainNode;
   private fabrica = new Map<string, AudioBuffer>();
   private propias = new Map<string, AudioBuffer>();
+  private estiradas = new WeakMap<AudioBuffer, Map<string, AudioBuffer>>();
   private alReves = new WeakMap<AudioBuffer, AudioBuffer>();
   /** Efectos en marcha. Se reutilizan entre vueltas para que sus colas no se corten. */
   private cadenas = new Map<string, Cadena & { id?: number }>();
@@ -71,11 +73,13 @@ export class Audio<C extends BaseAudioContext = AudioContext> implements Salida 
     return sintetizar(this.ctx, this.taller, destino, t, tono, duracion, timbre);
   }
 
-  golpe(cuando: number, muestra: string, { volumen, velocidad, desde, hasta, lado, corte, resonancia, efectos }: Golpe): Cambiable | void {
+  golpe(cuando: number, muestra: string, { volumen, velocidad, estirar, desde, hasta, lado, corte, resonancia, efectos }: Golpe): Cambiable | void {
     const { ctx } = this;
     let b = this.buscar(muestra);
     if (!b) return;
     if (velocidad < 0) { b = this.invertir(b); [desde, hasta] = [1 - hasta, 1 - desde]; }
+    const corta = desde > 0;
+    if (Math.abs(estirar - 1) > 0.001) { b = this.estirada(b, desde, hasta, estirar); [desde, hasta] = [0, 1]; }
     const ritmo = Math.abs(velocidad), dentro = (hasta - desde) * b.duration, dura = dentro / ritmo;
     const t = Math.max(cuando, this.ahora()), v = Math.min(volumen || 1, 2);
     const s = ctx.createBufferSource(), g = ctx.createGain();
@@ -83,8 +87,8 @@ export class Audio<C extends BaseAudioContext = AudioContext> implements Salida 
     const marcha = new Deslizador(s.playbackRate, ritmo, true);
     // Entrada y salida suaves, para que un corte no haga «clic».
     const borde = Math.min(0.003, dura / 4);
-    g.gain.setValueAtTime(desde > 0 ? 0 : v, t);
-    if (desde > 0) g.gain.linearRampToValueAtTime(v, t + borde);
+    g.gain.setValueAtTime(corta ? 0 : v, t);
+    if (corta) g.gain.linearRampToValueAtTime(v, t + borde);
     g.gain.setValueAtTime(v, t + dura - borde);
     g.gain.linearRampToValueAtTime(0, t + dura);
     const voz = new Voz(ctx, s.connect(g), this.destino(efectos, t, t + dura), b.numberOfChannels === 1);
@@ -110,6 +114,22 @@ export class Audio<C extends BaseAudioContext = AudioContext> implements Salida 
         if (a.lado !== undefined) voz.lado(a.lado, t2, segundos);
       },
     };
+  }
+  /** Calcularlo cuesta unos milisegundos, así que se guarda: lo normal es que se repita en cada vuelta. */
+  private estirada(b: AudioBuffer, desde: number, hasta: number, factor: number): AudioBuffer {
+    let suyas = this.estiradas.get(b);
+    if (!suyas) this.estiradas.set(b, suyas = new Map());
+    const clave = [desde, hasta, factor].map((x) => x.toFixed(4)).join();
+    let r = suyas.get(clave);
+    if (!r) {
+      const trozos = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c).subarray(Math.round(desde * b.length), Math.max(Math.round(desde * b.length) + 1, Math.round(hasta * b.length))));
+      const nuevas = estirarMuestras(trozos, factor);
+      r = this.ctx.createBuffer(nuevas.length, nuevas[0].length, b.sampleRate);
+      for (const [c, datos] of nuevas.entries()) r.copyToChannel(datos, c);
+      if (suyas.size >= 64) suyas.delete(suyas.keys().next().value!);
+      suyas.set(clave, r);
+    }
+    return r;
   }
   private invertir(b: AudioBuffer): AudioBuffer {
     let r = this.alReves.get(b);
