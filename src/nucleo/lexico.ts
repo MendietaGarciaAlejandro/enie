@@ -15,7 +15,7 @@ export interface Token {
 export const CLAVES = new Set([
   "variable", "constante", "funcion", "devolver", "si", "sino", "mientras", "para", "en", "repetir",
   "romper", "continuar", "estructura", "usar", "exportar", "verdadero", "falso", "nulo", "no",
-  "intentar", "capturar", "finalmente", "lanzar", "este", "enumeracion", "segun",
+  "intentar", "capturar", "finalmente", "lanzar", "este", "enumeracion", "segun", "interfaz",
 ]);
 
 const SIMBOLOS = [

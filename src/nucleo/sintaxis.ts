@@ -93,8 +93,8 @@ class Analizador {
           this.tomar();
           if (!raiz) throw new ErrorEnie("Solo se puede exportar desde el nivel principal del archivo", pos);
           const s = this.sentencia(true);
-          if (s.k === "definir" || s.k === "estructura" || s.k === "enumeracion" || (s.k === "declarar" && s.constante)) s.exportar = true;
-          else throw new ErrorEnie("Solo se pueden exportar funciones, estructuras, enumeraciones y constantes", pos);
+          if (s.k === "definir" || s.k === "estructura" || s.k === "enumeracion" || s.k === "interfaz" || (s.k === "declarar" && s.constante)) s.exportar = true;
+          else throw new ErrorEnie("Solo se pueden exportar funciones, constantes y tipos", pos);
           return s;
         }
         case "variable": case "constante": {
@@ -109,6 +109,7 @@ class Analizador {
           if (this.es("(", this.sig)) break;
           return { k: "definir", pos, fn: this.funcion(true), exportar: this.nativo };
         case "estructura": return this.estructura(raiz);
+        case "interfaz": return this.interfaz(raiz);
         case "enumeracion": return this.enumeracion(raiz);
         case "segun": this.tomar(); return { k: "segun", ...this.segun(pos, true) };
         case "usar": return this.usar(raiz);
@@ -193,6 +194,8 @@ class Analizador {
     const pos = this.tomar().pos;
     if (!raiz) throw new ErrorEnie("Las estructuras van en el nivel principal del archivo", pos);
     const n = this.nombre("un nombre de estructura");
+    const cumple: TipoEscrito[] = [];
+    if (this.si(":")) do cumple.push(this.tipo()); while (this.si(","));
     const abre = this.pedir("{", "para empezar la estructura");
     const campos: Parametro[] = [], metodos: Funcion[] = [];
     this.aislado(0, () => {
@@ -210,7 +213,29 @@ class Analizador {
         if (!this.si(",")) this.finSentencia();
       }
     });
-    return { k: "estructura", ...n, campos, metodos, exportar: this.nativo };
+    return { k: "estructura", ...n, campos, metodos, cumple, exportar: this.nativo };
+  }
+  /** Lo que una estructura promete tener. Los métodos con cuerpo se heredan si no se escriben. */
+  interfaz(raiz: boolean): Sent {
+    const pos = this.tomar().pos;
+    if (!raiz) throw new ErrorEnie("Las interfaces van en el nivel principal del archivo", pos);
+    const n = this.nombre("un nombre de interfaz");
+    const abre = this.pedir("{", "para empezar la interfaz");
+    const campos: Parametro[] = [], metodos: Funcion[] = [];
+    this.aislado(0, () => {
+      while (!this.si("}")) {
+        if (this.t.tipo === "fin") throw new ErrorEnie("Falta cerrar la interfaz", abre.pos, "Añade una } al final");
+        if (this.es("funcion")) metodos.push(this.funcion(true, true));
+        else {
+          const c = this.nombre("un campo");
+          this.pedir(":", `después del campo «${c.original}»`, `Indica su tipo: ${c.original}: Texto`);
+          campos.push({ ...c, tipo: this.tipo() });
+          if (this.es("=")) throw new ErrorEnie("Los campos de una interfaz no llevan valor", this.t.pos, "El valor lo pone cada estructura");
+        }
+        if (!this.si(",")) this.finSentencia();
+      }
+    });
+    return { k: "interfaz", ...n, campos, metodos, exportar: false };
   }
 
   enumeracion(raiz: boolean): Sent {
@@ -314,7 +339,9 @@ class Analizador {
       this.pedir("=>", "en el tipo de la función", "Por ejemplo: (Numero) => Texto");
       return { pos, nombre: "", original: "", args: [], nulable: false, params, retorno: this.tipo() };
     }
-    const r: TipoEscrito = { ...this.nombre("un tipo"), args: [], nulable: false };
+    let n = this.nombre("un tipo"), modulo: Nombre | undefined;
+    if (this.si(".")) { modulo = n; n = this.nombre("un tipo"); }
+    const r: TipoEscrito = { ...n, args: [], nulable: false, modulo };
     if (this.si("<")) {
       do r.args.push(this.tipo()); while (this.si(","));
       this.pedir(">", "al final del tipo");
@@ -323,7 +350,7 @@ class Analizador {
     return r;
   }
 
-  funcion(conNombre: boolean): Funcion {
+  funcion(conNombre: boolean, cuerpoOpcional = false): Funcion {
     const pos = this.pedir("funcion", "aquí").pos;
     const n = conNombre ? this.nombre("un nombre de función") : undefined;
     const genericos: string[] = [];
@@ -333,7 +360,7 @@ class Analizador {
     }
     const params = this.parametros();
     const retorno = this.si(":") ? this.tipo() : undefined;
-    const cuerpo = this.nativo ? undefined : this.bloque("la función");
+    const cuerpo = this.nativo || (cuerpoOpcional && !this.es("{")) ? undefined : this.bloque("la función");
     return { k: "funcion", pos: n?.pos ?? pos, nombre: n?.nombre, original: n?.original, genericos, params, retorno, cuerpo };
   }
   parametros(): Parametro[] {

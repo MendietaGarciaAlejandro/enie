@@ -1,0 +1,47 @@
+// Interfaces: lo que distintas estructuras prometen tener en común.
+usar PI de "ñ/matemáticas"
+
+interfaz Figura {
+    nombre: Texto
+    función área(): Número
+
+    // Con cuerpo, las estructuras lo heredan si no escriben el suyo.
+    función describir(): Texto {
+        devolver "{este.nombre} de {este.área().redondear(2)} m²"
+    }
+}
+
+estructura Círculo: Figura {
+    nombre: Texto
+    radio: Número
+    función área() { devolver PI * este.radio ** 2 }
+}
+
+estructura Rectángulo: Figura {
+    nombre: Texto
+    ancho: Número
+    alto: Número
+    función área() { devolver este.ancho * este.alto }
+    función describir() { devolver "{este.nombre} de {este.ancho} × {este.alto}" }
+}
+
+// No necesita saber qué figuras existen.
+función mayor(figuras: Lista<Figura>): Figura {
+    variable m = figuras[0]
+    para f en figuras {
+        si f.área() > m.área() { m = f }
+    }
+    devolver m
+}
+
+constante figuras = [Círculo("Mesa", 0.6), Rectángulo("Alfombra", 2, 3), Círculo("Plaza", 20)]
+para f en figuras { mostrar(f.describir()) }
+mostrar("La mayor es {mayor(figuras).nombre}")
+
+// Y si hace falta saber cuál es:
+para f en figuras {
+    según f {
+        Círculo(_, radio) => mostrar("{f.nombre}: {radio * 2} m de lado a lado")
+        sino => mostrar("{f.nombre}: no es redonda")
+    }
+}

@@ -3,6 +3,7 @@ export type Tipo =
   | { c: "lista" | "mapa" | "nulable"; de: Tipo }
   | { c: "funcion"; params: Tipo[]; retorno: Tipo }
   | { c: "estructura"; def: DefEstructura }
+  | { c: "interfaz"; def: DefEstructura }
   | { c: "enumeracion"; def: DefEnumeracion }
   /** `libre`: todavía por deducir en una llamada. */
   | { c: "generico"; nombre: string; libre?: boolean }
@@ -18,13 +19,18 @@ export interface InfoFuncion {
   suspende: boolean;
   /** Escrita en JavaScript. */
   nativa?: boolean;
+  /** En una interfaz, los métodos sin cuerpo son obligatorios. */
+  conCuerpo?: boolean;
   llamadas: Set<InfoFuncion>;
   revisar?: () => void;
 }
+/** Una estructura o una interfaz. */
 export interface DefEstructura {
   id: string; nombre: string; nativa: boolean;
   campos: ParametroTipo[];
   metodos: Map<string, InfoFuncion>;
+  /** Las interfaces que cumple. */
+  interfaces: Set<DefEstructura>;
 }
 export interface DefEnumeracion {
   id: string; nombre: string;
@@ -32,9 +38,10 @@ export interface DefEnumeracion {
 }
 export interface Simbolo {
   nombre: string; original: string; js: string; tipo: Tipo;
-  clase: "variable" | "constante" | "funcion" | "estructura" | "enumeracion" | "modulo";
+  clase: "variable" | "constante" | "funcion" | "estructura" | "interfaz" | "enumeracion" | "modulo";
   info?: InfoFuncion;
   def?: DefEstructura;
+  interfaz?: DefEstructura;
   enumeracion?: DefEnumeracion;
 }
 
@@ -62,7 +69,7 @@ export function describir(t: Tipo): string {
     case "mapa": return `Mapa<${describir(t.de)}>`;
     case "nulable": return `${describir(t.de)}?`;
     case "funcion": return `(${t.params.map(describir).join(", ")}) => ${describir(t.retorno)}`;
-    case "estructura": case "enumeracion": return t.def.nombre;
+    case "estructura": case "interfaz": case "enumeracion": return t.def.nombre;
     case "generico": return t.libre ? "Cualquiera" : t.nombre;
     case "modulo": return `módulo ${t.nombre}`;
   }
@@ -72,7 +79,7 @@ export function iguales(a: Tipo, b: Tipo): boolean {
   if (a === b) return true;
   if (a.c !== b.c) return false;
   if ("de" in a && "de" in b) return iguales(a.de, b.de);
-  if ((a.c === "estructura" && b.c === "estructura") || (a.c === "enumeracion" && b.c === "enumeracion")) return a.def === b.def;
+  if ((a.c === "estructura" && b.c === "estructura") || (a.c === "interfaz" && b.c === "interfaz") || (a.c === "enumeracion" && b.c === "enumeracion")) return a.def === b.def;
   if (a.c === "generico" && b.c === "generico") return a.nombre === b.nombre;
   if (a.c === "funcion" && b.c === "funcion") {
     return a.params.length === b.params.length && a.params.every((p, i) => iguales(p, b.params[i])) && iguales(a.retorno, b.retorno);
@@ -89,6 +96,7 @@ export function asignable(de: Tipo, a: Tipo): "si" | "comprobar" | "no" {
   if (de.c === "cualquiera") return a.c === "generico" || a.c === "funcion" ? "si" : a.c === "sql" ? "no" : "comprobar";
   if (a.c === "nulable") return de.c === "nulo" ? "si" : asignable(de.c === "nulable" ? de.de : de, a.de);
   if ((a.c === "lista" && de.c === "lista") || (a.c === "mapa" && de.c === "mapa")) return asignable(de.de, a.de);
+  if (a.c === "interfaz" && de.c === "estructura") return de.def.interfaces.has(a.def) ? "si" : "no";
   if (a.c === "funcion" && de.c === "funcion") {
     if (de.params.length > a.params.length) return "no";
     if (de.params.some((p, i) => asignable(a.params[i], p) === "no")) return "no";
@@ -102,6 +110,10 @@ export function unir(a: Tipo, b: Tipo): Tipo {
   if (a.c === "nulo") return nulable(b);
   if (b.c === "nulo") return nulable(a);
   if (a.c === "nulable" || b.c === "nulable") return nulable(unir(a.c === "nulable" ? a.de : a, b.c === "nulable" ? b.de : b));
+  // [Círculo(1), Cuadrado(2)] es una lista de lo único que tienen en común.
+  const interfaces = (t: Tipo) => (t.c === "estructura" ? [...t.def.interfaces] : t.c === "interfaz" ? [t.def] : []);
+  const comunes = interfaces(a).filter((i) => interfaces(b).includes(i));
+  if (comunes.length === 1) return { c: "interfaz", def: comunes[0] };
   return CUALQUIERA;
 }
 

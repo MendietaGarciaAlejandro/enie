@@ -47,7 +47,7 @@ class Generador {
 
   sentencias(ss: Sent[]): string {
     // Las clases de JavaScript no se pueden usar antes de definirlas.
-    const orden = (s: Sent) => (s.k === "usar" ? 0 : s.k === "enumeracion" ? 1 : s.k === "estructura" ? 2 : 3);
+    const orden = (s: Sent) => (s.k === "usar" ? 0 : s.k === "enumeracion" || s.k === "interfaz" ? 1 : s.k === "estructura" ? 2 : 3);
     return ss.toSorted((a, b) => orden(a) - orden(b)).map((s) => `\u0001${s.pos.linea}\u0001${this.sentencia(s)}\n`).join("");
   }
   bloque(ss: Sent[], antes = ""): string { return `{\n${antes}${this.sentencias(ss)}}`; }
@@ -60,6 +60,7 @@ class Generador {
       case "expresion": return `${this.expr(s.expr)};`;
       case "definir": return this.funcion(s.fn, s.sim!.js);
       case "estructura": return this.estructura(s);
+      case "interfaz": return `const ${s.sim!.js} = $.interfaz(${txt(s.def!.id)}, ${txt(s.original)}, class {\n${this.metodos(s.metodos.filter((m) => m.cuerpo))}});`;
       case "enumeracion": {
         const casos = [...s.enumeracion!.casos].map(([n, c]) => `[${txt(n)}, ${txt(c.original)}, [${c.campos.map((p) => `[${txt(p.nombre)}, ${txt(p.original)}, ${this.forma(p.tipo)}]`).join(", ")}]]`);
         return `const ${s.sim!.js} = $.enumeracion(${txt(s.enumeracion!.id)}, ${txt(s.original)}, [${casos.join(", ")}]);`;
@@ -95,8 +96,8 @@ class Generador {
     const n = ++this.segunes, v = `$s${n}`, salir = `break $f${n};\n`;
     let r = `$f${n}: {\nconst ${v} = ${this.expr(s.valor)};\n`;
     for (const rama of s.ramas) {
-      const datos = rama.patrones.flatMap((p) => (p.k === "caso" ? p.vars ?? [] : []))
-        .map((x, i) => (x.sim ? `const ${x.sim.js} = ${v}.valores[${i}];\n` : "")).join("");
+      const datos = rama.patrones.flatMap((p) => (p.k !== "caso" ? [] : (p.vars ?? [])
+        .map((x, i) => (x.sim ? `const ${x.sim.js} = ${v}.${p.estructura ? p.estructura.def!.campos[i].nombre : `valores[${i}]`};\n` : "")))).join("");
       const dentro = `${cuerpo(rama)}${salir}`;
       r += `\u0001${rama.pos.linea}\u0001if (${rama.patrones.map((p) => this.patron(p, v)).join(" || ")}) {\n${datos}`;
       r += rama.guarda ? `if (${this.expr(rama.guarda)}) {\n${dentro}}\n}\n` : `${dentro}}\n`;
@@ -106,6 +107,7 @@ class Generador {
   patron(p: Patron, v: string): string {
     if (p.k === "rango") return `($.comparar(${v}, ${this.expr(p.desde)}) >= 0 && $.comparar(${v}, ${this.expr(p.hasta)}) ${p.excluye ? "<" : "<="} 0)`;
     if (p.k === "caso" && p.nombre === "_") return "true";
+    if (p.k === "caso" && p.estructura) return `${v} instanceof ${p.estructura.js}`;
     if (p.k === "caso" && !p.valor) return `${v}?.caso === ${txt(p.nombre)}`;
     return `$.igual(${v}, ${this.expr(p.valor!)})`;
   }
@@ -131,15 +133,15 @@ class Generador {
     const def = s.def!;
     const campos = def.campos.map((c) => `[${txt(c.nombre)}, ${txt(c.original)}, ${this.forma(c.tipo)}, ${c.opcional}]`);
     const params = s.campos.map((c, i) => `$${i}${c.defecto ? ` = ${this.expr(c.defecto)}` : ""}`);
-    const metodos = s.metodos.map((m) => `${this.funcion(m, nombreMetodo(m.nombre!), true)}\n`).join("");
     return `class ${s.sim!.js} {
 static $nombre = ${txt(s.original)};
 static $campos = [${campos.join(", ")}];
 constructor(${params.join(", ")}) {
 ${s.campos.map((c, i) => `this.${c.nombre} = $${i};\n`).join("")}}
-${metodos}}
-$.registrar(${txt(def.id)}, ${s.sim!.js});`;
+${this.metodos(s.metodos)}}
+$.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join(", ")}]);`;
   }
+  metodos(ms: Funcion[]): string { return ms.map((m) => `${this.funcion(m, nombreMetodo(m.nombre!), true)}\n`).join(""); }
 
   funcion(f: Funcion, nombre: string, metodo = false): string {
     const params = f.params.map((p) => `${p.sim!.js}${p.defecto ? ` = ${this.expr(p.defecto)}` : ""}`).join(", ");
@@ -156,6 +158,7 @@ $.registrar(${txt(def.id)}, ${s.sim!.js});`;
       case "numero": case "texto": case "logico": case "decimal": case "nulo": return txt(t.c);
       case "lista": case "mapa": case "nulable": return `[${txt(t.c)}, ${this.forma(t.de)}]`;
       case "estructura": return t.def.nativa ? "null" : txt(`#${t.def.id}`);
+      case "interfaz": return txt(`&${t.def.id}`);
       case "enumeracion": return txt(`@${t.def.id}`);
       default: return "null";
     }

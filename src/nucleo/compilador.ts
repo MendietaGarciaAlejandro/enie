@@ -1,5 +1,5 @@
 import type { Sent } from "./arbol.ts";
-import { Comprobador, type Exportados } from "./comprobador.ts";
+import { Comprobador, propagar, type Exportados } from "./comprobador.ts";
 import { ErroresCompilacion, ErrorEnie, parecido } from "./errores.ts";
 import { generar, type CodigoModulo, type Opciones } from "./generador.ts";
 import { sinTildes } from "./lexico.ts";
@@ -30,11 +30,12 @@ export function compilar(entrada: string, entorno: Entorno, opciones: Opciones =
   const arboles: { id: string; arbol: Sent[] }[] = [];
   const enCurso: string[] = [];
   const externos = new Set<string>(), bibliotecas = new Set<string>();
-  const errores: ErrorEnie[] = [];
+  const comprobadores: Comprobador[] = [];
+  const errores = () => comprobadores.flatMap((c) => c.errores);
 
   const fallo = (modulo: string, e: ErrorEnie): never => {
     e.modulo = modulo;
-    throw new ErroresCompilacion([...errores, e]);
+    throw new ErroresCompilacion([...errores(), e]);
   };
 
   function modulo(id: string, fuente: string): void {
@@ -69,7 +70,7 @@ export function compilar(entrada: string, entorno: Entorno, opciones: Opciones =
     }
     const c = new Comprobador(id);
     c.comprobar(arbol, (m) => hechos.get(m)!);
-    errores.push(...c.errores);
+    comprobadores.push(c);
     hechos.set(id, c.exporta);
     arboles.push({ id, arbol });
     enCurso.pop();
@@ -78,7 +79,8 @@ export function compilar(entrada: string, entorno: Entorno, opciones: Opciones =
   const fuente = entorno.leer(entrada);
   if (fuente === undefined) throw new Error(`No encuentro el archivo ${entrada}`);
   modulo(entrada, fuente);
-  if (errores.length) throw new ErroresCompilacion(errores);
+  propagar(comprobadores);
+  if (errores().length) throw new ErroresCompilacion(errores());
   return {
     entrada, externos: [...externos], bibliotecas: [...bibliotecas],
     modulos: arboles.map(({ id, arbol }) => ({ id, ...generar(arbol, opciones) })),

@@ -3,6 +3,8 @@ import type { Tipo, InfoFuncion, Simbolo, DefEnumeracion, DefEstructura } from "
 
 export interface TipoEscrito {
   pos: Posicion; nombre: string; original: string; args: TipoEscrito[];
+  /** En `m.Factura`, el nombre que se le dio al módulo. */
+  modulo?: Nombre;
   nulable: boolean; params?: TipoEscrito[]; retorno?: TipoEscrito;
 }
 export interface Nombre { nombre: string; original: string; pos: Posicion; sim?: Simbolo }
@@ -16,8 +18,11 @@ export interface Argumento { nombre?: string; pos: Posicion; valor: Expr; esBloq
 
 /** Lo que puede haber a la izquierda de `=>` en un `según`. */
 export type Patron = { pos: Posicion } & (
-  /** Un caso de la enumeración, con nombres para sus datos. Sin enumeración, es una constante. */
-  | { k: "caso"; nombre: string; original: string; vars?: Nombre[]; valor?: Expr }
+  /**
+   * Un caso de la enumeración o una estructura que cumple la interfaz, con nombres para sus datos.
+   * Con cualquier otro tipo, es una constante.
+   */
+  | { k: "caso"; nombre: string; original: string; vars?: Nombre[]; valor?: Expr; estructura?: Simbolo }
   | { k: "valor"; valor: Expr }
   | { k: "rango"; desde: Expr; hasta: Expr; excluye: boolean }
 );
@@ -67,7 +72,8 @@ export type Sent =
   | { k: "asignar"; pos: Posicion; op: string; destino: Expr; valor: Expr; suma?: Expr }
   | { k: "expresion"; pos: Posicion; expr: Expr }
   | { k: "definir"; pos: Posicion; fn: Funcion; exportar: boolean; sim?: Simbolo }
-  | { k: "estructura"; pos: Posicion; nombre: string; original: string; campos: Parametro[]; metodos: Funcion[]; exportar: boolean; def?: DefEstructura; sim?: Simbolo }
+  | { k: "estructura"; pos: Posicion; nombre: string; original: string; campos: Parametro[]; metodos: Funcion[]; cumple: TipoEscrito[]; exportar: boolean; def?: DefEstructura; sim?: Simbolo; interfaces?: Simbolo[] }
+  | { k: "interfaz"; pos: Posicion; nombre: string; original: string; campos: Parametro[]; metodos: Funcion[]; exportar: boolean; def?: DefEstructura; sim?: Simbolo }
   | { k: "enumeracion"; pos: Posicion; nombre: string; original: string; casos: Caso[]; exportar: boolean; enumeracion?: DefEnumeracion; sim?: Simbolo }
   | (Segun & { k: "segun" })
   | { k: "usar"; pos: Posicion; modulo: string; alias?: Nombre; nombres?: Nombre[]; id?: string; js?: string }

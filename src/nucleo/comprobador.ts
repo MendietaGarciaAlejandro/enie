@@ -25,7 +25,7 @@ class Ambito {
   estrecho(s: Simbolo): Tipo | undefined { return this.estrechos.get(s) ?? this.padre?.estrecho(s); }
   *nombres(): Iterable<string> { yield* this.simbolos.keys(); if (this.padre) yield* this.padre.nombres(); }
 }
-interface Contexto { info: InfoFuncion; retornos: Tipo[]; declarado?: Tipo; este?: DefEstructura; bucles: number; ignoraRetorno?: boolean }
+interface Contexto { info: InfoFuncion; retornos: Tipo[]; declarado?: Tipo; este?: Tipo; bucles: number; ignoraRetorno?: boolean }
 
 const crearInfo = (nombre: string): InfoFuncion => ({ nombre, params: [], genericos: [], suspende: false, llamadas: new Set() });
 const numeral = (n: number, uno: string, varios = uno + "s") => `${n} ${n === 1 ? uno : varios}`;
@@ -87,7 +87,6 @@ export class Comprobador {
     info.suspende = true;
     this.ctx = { info, retornos: [], bucles: 0 };
     this.sentencias(programa);
-    this.propagar();
   }
   private enlazar(exp: Exportados, js: string): Exportados {
     return new Map([...exp].map(([n, s]) => [n, { ...s, js: `${js}.${s.js}` }]));
@@ -103,14 +102,8 @@ export class Comprobador {
     return this.exporta;
   }
 
-  /** Una función se pausa si llama a otra que se pausa. */
-  private propagar() {
-    for (let cambia = true; cambia;) {
-      cambia = false;
-      for (const i of this.infos) {
-        if (!i.suspende && [...i.llamadas].some((l) => l.suspende)) { i.suspende = true; cambia = true; }
-      }
-    }
+  /** Cuando ya se sabe qué funciones se pausan (ver `propagar`). */
+  revisarDefectos() {
     for (const d of this.defectos) {
       if (d.info.suspende) this.error("Un valor por defecto no puede esperar ni llamar a funciones desconocidas", d.pos, "Usa nulo por defecto y calcula el valor dentro de la función");
     }
@@ -149,13 +142,18 @@ export class Comprobador {
       if (t.args.length > 1) return this.error(`${t.original} lleva un solo tipo`, t.pos, "Las claves de un Mapa siempre son Texto: Mapa<Numero>");
       return { c: t.nombre === "Lista" ? "lista" : "mapa", de: this.tipo(t.args[0]) };
     }
+    if (t.modulo) {
+      const m = this.ambito.buscar(t.modulo.nombre)?.tipo;
+      if (m?.c !== "modulo") return this.error(`«${t.modulo.original}» no es un módulo`, t.modulo.pos);
+      const r = tipoDe(m.exporta.get(t.nombre));
+      return r ?? this.error(`El módulo "${m.nombre}" no tiene el tipo «${t.original}»`, t.pos, this.quiza(t.nombre, [...m.exporta].filter(([, s]) => tipoDe(s)).map(([n]) => n)));
+    }
     if (t.args.length) return this.error(`«${t.original}» no lleva tipos entre < >`, t.pos);
     if (this.genericos.some((g) => g.includes(t.nombre))) return { c: "generico", nombre: t.nombre };
     if (Object.hasOwn(SIMPLES, t.nombre)) return SIMPLES[t.nombre];
-    const s = this.ambito.buscar(t.nombre);
-    if (s?.def) return { c: "estructura", def: s.def };
-    if (s?.enumeracion) return { c: "enumeracion", def: s.enumeracion };
-    const tipos = [...Object.keys(SIMPLES), "Lista", "Mapa", ...[...this.ambito.nombres()].filter((n) => this.ambito.buscar(n)!.def || this.ambito.buscar(n)!.enumeracion)];
+    const tipo = tipoDe(this.ambito.buscar(t.nombre));
+    if (tipo) return tipo;
+    const tipos = [...Object.keys(SIMPLES), "Lista", "Mapa", ...[...this.ambito.nombres()].filter((n) => tipoDe(this.ambito.buscar(n)))];
     return this.error(`No conozco el tipo «${t.original}»`, t.pos, this.quiza(t.nombre, tipos));
   }
 
@@ -167,22 +165,23 @@ export class Comprobador {
   }
 
   private sentencias(ss: Sent[]) {
-    // Enumeraciones, estructuras y funciones se pueden usar antes de su definición.
+    // Los tipos y las funciones se pueden usar antes de su definición.
     const enumeraciones = ss.filter((s) => s.k === "enumeracion");
     for (const s of enumeraciones) {
       s.enumeracion = { id: `${this.modulo}#${s.nombre}`, nombre: s.original, casos: new Map() };
       s.sim = this.declarar(s, NADA, "enumeracion", { enumeracion: s.enumeracion });
       if (s.exportar) this.exporta.set(s.nombre, s.sim);
     }
-    const estructuras = ss.filter((s) => s.k === "estructura");
-    for (const s of estructuras) {
-      s.def = { id: `${this.modulo}#${s.nombre}`, nombre: s.original, nativa: this.nativo, campos: [], metodos: new Map() };
-      s.sim = this.declarar(s, NADA, "estructura", { def: s.def });
+    const interfaces = ss.filter((s) => s.k === "interfaz"), estructuras = ss.filter((s) => s.k === "estructura");
+    for (const s of [...interfaces, ...estructuras]) {
+      s.def = { id: `${this.modulo}#${s.nombre}`, nombre: s.original, nativa: this.nativo, campos: [], metodos: new Map(), interfaces: new Set() };
+      s.sim = this.declarar(s, NADA, s.k, { [s.k === "interfaz" ? "interfaz" : "def"]: s.def });
       if (s.exportar) this.exporta.set(s.nombre, s.sim);
     }
     for (const s of enumeraciones) this.casos(s);
     const pendientes: (() => void)[] = [];
-    for (const s of estructuras) pendientes.push(...this.estructura(s));
+    for (const s of [...interfaces, ...estructuras]) pendientes.push(...this.estructura(s));
+    for (const s of estructuras) pendientes.push(...this.cumplir(s));
     for (const s of ss) {
       if (s.k !== "definir") continue;
       const info = this.firma(s.fn);
@@ -196,7 +195,7 @@ export class Comprobador {
   }
 
   /** El cuerpo se revisa al final del bloque, o antes si alguien necesita saber qué devuelve. */
-  private diferir(fn: Funcion, info: InfoFuncion, este?: DefEstructura): () => void {
+  private diferir(fn: Funcion, info: InfoFuncion, este?: Tipo): () => void {
     const ambito = this.ambito, genericos = this.genericos;
     let hecho = false;
     const revisar = () => {
@@ -220,6 +219,7 @@ export class Comprobador {
     if (fn.retorno || !fn.cuerpo) info.retorno = this.tipo(fn.retorno, NADA);
     info.suspende = !!fn.suspende;
     info.nativa = !fn.cuerpo;
+    info.conCuerpo = !!fn.cuerpo;
     this.genericos = this.genericos.slice(0, -1);
     this.infos.push(info);
     fn.info = info;
@@ -235,7 +235,7 @@ export class Comprobador {
     return { c: "funcion", params: info.params.map((p) => sustituir(p.tipo, abrir)), retorno: sustituir(info.retorno ?? CUALQUIERA, abrir) };
   }
 
-  private cuerpo(fn: Funcion, info: InfoFuncion, este: DefEstructura | undefined, declarado: Tipo | undefined, ignoraRetorno = false) {
+  private cuerpo(fn: Funcion, info: InfoFuncion, este: Tipo | undefined, declarado: Tipo | undefined, ignoraRetorno = false) {
     const previo = this.ctx;
     this.genericos = [...this.genericos, fn.genericos];
     this.ctx = { info, retornos: [], declarado, este, bucles: 0, ignoraRetorno };
@@ -259,6 +259,52 @@ export class Comprobador {
     this.ctx = previo;
     this.genericos = this.genericos.slice(0, -1);
   }
+  /** Comprueba que la estructura tiene lo que prometen sus interfaces. */
+  private cumplir(s: Extract<Sent, { k: "estructura" }>): (() => void)[] {
+    const def = s.def!, despues: (() => void)[] = [], heredados = new Map<string, DefEstructura>();
+    s.interfaces = [];
+    for (const escrito of s.cumple) {
+      const t = this.tipo(escrito);
+      if (t.c === "cualquiera") continue;
+      if (t.c !== "interfaz") { this.error(`«${describir(t)}» no es una interfaz`, escrito.pos, "Después de los dos puntos van las interfaces que cumple la estructura"); continue; }
+      const i = t.def, falta: string[] = [];
+      if (def.interfaces.has(i)) { this.error(`«${i.nombre}» está repetida`, escrito.pos); continue; }
+      def.interfaces.add(i);
+      const m = escrito.modulo && this.ambito.buscar(escrito.modulo.nombre)?.tipo;
+      s.interfaces.push((m?.c === "modulo" ? m.exporta.get(escrito.nombre) : this.ambito.buscar(escrito.nombre))!);
+      for (const c of i.campos) {
+        const mio = def.campos.find((x) => x.nombre === c.nombre);
+        if (!mio) falta.push(`${c.original}: ${describir(c.tipo)}`);
+        else if (!iguales(mio.tipo, c.tipo)) this.error(`En «${i.nombre}», «${c.original}» es ${describir(c.tipo)}, no ${describir(mio.tipo)}`, s.campos.find((x) => x.nombre === c.nombre)!.pos);
+      }
+      for (const [n, suyo] of i.metodos) {
+        const mio = s.metodos.find((x) => x.nombre === n);
+        if (mio) {
+          // Quien llama a través de la interfaz no sabe a cuál de todas: o se pausan todas, o ninguna.
+          suyo.llamadas.add(mio.info!);
+          mio.info!.llamadas.add(suyo);
+          despues.push(() => this.compatible(mio, suyo, i));
+        } else if (!suyo.conCuerpo) falta.push(`función ${suyo.nombre}(${suyo.params.map((p) => `${p.original}: ${describir(p.tipo)}`).join(", ")})${suyo.retorno!.c === "nada" ? "" : `: ${describir(suyo.retorno!)}`}`);
+        else if (heredados.has(n)) this.error(`«${suyo.nombre}» viene de «${heredados.get(n)!.nombre}» y de «${i.nombre}»`, escrito.pos, `Escríbelo en «${s.original}» para dejar claro cuál usar`);
+        else { heredados.set(n, i); def.metodos.set(n, suyo); }
+      }
+      if (falta.length) this.error(`A «${s.original}» le falta, para cumplir «${i.nombre}»: ${falta.join("; ")}`, s.pos);
+    }
+    return despues;
+  }
+  private compatible(mio: Funcion, suyo: InfoFuncion, i: DefEstructura) {
+    const info = mio.info!, en = `En «${i.nombre}», «${suyo.nombre}»`;
+    const sobra = info.params.slice(suyo.params.length).find((p) => !p.opcional);
+    if (sobra) { this.error(`${en} no recibe «${sobra.original}»`, mio.pos, "Quítalo, o dale un valor por defecto"); return; }
+    if (info.params.length < suyo.params.length) { this.error(`${en} también recibe «${suyo.params[info.params.length].original}»`, mio.pos); return; }
+    suyo.params.forEach((p, n) => {
+      if (asignable(p.tipo, info.params[n].tipo) === "no") this.error(`${en} recibe ${describir(p.tipo)}, no ${describir(info.params[n].tipo)}`, mio.params[n].pos);
+      else if (p.opcional && !info.params[n].opcional) this.error(`${en} deja omitir «${p.original}»`, mio.params[n].pos, "Dale también aquí un valor por defecto");
+    });
+    const da = this.retornoDe(info), pide = this.retornoDe(suyo);
+    if (pide.c !== "nada" && asignable(da, pide) !== "si") this.error(`${en} devuelve ${describir(pide)}, no ${describir(da)}`, mio.pos);
+  }
+
   private defecto(e: Expr, tipo: Tipo) {
     const previo = this.ctx;
     const info = crearInfo("valor por defecto");
@@ -269,8 +315,8 @@ export class Comprobador {
     this.ctx = previo;
   }
 
-  private estructura(s: Extract<Sent, { k: "estructura" }>): (() => void)[] {
-    const def = s.def!;
+  private estructura(s: Extract<Sent, { k: "estructura" | "interfaz" }>): (() => void)[] {
+    const def = s.def!, este: Tipo = { c: s.k, def };
     const vistos = new Set<string>();
     const repetido = (n: { nombre: string; original: string; pos: Posicion }) => {
       if (vistos.has(n.nombre)) this.error(`«${s.original}» ya tiene «${n.original}»`, n.pos);
@@ -283,8 +329,10 @@ export class Comprobador {
     const pendientes = s.metodos.map((m) => {
       repetido({ nombre: m.nombre!, original: m.original!, pos: m.pos });
       const info = this.firma(m);
+      // Un método de interfaz sin cuerpo no está en JavaScript: lo pone cada estructura.
+      if (s.k === "interfaz") info.nativa = false;
       def.metodos.set(m.nombre!, info);
-      return m.cuerpo ? this.diferir(m, info, def) : () => {};
+      return m.cuerpo ? this.diferir(m, info, este) : () => {};
     });
     return [() => {
       this.ambito = new Ambito(this.ambito);
@@ -312,17 +360,19 @@ export class Comprobador {
     if (t.c === "nada" || t.c === "modulo") this.error("Esto no es un valor", s.valor.pos);
     const base = sinNulo(t), casos = base.c === "enumeracion" ? base.def.casos : undefined;
     const vistos = new Set<string>();
-    const sujeto = s.valor.k === "nombre" && t.c === "nulable" ? s.valor.sim : undefined;
+    const sujeto = s.valor.k === "nombre" ? s.valor.sim : undefined;
     const visto = (clave: string, que: string, r: Rama, p: Patron) => {
       if (vistos.has(clave)) this.error(`El caso ${que} ya está tratado antes`, p.pos);
       if (!r.guarda) vistos.add(clave);
     };
     const una = (r: Rama, esNulo: boolean) => {
       this.ambito = new Ambito(this.ambito);
-      if (sujeto && !esNulo) this.estrechar([[sujeto, base]], [r.guarda, r.cuerpo, r.valor]);
+      const [unico] = r.patrones, concreta = r.patrones.length === 1 && unico.k === "caso" ? unico.estructura?.def : undefined;
+      const sabido: Tipo = concreta ? { c: "estructura", def: concreta } : base;
+      if (sujeto && !esNulo && sabido !== t) this.estrechar([[sujeto, sabido]], [r.guarda, r.cuerpo, r.valor]);
       for (const p of r.patrones) {
         if (p.k !== "caso" || !p.vars || r.patrones.length > 1) continue;
-        const campos = casos?.get(p.nombre)?.campos ?? [];
+        const campos = casos?.get(p.nombre)?.campos ?? p.estructura?.def!.campos ?? [];
         p.vars.forEach((v, i) => { if (v.nombre !== "_") v.sim = this.declarar(v, campos[i]?.tipo ?? CUALQUIERA, "constante"); });
       }
       if (r.guarda) this.condicion(r.guarda);
@@ -344,6 +394,12 @@ export class Comprobador {
           if (!c.campos.length) this.error(`«${c.original}» no lleva datos`, p.pos, "Quita los paréntesis");
           else if (p.vars.length !== c.campos.length) this.error(`«${c.original}» lleva ${numeral(c.campos.length, "dato")}: ${c.campos.map((x) => x.original).join(", ")}`, p.pos, "Usa _ para los que no necesites");
           if (r.patrones.length > 1 && p.vars.some((v) => v.nombre !== "_")) this.error("Con varios casos juntos no se pueden usar sus datos", p.pos, "Sepáralos, o usa _");
+        } else if (p.k === "caso" && (base.c === "interfaz" || base.c === "cualquiera") && this.ambito.buscar(p.nombre)?.def?.nativa === false) {
+          const e = p.estructura = this.ambito.buscar(p.nombre)!, n = e.def!.campos.length;
+          if (base.c === "interfaz" && !e.def!.interfaces.has(base.def)) this.error(`«${e.original}» no cumple «${base.def.nombre}», así que nunca será este caso`, p.pos);
+          visto(p.nombre, `«${e.original}»`, r, p);
+          if (p.vars && p.vars.length !== n) this.error(`«${e.original}» tiene ${numeral(n, "campo")}: ${e.def!.campos.map((x) => x.original).join(", ")}`, p.pos, "Usa _ para los que no necesites, o quita los paréntesis");
+          if (r.patrones.length > 1 && p.vars?.some((v) => v.nombre !== "_")) this.error("Con varios casos juntos no se pueden usar sus datos", p.pos, "Sepáralos, o usa _");
         } else {
           if (p.k === "caso") {
             if (p.vars) { this.error(`«${p.original}» no es un caso: esto es ${describir(t)}`, p.pos); continue; }
@@ -508,7 +564,7 @@ export class Comprobador {
         return;
       }
       if (sim.clase !== "variable") {
-        const que = { constante: "una constante", funcion: "una función", estructura: "una estructura", enumeracion: "una enumeración", modulo: "un módulo", variable: "" }[sim.clase];
+        const que = { constante: "una constante", funcion: "una función", estructura: "una estructura", interfaz: "una interfaz", enumeracion: "una enumeración", modulo: "un módulo", variable: "" }[sim.clase];
         this.error(`«${d.original}» es ${que} y no se puede cambiar`, d.pos, sim.clase === "constante" ? "Declárala con «variable»" : undefined);
       }
       d.sim = sim;
@@ -584,8 +640,8 @@ export class Comprobador {
         for (const p of e.partes) if (typeof p !== "string") this.valor(p, undefined, "lo que hay entre llaves");
         return TEXTO;
       case "este":
-        if (!this.ctx.este) return this.error("«este» solo se usa en los métodos de una estructura", e.pos);
-        return { c: "estructura", def: this.ctx.este };
+        if (!this.ctx.este) return this.error("«este» solo se usa en los métodos de una estructura o de una interfaz", e.pos);
+        return this.ctx.este;
       case "nombre": {
         const s = this.ambito.buscar(e.nombre);
         if (!s) {
@@ -593,6 +649,7 @@ export class Comprobador {
           return this.error(`No existe «${e.original}»`, e.pos, this.quiza(e.nombre, this.ambito.nombres()));
         }
         if (s.clase === "estructura") return this.error(`Para crear «${e.original}» faltan los paréntesis`, e.pos, `Escribe ${e.original}(…)`);
+        if (s.interfaz) return this.error(`«${e.original}» es una interfaz, no un valor`, e.pos, "Crea una estructura que la cumpla");
         if (s.enumeracion) return this.error(`«${e.original}» es una enumeración`, e.pos, `Elige uno de sus casos: ${e.original}.${[...s.enumeracion.casos.values()][0]?.original ?? "…"}`);
         e.sim = s;
         if (s.info) { this.retornoDe(s.info); return this.tipoFuncion(s.info); }
@@ -722,12 +779,12 @@ export class Comprobador {
     if (t.c === "modulo") {
       const s = t.exporta.get(e.nombre);
       if (!s) return this.error(`El módulo "${t.nombre}" no tiene «${e.original}»`, e.pos, this.quiza(e.nombre, t.exporta.keys()));
-      if (s.def || s.enumeracion) return this.error(`«${e.original}» es un tipo, no un valor`, e.pos);
+      if (tipoDe(s)) return this.error(`«${e.original}» es un tipo, no un valor`, e.pos);
       e.sim = s;
       return s.info ? this.tipoFuncion(s.info) : s.tipo;
     }
     if (t.c === "nulable") return this.error(`Esto puede ser nulo, y nulo no tiene «${e.original}»`, e.pos, "Compruébalo antes con «si … != nulo»");
-    if (t.c === "estructura") {
+    if (t.c === "estructura" || t.c === "interfaz") {
       const c = t.def.campos.find((x) => x.nombre === e.nombre);
       if (c) return c.tipo;
       if (t.def.metodos.has(e.nombre)) return this.error(`Para llamar a «${e.original}» faltan los paréntesis`, e.pos, `Escribe .${e.original}()`);
@@ -761,7 +818,7 @@ export class Comprobador {
       }
       const t = this.expr(fn.obj);
       if (t.c === "modulo" && t.exporta.get(fn.nombre)?.def) { fn.sim = t.exporta.get(fn.nombre); return this.construir(e, fn.sim!.def!); }
-      if (t.c === "estructura" && t.def.metodos.has(fn.nombre)) {
+      if ((t.c === "estructura" || t.c === "interfaz") && t.def.metodos.has(fn.nombre)) {
         const info = t.def.metodos.get(fn.nombre)!;
         const r = this.conFirma(e, info);
         this.ctx.info.llamadas.add(info);
@@ -863,6 +920,25 @@ export class Comprobador {
     else while (args.length && !args.at(-1)) args.pop();
     return { args, tipo: cerrar(sustituir(sustituir(this.retornoDe(info), abrir), m)) };
   }
+}
+
+/** El tipo que nombra un símbolo, si nombra uno. */
+function tipoDe(s: Simbolo | undefined): Tipo | undefined {
+  if (s?.def) return { c: "estructura", def: s.def };
+  if (s?.interfaz) return { c: "interfaz", def: s.interfaz };
+  return s?.enumeracion && { c: "enumeracion", def: s.enumeracion };
+}
+
+/** Una función se pausa si llama a otra que se pausa. Hay que mirar todos los módulos a la vez. */
+export function propagar(comprobadores: Comprobador[]): void {
+  const infos = comprobadores.flatMap((c) => c.infos);
+  for (let cambia = true; cambia;) {
+    cambia = false;
+    for (const i of infos) {
+      if (!i.suspende && [...i.llamadas].some((l) => l.suspende)) { i.suspende = true; cambia = true; }
+    }
+  }
+  for (const c of comprobadores) c.revisarDefectos();
 }
 
 const sinNulo = (t: Tipo): Tipo => (t.c === "nulable" ? t.de : t);

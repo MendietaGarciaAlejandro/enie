@@ -3,7 +3,8 @@ import { ErrorEjecucion, traducir } from "./errores.ts";
 import { esEspera, Hilo, pulso, type Gen } from "./hilos.ts";
 
 type F = (...a: any[]) => any;
-type Clase = { new (...a: any[]): any; $nombre: string; $campos: [string, string, Forma, boolean][] };
+type Clase = { new (...a: any[]): any; $nombre: string; $campos: [string, string, Forma, boolean][]; $interfaces?: Set<string> };
+interface Interfaz { id: string; nombre: string; metodos: object }
 /** Tipo con el que se comprueba un valor: "numero", ["lista", "texto"], "#modulo#Factura"… */
 type Forma = null | string | [string, Forma];
 
@@ -224,7 +225,7 @@ export interface OpcionesRuntime {
 
 /** Crea el objeto `$` que usa el código generado. */
 export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
-  const clases = new Map<string, Clase>(), enumeraciones = new Map<string, DatosEnumeracion>();
+  const clases = new Map<string, Clase>(), enumeraciones = new Map<string, DatosEnumeracion>(), interfaces = new Map<string, Interfaz>();
   /** Filas de una base de datos: ahí un Logico se guarda como 0 o 1. */
   const filas = new WeakSet<object>();
 
@@ -249,6 +250,10 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
         if (k === undefined) return opcional || (Array.isArray(de) && de[0] === "nulable") ? undefined : fallo(`Para crear ${clase.$nombre} falta «${original}»`);
         try { return a(v[k], de, fila); } catch (e) { return fallo(`En «${original}» de ${clase.$nombre}: ${traducir(e).mensaje}`); }
       }).map((x, i) => (x === undefined && !clase.$campos[i][3] ? null : x)));
+    }
+    if (forma[0] === "&") {
+      const id = forma.slice(1);
+      return (v?.constructor as Clase | undefined)?.$interfaces?.has(id) ? v : fallo(`Esperaba ${interfaces.get(id)!.nombre}, pero el valor es ${nombreTipo(v)}`);
     }
     if (forma[0] === "@") {
       const en = enumeraciones.get(forma.slice(1))!;
@@ -293,7 +298,20 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
     negar: (v: any) => (v instanceof Decimal ? v.negado() : typeof v === "number" ? -v : fallo(`No se puede cambiar el signo de ${nombreTipo(v)}`)),
     dec: (s: string) => Decimal.leer(s)!,
     sql: (textos: string[], valores: unknown[]) => new SQL(textos, valores),
-    registrar: (id: string, c: Clase) => { clases.set(id, c); },
+    registrar(id: string, c: Clase, cumple: Interfaz[]) {
+      clases.set(id, c);
+      c.$interfaces = new Set(cumple.map((i) => i.id));
+      for (const { metodos } of cumple) {
+        for (const n of Object.getOwnPropertyNames(metodos)) {
+          if (n !== "constructor" && !Object.hasOwn(c.prototype, n)) Object.defineProperty(c.prototype, n, Object.getOwnPropertyDescriptor(metodos, n)!);
+        }
+      }
+    },
+    interfaz(id: string, nombre: string, c: Clase): Interfaz {
+      const i = { id, nombre, metodos: c.prototype };
+      interfaces.set(id, i);
+      return i;
+    },
     enumeracion(id: string, nombre: string, casos: [string, string, DatosCaso["campos"]][]) {
       const datos: DatosEnumeracion = { id, nombre, casos: new Map(casos.map(([n, original, campos]) => [n, { original, campos }])) };
       enumeraciones.set(id, datos);

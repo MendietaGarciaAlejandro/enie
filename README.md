@@ -92,6 +92,18 @@ estructura Factura {
 }
 mostrar(Factura("Ana", 19.99).total())
 
+// Interfaces: lo que prometen tener varias estructuras. Un método con cuerpo se hereda.
+interfaz Figura {
+    función área(): Número
+    función describir(): Texto { devolver "Ocupa {este.área()}" }
+}
+estructura Cuadrado: Figura {
+    lado: Número
+    función área() { devolver este.lado ** 2 }
+}
+constante figura: Figura = Cuadrado(3)
+mostrar(figura.describir())
+
 // Enumeraciones: un valor que solo puede ser uno de varios casos, con datos o sin ellos.
 enumeración Pago {
     Efectivo

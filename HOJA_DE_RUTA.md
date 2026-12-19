@@ -45,7 +45,7 @@ Es la prioridad actual. Las bibliotecas se apoyan en él, así que va primero.
 
 ### Tipos
 - [x] Enumeraciones con datos y `según` para elegir entre casos
-- [ ] Interfaces: lo que comparten varias estructuras
+- [x] Interfaces: lo que comparten varias estructuras
 - [ ] Genéricos también en las estructuras
 
 ### Expresividad
