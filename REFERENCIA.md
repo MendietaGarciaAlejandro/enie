@@ -302,7 +302,7 @@ Al pasar una función, sus parámetros no necesitan tipo: se deduce. También se
 
 ### Bloques
 
-Si el último parámetro es una función, se puede pasar como un bloque detrás de la llamada. Con un solo texto delante, sobran los paréntesis.
+Si el último parámetro es una función, se puede pasar como un bloque detrás de la llamada. Con un solo texto delante, o sin nada, sobran los paréntesis.
 
 ```enie
 función con_título(título: Texto, bloque: () => Nada) {
@@ -1056,6 +1056,37 @@ Incluye todo lo de `ñ/patrones`. No está en la web. Se explica en el [README](
 | `osc(ruta, valores = [], puerto = 57120, equipo = "127.0.0.1")` | Manda un mensaje: números, textos, lógicos y nulos |
 | `escuchar_osc(puerto, red = falso) { ruta, valores => … }` | Se ejecuta con cada mensaje que llega. Con `red`, también de otros equipos |
 | `patrón.por_osc(ruta, puerto = 57120, equipo = "127.0.0.1")` | Cada nota o golpe es un mensaje con qué suena, su volumen y sus pulsos |
+
+### ñ/web
+
+Páginas escritas en Ñ. Se abren con `enie web programa.enie`; se explica en el [README](README.md#páginas). Junto a ella se pueden usar `ñ/matemáticas`, `ñ/tiempo`, `ñ/fechas`, tus archivos y JavaScript.
+
+| Función | Qué hace |
+|---|---|
+| `página(título) { … }` | Lo que se ve. El bloque se repite cuando algo cambia, así que no puede esperar |
+| `título(contenido, nivel = 1)`, `párrafo(contenido)`, `texto(contenido)` | Textos; `texto` va dentro de una línea |
+| `botón(contenido) { … }` | Al pulsarlo se ejecuta el bloque, que sí puede esperar |
+| `enlace(contenido, dirección)`, `imagen(dirección, descripción)` | |
+| `caja { … }`, `fila { … }`, `columna { … }` | Agrupan lo que tienen dentro |
+| `campo(nombre, valor) { x => … }` | Para escribir. Enseña siempre `valor`, y el bloque recibe lo escrito |
+| `campo_de_número(nombre, valor) { x => … }`, `campo_largo(nombre, valor) { x => … }` | Con números, `nulo` si está vacío; con varias líneas |
+| `casilla(nombre, marcada) { x => … }` | Sí o no |
+| `opciones(nombre, lista, elegida) { x => … }` | Elegir uno de una lista de cualquier tipo |
+| `deslizador(nombre, valor, desde = 0, hasta = 100, paso = 1) { x => … }` | Un número entre dos |
+| `elemento(etiqueta, contenido = nulo)`, `elemento(etiqueta) { … }` | Cualquier etiqueta de HTML |
+| `estilos(selector, propiedades, pantalla = "")` | CSS: `estilos(".aviso", { color: "red", font_weight: 600 })` |
+| `ruta()` | Lo que va tras `#` en la dirección, para tener varias pantallas |
+| `guardar(nombre, valor)`, `guardado(nombre)` | Recuerda algo en ese navegador; si no está, `nulo` |
+
+Todo lo que se pone en la página es un `Elemento`, con estos métodos, que se encadenan:
+
+| Método | Qué hace |
+|---|---|
+| `clase(nombre, cuando = verdadero)`, `estilo(propiedad, valor)` | Su aspecto |
+| `desactivado(cuando = verdadero)`, `ayuda(texto)`, `atributo(nombre, valor = verdadero)` | |
+| `al_intro { … }` | Al pulsar Intro en un campo |
+| `al(suceso) { s => … }` | Cualquier suceso del navegador. El `Suceso` tiene `tecla`, `x`, `y` y `valor` |
+| `clave(valor)` | En una lista que cambia de orden, dice cuál es cuál |
 
 ## Palabras del lenguaje
 

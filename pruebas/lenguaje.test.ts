@@ -98,3 +98,12 @@ mostrar(f(2), f(-2), g(1), g(2), g(3), g(9), z, h(si falso entonces 1 sino nulo)
   assert.match(errores('función f(x: Número): Número? { devolver si x > 0 entonces "a" sino nulo }')[0], /tiene que ser Número, pero es Texto/);
   assert.match(errores("constante a: Número? = si verdadero entonces 1 sino nulo\nconstante b: Número = a")[0], /^2: /);
 });
+
+test("un método también puede recibir solo un bloque", async () => {
+  assert.deepEqual(await correr(`ampliar Número { función veces_(b: (Número) => Nada): Número { para i en 1..este { b(i) }\n devolver este } }
+2.veces_ { i => mostrar(i) }.veces_ { mostrar("x") }
+estructura Caja { llena: Lógico }
+constante c = Caja(verdadero)
+si c.llena { mostrar("sí") }
+para x en [c].filtrar(x => x.llena) { mostrar(x.llena) }`), ["1", "2", "x", "x", "sí", "verdadero"]);
+});

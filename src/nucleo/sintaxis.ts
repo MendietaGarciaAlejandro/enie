@@ -540,6 +540,7 @@ class Analizador {
         if (this.t.tipo !== "nombre" && this.t.tipo !== "clave") throw new ErrorEnie(`Esperaba un nombre después del punto, pero encontré ${this.describir()}`, this.t.pos);
         const n = this.tomar();
         e = { k: "miembro", pos: n.pos, obj: e, nombre: n.valor, original: n.original };
+        if (this.es("{") && !this.sinBloque && !this.t.salto) e = this.bloqueFinal({ k: "llamada", pos: e.pos, inicio, fn: e, args: [] });
       } else if (t.salto) return e;
       else if (this.es("(")) e = this.bloqueFinal({ k: "llamada", pos: e.pos, inicio, fn: e, args: this.argumentos() });
       else if (this.es("[")) {

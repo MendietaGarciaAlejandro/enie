@@ -8,6 +8,7 @@ import { dibujarError, ErroresCompilacion, ErrorEnie } from "./nucleo/errores.ts
 import { formatear } from "./nucleo/formateador.ts";
 import { correrPruebas } from "./biblioteca/pruebas.ts";
 import { cargar, localizar } from "./ejecucion/ejecutor.ts";
+import { AUSENTES_WEB, crearSitio, servirSitio } from "./sitio.ts";
 import { BIBLIOTECAS, iniciar, pruebas } from "./terminal.ts";
 
 const AYUDA = `Ñ 0.1
@@ -16,7 +17,8 @@ const AYUDA = `Ñ 0.1
   enie revisar programa.enie             busca errores sin ejecutarlo
   enie probar [archivo o carpeta]        pasa las pruebas escritas con ñ/pruebas
   enie formatear [archivo o carpeta]     ordena el código; con --comprobar, solo dice cuál lo necesita
-  enie compilar programa.enie [salida]   crea un archivo .mjs que funciona con Node, sin Ñ`;
+  enie compilar programa.enie [salida]   crea un archivo .mjs que funciona con Node, sin Ñ
+  enie web programa.enie [carpeta]       abre una página hecha con ñ/web; con carpeta, la crea para publicarla`;
 
 const nombre = (id: string) => relative(process.cwd(), id) || id;
 const conExtension = (r: string) => (existsSync(r) || r.endsWith(".enie") ? r : `${r}.enie`);
@@ -111,6 +113,21 @@ async function probar(ruta: string) {
   console.log(`\n${mal ? `${mal} mal, ` : ""}${bien} bien`);
 }
 
+async function web(entrada: string, carpeta?: string) {
+  const suyo: Entorno = { ...entorno, firmas: Object.fromEntries(Object.entries(entorno.firmas).filter(([n]) => !AUSENTES_WEB[n] && !n.startsWith("ñ/motor"))), ausentes: AUSENTES_WEB };
+  if (carpeta !== undefined) {
+    try { await crearSitio(compilar(entrada, suyo), resolve(carpeta)); console.log(`Página creada en ${nombre(resolve(carpeta))}`); } catch (e) { mostrarErrores(e); }
+    return;
+  }
+  const { puerto } = await servirSitio(() => {
+    try { return { programa: compilar(entrada, suyo, { vigilar: true }) }; } catch (e) {
+      if (!(e instanceof ErroresCompilacion)) throw e;
+      return { errores: e.errores.map((x) => { x.modulo = nombre(x.modulo); return dibujarError(x, fuente(resolve(x.modulo))); }).join("\n\n") };
+    }
+  }, dirname(entrada), Number(process.env.PORT ?? 4300));
+  console.log(`${nombre(entrada)}: http://localhost:${puerto}\nSe recarga al guardar. Para terminar, Ctrl + C`);
+}
+
 function mostrarErrores(e: unknown) {
   if (!(e instanceof ErroresCompilacion)) throw e;
   e.errores.forEach((x, i) => { if (i) console.error(); mostrarError(x.message, x.modulo, x.posicion.linea, x.posicion.columna, x.pista); });
@@ -135,7 +152,7 @@ ${p.modulos.map((m, i) => `[${JSON.stringify(`m${i}:${m.id}`)}, function* ($, $m
 }
 
 const args = process.argv.slice(2).filter((a) => a !== "--comprobar"), soloComprobar = process.argv.includes("--comprobar");
-const orden = ["ejecutar", "revisar", "compilar", "probar", "formatear"].includes(args[0]) ? args.shift()! : "ejecutar";
+const orden = ["ejecutar", "revisar", "compilar", "probar", "formatear", "web"].includes(args[0]) ? args.shift()! : "ejecutar";
 if (orden === "probar" || orden === "formatear") args[0] ??= ".";
 if (!args.length || args[0] === "--ayuda" || args[0] === "--help") console.log(AYUDA);
 else {
@@ -143,6 +160,7 @@ else {
   if (!existsSync(entrada)) { console.error(`Error: no encuentro el archivo ${args[0]}`); process.exit(1); }
   if (orden === "probar") await probar(entrada);
   else if (orden === "formatear") { if (!ordenar(entrada, soloComprobar)) process.exitCode = 1; }
+  else if (orden === "web") await web(entrada, args[1]);
   else try {
     const p = compilar(entrada, entorno);
     if (orden === "revisar") console.log("Todo bien: no hay errores");

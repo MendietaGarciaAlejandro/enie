@@ -27,12 +27,13 @@ node src/cli.ts revisar ejemplos/hola.enie    buscar errores sin ejecutar
 node src/cli.ts probar ejemplos               pasar las pruebas que haya en una carpeta
 node src/cli.ts formatear ejemplos            ordenar el código; con --comprobar no cambia nada
 node src/cli.ts compilar ejemplos/hola.enie   crear un .mjs que funciona con Node, sin Ñ
+node src/cli.ts web ejemplos/tareas.enie      ver una página hecha en Ñ; con una carpeta detrás, crearla para publicarla
 npm run escritorio                            app de escritorio
 npm run escritorio:instalador                 la app para este sistema, en instaladores/
 npm run vscode                                extensión de VS Code, en instaladores/
 npm run web:construir                         página estática en sitio/
 npm run pruebas                               lenguaje, música y ejemplos
-npm run pruebas:escritorio                    maneja la app de verdad y mide cada sonido: abre ventanas unos segundos
+npm run pruebas:escritorio                    maneja la app y páginas de verdad, y mide cada sonido: abre ventanas unos segundos
 npm run pruebas:vscode                        prueba la extensión en el VS Code instalado
 ```
 
@@ -518,6 +519,33 @@ escuchar_osc(9001) { ruta, valores => mostrar(ruta, valores) }
 ```
 
 Solo se escucha a los programas de este equipo. Para recibir también de otros, `escuchar_osc(9001, red: verdadero)`; hazlo en redes de confianza, porque cualquiera que esté en ella podrá mandar mensajes.
+
+## Páginas
+
+Con `usar "ñ/web"` se hacen páginas enteras en Ñ, sin HTML ni JavaScript:
+
+```
+usar "ñ/web"
+
+variable nombre = ""
+variable veces = 0
+
+página("Saludos") {
+    título("Hola{si nombre == "" entonces "" sino ", " + nombre}")
+    campo("¿Cómo te llamas?", nombre) { x => nombre = x }
+    botón("Saludar") { veces += 1 }
+    si veces > 0 { párrafo("Has saludado {veces} veces") }
+}
+```
+
+El bloque de `página` dice qué se ve, con los `si` y `para` de siempre. No hay que actualizar nada: cuando cambia una variable, Ñ lo repite y toca en la pantalla solo lo que es distinto.
+
+```
+node src/cli.ts web ejemplos/tareas.enie            la abre en http://localhost:4300 y la recarga al guardar
+node src/cli.ts web ejemplos/tareas.enie sitio      la crea en una carpeta, para subirla a cualquier alojamiento
+```
+
+Mientras la haces, los errores se ven en la propia página, con su línea. Todos los elementos están en la [referencia](REFERENCIA.md#ñweb), y [tareas.enie](ejemplos/tareas.enie) es una aplicación completa.
 
 ## Publicar una versión
 

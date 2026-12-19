@@ -97,9 +97,12 @@ De los dos proyectos se toman ideas, no código: Strudel usa la licencia AGPL, q
 
 ## Fase 3: el resto de bibliotecas
 
-- [ ] `ñ/web`: interfaces y servidor
+- [x] `ñ/web`: páginas con botones, campos y listas, escritas enteras en Ñ
+- [ ] Música dentro de las páginas
+- [ ] Servidores y peticiones a otros servicios
 - [ ] `ñ/datos` con PostgreSQL y MySQL
-- [ ] Compilar un proyecto de Ñ como página web y como app
+- [x] Compilar un proyecto de Ñ como página web
+- [ ] Compilarlo como app
 - [ ] Reescribir la interfaz de Ñ en vivo con el propio lenguaje
 - [ ] Un pequeño programa de gestión de ejemplo: clientes, facturas y PDF
 

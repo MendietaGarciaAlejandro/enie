@@ -6,7 +6,7 @@ const enEscritorio = "Este módulo necesita la app de escritorio o la orden «en
 
 iniciar({
   bibliotecas: {},
-  ausentes: { "ñ/archivos": enEscritorio, "ñ/datos": enEscritorio, "ñ/osc": enEscritorio },
+  ausentes: { "ñ/archivos": enEscritorio, "ñ/datos": enEscritorio, "ñ/osc": enEscritorio, "ñ/web": "Es para páginas: se abren con la orden «enie web»" },
   leer: () => undefined,
   resolver: (_, ruta) => ruta,
   async guardarAudio(audio, nombre) {

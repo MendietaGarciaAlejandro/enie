@@ -1,0 +1,58 @@
+// Una lista de tareas en una página. Para verla: node src/cli.ts web ejemplos/tareas.enie
+usar "ñ/web"
+
+estructura Tarea {
+    id: Número
+    nombre: Texto
+    hecha: Lógico = falso
+}
+
+enumeración Vista { Todas, Pendientes, Hechas }
+
+variable tareas: Lista<Tarea> = guardado("tareas") ?? []
+variable nueva = ""
+variable vista = Vista.Todas
+
+función añadir() {
+    si nueva.recortar() == "" { devolver }
+    constante último = tareas.mapear(t => t.id).reducir(0, (a, b) => si b > a entonces b sino a)
+    tareas.agregar(Tarea(último + 1, nueva.recortar()))
+    nueva = ""
+    guardar("tareas", tareas)
+}
+
+función visibles(): Lista<Tarea> {
+    devolver según vista {
+        Todas => tareas
+        Pendientes => tareas.filtrar(t => no t.hecha)
+        Hechas => tareas.filtrar(t => t.hecha)
+    }
+}
+
+estilos(".hecha", { opacity: 0.55, text_decoration: "line-through" })
+estilos(".tarea", { justify_content: "space-between", border_bottom: "1px solid #8884", padding_bottom: "0.5rem" })
+
+página("Tareas") {
+    título("Tareas")
+    campo("¿Qué hay que hacer?", nueva) { x => nueva = x }.al_intro { añadir() }
+    botón("Añadir") { añadir() }.desactivado(nueva.recortar() == "")
+
+    si tareas.está_vacía() { párrafo("No hay nada pendiente.") }
+    sino { opciones("Ver", [Vista.Todas, Vista.Pendientes, Vista.Hechas], vista) { x => vista = x } }
+
+    para t en visibles() {
+        fila {
+            casilla(t.nombre, t.hecha) { x =>
+                t.hecha = x
+                guardar("tareas", tareas)
+            }.clase("hecha", t.hecha)
+            botón("Quitar") {
+                tareas = tareas.filtrar(otra => otra.id != t.id)
+                guardar("tareas", tareas)
+            }.ayuda("Quitar «{t.nombre}»")
+        }.clase("tarea").clave(t.id)
+    }
+
+    constante quedan = tareas.filtrar(t => no t.hecha).longitud()
+    si quedan > 0 { párrafo("{si quedan == 1 entonces "Queda" sino "Quedan"} {quedan}") }
+}

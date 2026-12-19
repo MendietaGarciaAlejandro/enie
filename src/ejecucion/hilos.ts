@@ -21,6 +21,13 @@ export function pulso(): void {
   }
 }
 
+/** Ejecuta algo fuera de un hilo con el mismo límite de tiempo. */
+export function vigilado<T>(f: () => T): T {
+  const previo = inicioTramo;
+  inicioTramo = performance.now();
+  try { return f(); } finally { inicioTramo = previo; }
+}
+
 /** Números al azar que se repiten si se parte de la misma semilla. */
 export class Azar {
   readonly semilla: string;
@@ -50,6 +57,8 @@ export const sembrar = (semilla: number): void => { Hilo.actual!.datos[AZAR] = n
 /** Un hilo de Ñ: una función que puede pausarse y seguir después. Nunca corren dos a la vez. */
 export class Hilo {
   static actual: Hilo | undefined;
+  /** Se llama cada vez que un hilo ha hecho algo: puede haber cambiado cualquier variable. */
+  static alAvanzar: (() => void) | undefined;
   /** Datos de las bibliotecas. Un hilo hereda los de quien lo lanzó. */
   datos: Record<symbol, unknown>;
   cancelado = false;
@@ -96,6 +105,7 @@ export class Hilo {
       Hilo.actual = previo;
       this.activo = false;
       inicioTramo = tramo;
+      Hilo.alAvanzar?.();
     }
     if (r.done) { this.terminado = true; this.resolver(r.value ?? null); return; }
     if (this.cancelado) { this.cerrar(); return; }
