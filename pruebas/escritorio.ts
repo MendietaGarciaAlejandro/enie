@@ -24,7 +24,7 @@ const perfil = join(carpeta, "perfil");
 const marcoPropio = process.platform !== "darwin";
 
 const opciones = [
-  `--user-data-dir=${perfil}`,
+  `--user-data-dir=${perfil}`, "--sin-foco",
   // Sin tarjeta de sonido (ni ruido): el reloj del audio avanza igual.
   "--disable-audio-output",
   // Las máquinas de GitHub con Linux no permiten el aislamiento de Chromium.

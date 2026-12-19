@@ -7,6 +7,8 @@ import type { MenuPropio } from "./biblioteca.ts";
 
 const mac = process.platform === "darwin";
 let ventana: BrowserWindow | undefined;
+// Para las pruebas: la ventana se ve, pero no le quita el teclado a quien esté usando el equipo.
+const sinFoco = app.commandLine.hasSwitch("sin-foco");
 /** Hay cambios sin guardar en un archivo. */
 let sucio = false;
 const FILTROS = [{ name: "Programas de Ñ", extensions: ["enie"] }];
@@ -34,7 +36,7 @@ const ordenar = (orden: string, dato?: string) => ventana?.webContents.send("ord
 function crearVentana() {
   sucio = false;
   const v = ventana = new BrowserWindow({
-    width: 1200, height: 800, minWidth: 420, minHeight: 420, backgroundColor: "#157fa8", title: "Ñ en vivo",
+    show: !sinFoco, width: 1200, height: 800, minWidth: 420, minHeight: 420, backgroundColor: "#157fa8", title: "Ñ en vivo",
     icon: resolve(__dirname, "icono.png"),
     ...(mac ? { titleBarStyle: "hiddenInset" } : { frame: false }),
     webPreferences: {
@@ -44,6 +46,7 @@ function crearVentana() {
       backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required", spellcheck: false,
     },
   });
+  if (sinFoco) v.showInactive();
   v.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: "deny" };
@@ -150,7 +153,7 @@ else {
     const r = programaEn(args, carpeta);
     if (r) abrir(r);
     if (ventana?.isMinimized()) ventana.restore();
-    ventana?.focus();
+    if (!sinFoco) ventana?.focus();
   });
   app.on("open-file", (e, ruta) => { e.preventDefault(); abrir(ruta); });
   app.on("window-all-closed", () => app.quit());

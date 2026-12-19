@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -21,7 +21,12 @@ mkdirSync(carpeta);
 // Las librerías de PostgreSQL y MySQL van dentro de la orden. En el puerto 9 no hay nadie, así que si cargan, no conectan.
 const bases = join(dir, "bases.enie");
 writeFileSync(bases, 'usar "ñ/datos"\npara s en ["postgres", "mysql"] {\n    intentar { abrir("{s}://x:x@127.0.0.1:9/t") } capturar e { mostrar(e.mensaje) }\n}\n');
-const dicho = execFileSync(process.execPath, [join(import.meta.dirname, "dist", "enie.mjs"), bases], { encoding: "utf8" });
+// Como quedará instalada, lejos de las librerías de este proyecto.
+const instalada = join(dir, "instalada");
+mkdirSync(join(instalada, "dist"), { recursive: true });
+cpSync(join(import.meta.dirname, "package.json"), join(instalada, "package.json"));
+cpSync(join(import.meta.dirname, "dist", "enie.mjs"), join(instalada, "dist", "enie.mjs"));
+const dicho = execFileSync(process.execPath, [join(instalada, "dist", "enie.mjs"), bases], { encoding: "utf8" });
 if (dicho.split("No se puede conectar").length !== 3) throw new Error(`Las bases de datos no funcionan dentro de la extensión: ${dicho}`);
 // Si esto se lanza desde VS Code, sus variables harían que el nuevo se comportara como Node.
 const env = { ...Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^(VSCODE_|ELECTRON_)/.test(n))), ENIE_CARPETA: carpeta };

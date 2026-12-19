@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -317,4 +317,20 @@ test("en una terminal, la contraseña no se ve al escribirla", async () => {
   assert.equal(await nombre, "Ana");
   p.cerrar();
   assert.ok(visto.includes("Clave: ") && visto.includes("Ana") && !/pan|tomate/.test(visto), JSON.stringify(visto));
+});
+
+test("un servidor compilado lleva dentro sus páginas", async () => {
+  writeFileSync(join(dir, "pag.enie"), 'usar "ñ/web"\npágina("Hola") { título("Desde dentro") }\n');
+  writeFileSync(join(dir, "con_pag.enie"), 'usar "ñ/servidor"\nservir_página("/", "pag.enie")\nservir_página("/otra", "pag.enie")\nescuchar(0)\n');
+  const cli = resolve(import.meta.dirname, "../src/cli.ts"), salida = join(dir, "con_pag.mjs"), r = spawnSync(process.execPath, [cli, "compilar", "con_pag.enie", salida], { cwd: dir, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  rmSync(join(dir, "pag.enie"));
+  const p = spawn(process.execPath, [salida], { stdio: ["ignore", "pipe", "inherit"] });
+  procesos.push(p);
+  const url = await new Promise<string>((bien) => p.stdout.on("data", (d) => { const m = /http:\/\/localhost:\d+/.exec(String(d)); if (m) bien(m[0]); }));
+  assert.match((await pedir(url))[2] as string, /src="\/app\.js"/);
+  assert.match((await pedir(`${url}/app.js`))[2] as string, /Desde dentro/);
+  assert.match((await pedir(`${url}/otra`))[2] as string, /src="\/otra\/app\.js"/);
+  assert.ok(!readFileSync(salida, "utf8").includes(dir.replaceAll("\\", "\\\\")));
+  p.kill();
 });

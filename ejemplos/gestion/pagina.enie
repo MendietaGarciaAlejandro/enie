@@ -82,11 +82,12 @@ función intentándolo(bloque: () => Nada) {
     aviso = ""
     ocupado = verdadero
     intentar { bloque() } capturar e {
-        aviso = e.mensaje
         // Puede que la sesión haya caducado: entonces hay que volver a entrar.
         si acceso.persona != nulo {
             intentar { acceso = pedir("/quien") } capturar {}
         }
+        // Al final, cuando ya se puede volver a pulsar.
+        aviso = e.mensaje
     } finalmente { ocupado = falso }
 }
 

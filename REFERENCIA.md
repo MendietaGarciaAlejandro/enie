@@ -1089,7 +1089,7 @@ Incluye todo lo de `ñ/patrones`. No está en la web. Se explica en el [README](
 
 ### ñ/web
 
-Páginas escritas en Ñ. Se abren con `enie web programa.enie`; se explica en el [README](README.md#páginas). Junto a ella se pueden usar `ñ/música`, `ñ/patrones`, `ñ/midi`, `ñ/red`, `ñ/matemáticas`, `ñ/tiempo`, `ñ/fechas`, tus archivos y JavaScript.
+Páginas escritas en Ñ. Se abren con `enie web programa.enie`, y con `enie app` se hace una [app de escritorio](README.md#apps-de-escritorio); se explica en el [README](README.md#páginas). Junto a ella se pueden usar `ñ/música`, `ñ/patrones`, `ñ/midi`, `ñ/red`, `ñ/matemáticas`, `ñ/tiempo`, `ñ/fechas`, tus archivos y JavaScript.
 
 | Función | Qué hace |
 |---|---|
@@ -1186,7 +1186,7 @@ No está en las páginas ni en el editor. Se explica en el [README](README.md#se
 | `responder(contenido, estado = 200, tipo = nulo, cabeceras = nulo)` | Una `Respuesta` a medida |
 | `rechazar(estado, motivo)` | Contesta con un error: `devolver rechazar(404, "No existe")` |
 | `redirigir(dirección)` | Manda a otra dirección |
-| `servir_página(ruta, programa)` | Una página hecha con `ñ/web`. Solo con la orden `enie`; en un programa compilado, usa `servir_carpeta` |
+| `servir_página(ruta, programa)` | Una página hecha con `ñ/web`. En un programa compilado o en una app, la página va ya hecha dentro |
 | `servir_carpeta(ruta, carpeta)` | Los archivos de una carpeta, menos los que empiezan por un punto |
 | `escuchar(puerto = 8080, red = falso)` | Empieza a atender. Con `red`, también a otros equipos |
 

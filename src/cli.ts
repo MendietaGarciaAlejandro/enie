@@ -3,14 +3,15 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { compilar, type Entorno, type Programa } from "./nucleo/compilador.ts";
+import { compilar, revisar, type Entorno, type Programa } from "./nucleo/compilador.ts";
 import { dibujarError, ErroresCompilacion, ErrorEnie } from "./nucleo/errores.ts";
 import { formatear } from "./nucleo/formateador.ts";
 import { correrPruebas } from "./biblioteca/pruebas.ts";
 import { esServidor } from "./biblioteca/servidores.ts";
+import { construir } from "./construir.ts";
 import { cambiarContrasena } from "./contrasena.ts";
 import { cargar, localizar } from "./ejecucion/ejecutor.ts";
-import { AUSENTES_WEB, crearSitio, prepararPagina, servirSitio, type Compilar } from "./sitio.ts";
+import { AUSENTES_WEB, codigoDePrograma, crearSitio, hacerPaginas, prepararPagina, servirSitio, SOLO_EN_APP, type Compilar } from "./sitio.ts";
 import { BIBLIOTECAS, iniciar, pruebas, servidor } from "./terminal.ts";
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
@@ -23,6 +24,8 @@ const AYUDA = `Ñ ${version}
   enie compilar programa.enie [salida]   crea un archivo .mjs que funciona con Node, sin Ñ
   enie web programa.enie [carpeta]       abre una página hecha con ñ/web; con carpeta, la crea para publicarla;
                                          con --puerto=4321 se elige dónde se abre
+  enie app programa.enie [carpeta]       hace una app de escritorio con una página o un servidor; con --instalador, su instalador;
+                                         y se le puede dar --nombre="Mi app" y --version=1.0.0
   enie contraseña datos.db [nombre]      pone otra contraseña a quien la haya olvidado, en un programa con ñ/usuarios`;
 
 const nombre = (id: string) => relative(process.cwd(), id) || id;
@@ -142,32 +145,49 @@ async function web(entrada: string, carpeta?: string) {
 }
 
 function mostrarErrores(e: unknown) {
-  if (!(e instanceof ErroresCompilacion)) throw e;
+  if (!(e instanceof ErroresCompilacion)) { console.error(`Error: ${(e as Error).message}`); process.exitCode = 1; return; }
   e.errores.forEach((x, i) => { if (i) console.error(); mostrarError(x.message, x.modulo, x.posicion.linea, x.posicion.columna, x.pista); });
   process.exitCode = 1;
 }
 
+/** Las páginas que sirve un programa, para que vayan dentro de él. */
+const susPaginas = (p: Programa) => hacerPaginas(p, fuente, (r) => {
+  const a = conExtension(r);
+  if (!existsSync(a)) throw new Error(`no encuentro la página ${nombre(a)}`);
+  return compilar(a, entornoWeb);
+});
+
 async function crearArchivo(p: Programa, salida: string) {
-  const { build } = await import("esbuild");
-  const externos = p.externos.filter((x) => x !== "js");
-  const codigo = `
-import { iniciar } from "./terminal.ts";
-${externos.map((x, i) => `import * as x${i} from ${JSON.stringify(x.slice(3))};`).join("\n")}
-await iniciar([
-${p.modulos.map((m, i) => `[${JSON.stringify(`m${i}:${m.id}`)}, function* ($, $m) {\n${m.codigo}\n}]`).join(",\n")}
-], { ${externos.map((x, i) => `${JSON.stringify(x)}: x${i}`).join(", ")} }, ${p.bibliotecas.includes("ñ/motor")});
-`.replace(/"m\d+:((?:[^"\\]|\\.)*)"/g, '"$1"');
-  await build({
-    stdin: { contents: codigo, resolveDir: dirname(fileURLToPath(import.meta.url)), loader: "js" },
+  await construir({
+    stdin: { contents: codigoDePrograma(p, await susPaginas(p)), resolveDir: dirname(fileURLToPath(import.meta.url)), loader: "js" },
     bundle: true, format: "esm", platform: "node", packages: "external", charset: "utf8", outfile: salida, logLevel: "error",
   });
   console.log(`Creado ${nombre(salida)}`);
 }
 
-const args = process.argv.slice(2).filter((a) => a !== "--comprobar" && !a.startsWith("--puerto=")), soloComprobar = process.argv.includes("--comprobar");
+/** Una página de una app puede usar también los archivos del equipo. */
+const entornoApp: Entorno = {
+  ...entorno, firmas: { ...entornoWeb.firmas, ...Object.fromEntries(SOLO_EN_APP.map((n) => [n, entorno.firmas[n]])) },
+  ausentes: Object.fromEntries(Object.entries(AUSENTES_WEB).filter(([n]) => !SOLO_EN_APP.includes(n))),
+};
+async function app(entrada: string, carpeta: string) {
+  const { crearApp, prepararApp } = await import("./app/crear.ts"), opcion = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
+  // Se mira primero qué es: un servidor necesita cosas que una página no puede usar.
+  const usados = revisar(entrada, entorno).bibliotecas, esServidor = usados.has("ñ/servidor");
+  if (!esServidor && !usados.has("ñ/web")) throw new Error("una app necesita una ventana: el programa tiene que usar ñ/web, o ñ/servidor con su página. Para uno de terminal está «enie compilar»");
+  const titulo = opcion("nombre");
+  if (titulo !== undefined && (!titulo.trim() || /[\\/:*?"<>|]|^\.|[. ]$/.test(titulo))) throw new Error("el nombre de una app no puede llevar signos como / : * ? ni acabar en punto");
+  const p = compilar(entrada, esServidor ? entorno : entornoApp), paginas = esServidor ? await susPaginas(p) : { paginas: {}, carpetas: [] };
+  if (esServidor && !Object.keys(paginas.paginas).some((x) => x.startsWith("/ ")) && !paginas.carpetas.length) throw new Error("la ventana enseña la página que haya en «/»: falta servir_página(\"/\", \"pagina.enie\")");
+  if (process.argv.includes("--preparada")) { await prepararApp(p, paginas, carpeta, { nombre: titulo }); console.log(`Preparada en ${nombre(carpeta)}`); return; }
+  console.log("Creando la app: tarda un poco…");
+  for (const r of await crearApp(p, paginas, carpeta, { nombre: titulo, version: opcion("version"), instalador: process.argv.includes("--instalador") })) console.log(`Creado ${nombre(r)}`);
+}
+
+const args = process.argv.slice(2).filter((a) => !/^--(comprobar|instalador|preparada)$|^--(puerto|nombre|version)=/.test(a)), soloComprobar = process.argv.includes("--comprobar");
 const puerto = Number(process.argv.find((a) => a.startsWith("--puerto="))?.slice(9) ?? process.env.PORT ?? 4300);
 if (!(Number.isInteger(puerto) && puerto >= 0 && puerto <= 65535)) { console.error("Error: el puerto tiene que ser un número entre 0 y 65535"); process.exit(1); }
-const orden = ["ejecutar", "revisar", "compilar", "probar", "formatear", "web", "contraseña"].includes(args[0]?.normalize("NFC")) ? args.shift()!.normalize("NFC") : "ejecutar";
+const orden = ["ejecutar", "revisar", "compilar", "probar", "formatear", "web", "app", "contraseña"].includes(args[0]?.normalize("NFC")) ? args.shift()!.normalize("NFC") : "ejecutar";
 if (orden === "probar" || orden === "formatear") args[0] ??= ".";
 if (!args.length || args[0] === "--ayuda" || args[0] === "--help") console.log(AYUDA);
 else if (orden === "contraseña") {
@@ -181,6 +201,7 @@ else if (orden === "contraseña") {
   if (orden === "probar") await probar(entrada);
   else if (orden === "formatear") { if (!ordenar(entrada, soloComprobar)) process.exitCode = 1; }
   else if (orden === "web") await web(entrada, args[1]);
+  else if (orden === "app") try { await app(entrada, resolve(args[1] ?? ".")); } catch (e) { mostrarErrores(e); }
   else try {
     const p = compilar(entrada, entorno);
     if (orden === "revisar") console.log("Todo bien: no hay errores");

@@ -15,6 +15,10 @@ export interface EntornoServidor {
   fallar(e: unknown): void;
   /** Crea una página escrita en Ñ; solo lo sabe hacer la orden «enie». */
   pagina?(programa: string, app: string): Promise<{ html: string; js: string }>;
+  /** En un programa compilado, las páginas que ya van hechas dentro, por su ruta y su programa. */
+  paginas?: Record<string, { html: string; js: string }>;
+  /** Dentro de una app, el servidor es solo para su ventana: usa este puerto, y le dice cuál ha sido. */
+  app?: { puerto: number; abierto(puerto: number): void };
 }
 
 const MAX_CUERPO = 5 * 1024 * 1024;
@@ -178,8 +182,8 @@ suspende función escuchar(puerto: Número = 8080, red: Lógico = falso)
         redirigir: (a: string) => new Respuesta(303, null, undefined, { location: a }),
         servir_carpeta(ruta: string, carpeta: string) { anadir("GET", ruta, true, deCarpeta(desde(carpeta), trocear(ruta).length)); return null; },
         servir_pagina(ruta: string, programa: string) {
-          const { pagina } = entorno(), app = `/${[...trocear(ruta), "app.js"].join("/")}`;
-          if (!pagina) throw new ErrorEjecucion("Un programa ya compilado no puede crear páginas: créala con «enie web» y usa servir_carpeta");
+          const { paginas } = entorno(), app = `/${[...trocear(ruta), "app.js"].join("/")}`, lista = paginas?.[`${ruta} ${programa}`], pagina = lista ? async () => lista : entorno().pagina;
+          if (!pagina) throw new ErrorEjecucion("Al compilar no se ha encontrado esta página: escribe su ruta y su programa entre comillas, en la propia llamada a servir_página");
           let hecha: ReturnType<typeof pagina> | undefined;
           anadir("GET", ruta, false, async () => { hecha = pagina(desde(programa), app); return new Respuesta(200, (await hecha).html, "text/html; charset=utf-8", { "cache-control": "no-store" }); });
           anadir("GET", app, false, async () => new Respuesta(200, (await (hecha ??= pagina(desde(programa), app))).js, "text/javascript; charset=utf-8", { "cache-control": "no-store" }));
@@ -202,6 +206,15 @@ suspende función escuchar(puerto: Número = 8080, red: Lógico = falso)
               contestar(res, rechazo(500, "Algo ha fallado en el servidor"));
             }
           });
+          const suya = red ? undefined : entorno().app;
+          if (suya) {
+            return new Promise((bien, mal) => {
+              // Si otro programa tiene el suyo, vale cualquiera.
+              s.once("error", () => { s.once("error", mal); s.listen(0, "127.0.0.1"); });
+              s.once("listening", () => { suya.abierto((s.address() as { port: number }).port); bien(null); });
+              s.listen(suya.puerto, "127.0.0.1");
+            });
+          }
           return new Promise((bien, mal) => {
             s.once("error", (e: NodeJS.ErrnoException) => mal(new ErrorEjecucion(e.code === "EADDRINUSE" ? `El puerto ${puerto} ya está en uso` : e.code === "EACCES" ? `No hay permiso para usar el puerto ${puerto}` : e.message)));
             s.listen(puerto, red ? undefined : "127.0.0.1", () => { console.log(`Atendiendo en http://localhost:${(s.address() as { port: number }).port}`); bien(null); });

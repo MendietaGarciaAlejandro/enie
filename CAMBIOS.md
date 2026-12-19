@@ -2,6 +2,9 @@
 
 ## Sin publicar
 
+- `enie app` hace una app de escritorio con una página o un servidor escritos en Ñ, para Windows, Mac o Linux.
+- `enie compilar` incluye las páginas que sirva el programa.
+- Arreglado: la extensión de VS Code, instalada, no podía ejecutar programas.
 - `ñ/datos` y `ñ/usuarios` con PostgreSQL, MySQL y MariaDB, además de SQLite: `abrir("postgres://…")`.
 
 ## 0.3.0

@@ -2,8 +2,8 @@ import { cpSync, existsSync, mkdirSync, statSync, watch, writeFileSync } from "n
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
 import { archivoDe, trocear } from "./biblioteca/http.ts";
+import { construir } from "./construir.ts";
 import type { Programa } from "./nucleo/compilador.ts";
 
 /** La orden «enie web»: enseña una página escrita en Ñ mientras se hace, o la crea para publicarla. */
@@ -36,26 +36,34 @@ const RECARGAR = `new EventSource("/cambios").onmessage = () => location.reload(
 /** Los módulos de un programa como código de JavaScript, para ponerlos dentro de otro. */
 export const comoCodigo = (p: Programa): string => `[${sinRutas(p).modulos.map((m) => `[${JSON.stringify(m.id)}, function* ($, $m) {\n${m.codigo}\n}]`).join(",\n")}]`;
 
-async function empaquetar(p: Programa, desarrollo: boolean, recargar = desarrollo): Promise<string> {
+/** Lo que una página solo puede usar dentro de una app. */
+export const SOLO_EN_APP = ["ñ/archivos", "ñ/datos"];
+export const necesitaNode = (p: Programa): boolean => p.bibliotecas.some((b) => SOLO_EN_APP.includes(b)) || p.externos.some((x) => x !== "js");
+
+/** `enApp`: es para la ventana de una app, que puede llegar a los archivos del equipo. */
+async function empaquetar(p: Programa, desarrollo: boolean, recargar = desarrollo, enApp = false): Promise<string> {
   const externos = p.externos.filter((x) => x !== "js"), aqui = fileURLToPath(new URL(".", import.meta.url));
   const importar = externos.map((x, i) => `import * as x${i} from ${JSON.stringify(x.slice(3))};`).join("\n"), suyos = `{ ${externos.map((x, i) => `${JSON.stringify(x)}: x${i}`).join(", ")} }`;
   // El sonido ocupa lo suyo: solo va en las páginas que lo usan.
   const suena = p.bibliotecas.includes("ñ/motor"), musica = suena ? `(f) => prepararMusica(f, ${p.bibliotecas.includes("ñ/motor_midi")})` : "undefined";
-  const propia = p.bibliotecas.includes("ñ/enie"), mas = propia ? `{ "ñ/enie": crearEnie() }` : "{}";
+  const propia = p.bibliotecas.includes("ñ/enie"), node = enApp && necesitaNode(p);
+  const mas = `{ ${[...(propia ? ['"ñ/enie": crearEnie()'] : []), ...(node ? ['"ñ/archivos": archivos', '"ñ/datos": datos'] : [])].join(", ")} }`;
+  // Los archivos que nombra el programa se cuentan desde la carpeta de datos de la app.
+  const enSusDatos = node ? `import { archivos, datos } from ${JSON.stringify(join(aqui, "biblioteca/servidor.ts"))};\nprocess.chdir(process.argv.find((a) => a.startsWith("--enie-datos=")).slice(13));\n` : "";
   const codigo = desarrollo
     // Como texto, para que un error pueda decir en qué línea de Ñ está.
     ? `import { cargar } from ${JSON.stringify(join(aqui, "ejecucion/ejecutor.ts"))};\nconst p = ${JSON.stringify(p)};\niniciarWeb(cargar(p), ${suyos}, p, ${musica}, ${mas});\n${recargar ? RECARGAR : ""}`
     : `iniciarWeb(${comoCodigo(p)}, ${suyos}, undefined, ${musica}, ${mas});`;
-  const r = await build({
-    stdin: { contents: `import { iniciarWeb } from ${JSON.stringify(join(aqui, "navegador.ts"))};\n${suena ? `import { prepararMusica } from ${JSON.stringify(join(aqui, "navegador-musica.ts"))};\n` : ""}${propia ? `import { crearEnie } from ${JSON.stringify(join(aqui, "navegador-enie.ts"))};\n` : ""}${importar}\n${codigo}`, resolveDir: dirname(p.entrada), loader: "js" },
-    bundle: true, format: "iife", platform: "browser", target: "es2024", minify: !desarrollo, charset: "utf8", write: false, logLevel: "silent",
+  const r = await construir({
+    stdin: { contents: `import { iniciarWeb } from ${JSON.stringify(join(aqui, "navegador.ts"))};\n${suena ? `import { prepararMusica } from ${JSON.stringify(join(aqui, "navegador-musica.ts"))};\n` : ""}${propia ? `import { crearEnie } from ${JSON.stringify(join(aqui, "navegador-enie.ts"))};\n` : ""}${importar}\n${enSusDatos}${codigo}`, resolveDir: dirname(p.entrada), loader: "js" },
+    bundle: true, format: "iife", platform: node ? "node" : "browser", external: node ? ["electron", "pg-native"] : [], target: "es2024", minify: !desarrollo, charset: "utf8", write: false, logLevel: "silent",
   });
   return r.outputFiles[0].text;
 }
 
 /** Crea una carpeta que funciona en cualquier alojamiento de páginas. */
-export async function crearSitio(p: Programa, carpeta: string): Promise<void> {
-  const app = await empaquetar(p, false);
+export async function crearSitio(p: Programa, carpeta: string, enApp = false): Promise<void> {
+  const app = await empaquetar(p, false, false, enApp);
   mkdirSync(carpeta, { recursive: true });
   const publico = join(dirname(p.entrada), PUBLICO);
   if (existsSync(publico)) cpSync(publico, carpeta, { recursive: true });
@@ -67,6 +75,32 @@ function sinRutas(p: Programa): Programa {
   const nombres = new Map(p.modulos.filter((m) => !m.id.startsWith("ñ/")).map((m, i) => [m.id, `m${i}`]));
   const cambiar = (s: string) => [...nombres].reduce((t, [de, a]) => t.replaceAll(JSON.stringify(de), JSON.stringify(a)).replaceAll(JSON.stringify(de).slice(1, -1), a), s);
   return { ...p, modulos: p.modulos.map((m) => ({ ...m, id: nombres.get(m.id) ?? m.id, codigo: cambiar(m.codigo) })) };
+}
+
+/** Las páginas que sirve un programa, ya hechas, y las carpetas con archivos. */
+export interface PaginasHechas { paginas: Record<string, { html: string; js: string }>; carpetas: string[] }
+/** Busca los servir_página("/", "pagina.enie") de un programa y las crea. `compilar` hace una, dada su ruta. */
+export async function hacerPaginas(p: Programa, leer: (id: string) => string | undefined, compilar: (programa: string) => Programa): Promise<PaginasHechas> {
+  const r: PaginasHechas = { paginas: {}, carpetas: [] };
+  for (const { id } of p.modulos) {
+    if (id.startsWith("ñ/")) continue;
+    const fuente = leer(id) ?? "";
+    for (const [, ruta, programa] of fuente.matchAll(/servir_p[aá]gina\(\s*"([^"{]*)"\s*,\s*"([^"{]*)"/g)) {
+      r.paginas[`${ruta} ${programa}`] = { html: pagina(`/${[...trocear(ruta), "app.js"].join("/")}`), js: await empaquetar(compilar(join(dirname(p.entrada), programa)), false) };
+    }
+    for (const [, carpeta] of fuente.matchAll(/servir_carpeta\(\s*"[^"{]*"\s*,\s*"([^"{]*)"/g)) r.carpetas.push(carpeta);
+  }
+  return r;
+}
+/** Un programa de Node como código de JavaScript: lo que necesita para funcionar, y él. */
+export function codigoDePrograma(p: Programa, { paginas }: PaginasHechas, enApp = false): string {
+  const externos = p.externos.filter((x) => x !== "js"), aqui = fileURLToPath(new URL(".", import.meta.url));
+  const suyo = [...(Object.keys(paginas).length ? [`paginas: ${JSON.stringify(paginas)}`] : []), ...(enApp ? ["carpeta: import.meta.dirname", "app: { puerto: Number(process.env.ENIE_APP_PUERTO), abierto: (puerto) => process.parentPort.postMessage({ puerto }) }"] : [])];
+  return `import { iniciar${suyo.length ? ", servidor" : ""} } from ${JSON.stringify(join(aqui, "terminal.ts"))};
+${externos.map((x, i) => `import * as x${i} from ${JSON.stringify(x.slice(3))};`).join("\n")}
+${suyo.length ? `Object.assign(servidor, { ${suyo.join(", ")} });` : ""}
+await iniciar(${comoCodigo(p)}, { ${externos.map((x, i) => `${JSON.stringify(x)}: x${i}`).join(", ")} }, ${p.bibliotecas.includes("ñ/motor")});
+`;
 }
 
 export type Compilar = () => { programa?: Programa; errores?: string };

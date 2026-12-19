@@ -40,6 +40,7 @@ node src/cli.ts revisar ejemplos/hola.enie    buscar errores sin ejecutar
 node src/cli.ts probar ejemplos               pasar las pruebas que haya en una carpeta
 node src/cli.ts formatear ejemplos            ordenar el código; con --comprobar no cambia nada
 node src/cli.ts compilar ejemplos/hola.enie   crear un .mjs que funciona con Node, sin Ñ
+node src/cli.ts app ejemplos/tareas.enie      hacer una app de escritorio con una página o un servidor
 node src/cli.ts contraseña gestion.db         poner otra contraseña a quien la haya olvidado
 node src/cli.ts web ejemplos/tareas.enie      ver una página hecha en Ñ; con una carpeta detrás, crearla para publicarla
 npm run escritorio                            app de escritorio
@@ -589,6 +590,8 @@ servir_página("/", "pagina.enie")
 escuchar(8080)
 ```
 
+Con `enie compilar`, las páginas van dentro del archivo, si su ruta y su programa están escritos entre comillas en la propia llamada.
+
 Lo que devuelve el bloque es la respuesta. En la página, `constante ts: Lista<Tarea> = pedir("/tareas")` la recibe con su tipo. El servidor y la página pueden usar el mismo archivo para las estructuras que comparten, como en la [pizarra](ejemplos/pizarra/servidor.enie), que se prueba con:
 
 ```
@@ -633,6 +636,24 @@ node src/cli.ts contraseña datos.db
 No pide la de antes, porque quien puede tocar ese archivo ya puede hacer lo que quiera con él: guárdalo donde solo llegues tú. Con un servidor, en vez del archivo va su dirección, entre comillas: `"postgres://usuario:contraseña@servidor/base"`.
 
 **Lo que se manda no va cifrado.** En tu equipo da igual, pero en una red o en internet alguien podría leer la contraseña por el camino: ponle delante algo que dé `https`, como Caddy, y déjalo atendiendo solo a tu equipo.
+
+## Apps de escritorio
+
+Una página o un servidor hechos en Ñ pueden ser también una app, con su ventana y sin navegador:
+
+```
+node src/cli.ts app ejemplos/tareas.enie apps --nombre="Mis tareas"
+node src/cli.ts app ejemplos/gestion/servidor.enie apps --nombre="Gestión" --version=1.2.0 --instalador
+```
+
+Sin `--instalador` deja la app suelta en esa carpeta, lista para abrir; con él, un instalador para Windows, un `.dmg` para Mac o un `.AppImage` para Linux. Siempre es para el sistema en que se crea, y ocupa unos 300 MB, porque lleva dentro un navegador entero.
+
+- **Una página** (`ñ/web`) puede usar en una app también `ñ/archivos`, `ñ/datos` y librerías de npm, que en un navegador no hay. Si no los usa, va aislada del equipo como en un navegador.
+- **Un servidor** (`ñ/servidor`) funciona dentro de la app y solo atiende a su ventana, que enseña la página de `servir_página("/", "pagina.enie")`. El puerto de `escuchar` no importa, salvo con `red: verdadero`.
+
+Los archivos y las bases de datos que nombre el programa van a la carpeta de datos de la app, que es de cada persona: `abrir("notas.db")` no toca la carpeta donde esté instalada. El icono es `publico/icono.png`, de al menos 512 × 512; si no hay, el de Ñ.
+
+No van firmadas, así que Windows y Mac avisan al abrirlas la primera vez. Los programas que hagas son tuyos, con la licencia que quieras: lo permite la [excepción](EXCEPCION.md).
 
 ## Publicar una versión
 
