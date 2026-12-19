@@ -21,12 +21,13 @@ export interface Cambiable { cambiar(cuando: number, ajuste: Ajuste, segundos: n
 export interface Golpe { volumen: number; velocidad: number; estirar: number; desde: number; hasta: number; lado: number; corte: number | null; resonancia: number; efectos: Efecto[] }
 /**
  * Cómo suena una nota. Los tiempos van en segundos, y `null` es lo habitual de cada sintetizador.
- * `lado` va de -1 (izquierda) a 1 (derecha); `corte`, en hercios; lo demás, de 0 a 1.
+ * `lado` va de -1 (izquierda) a 1 (derecha); `corte`, en hercios; `barrido`, las octavas
+ * por encima del corte en que empieza el filtro antes de bajar a él; lo demás, de 0 a 1.
  */
 export interface Timbre {
   sinte: string; volumen: number; efectos: Efecto[];
   ataque: number | null; caida: number | null; sosten: number | null; relajacion: number | null;
-  corte: number | null; resonancia: number; lado: number; vibrato: number;
+  corte: number | null; resonancia: number; lado: number; vibrato: number; barrido: number;
 }
 /** Quien hace sonar la música: el navegador, la terminal o una prueba. Los tiempos van en segundos. */
 export interface Salida {
@@ -324,9 +325,13 @@ export const EFECTOS_DISPONIBLES: Record<string, number> = { eco: 0.35, reverber
 const ESCALAS: Record<string, number[]> = {
   mayor: [0, 2, 4, 5, 7, 9, 11], menor: [0, 2, 3, 5, 7, 8, 10], pentatonica: [0, 2, 4, 7, 9], pentatonica_menor: [0, 3, 5, 7, 10],
   blues: [0, 3, 5, 6, 7, 10], dorica: [0, 2, 3, 5, 7, 9, 10], frigia: [0, 1, 3, 5, 7, 8, 10], flamenca: [0, 1, 4, 5, 7, 8, 10], cromatica: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  lidia: [0, 2, 4, 6, 7, 9, 11], mixolidia: [0, 2, 4, 5, 7, 9, 10], locria: [0, 1, 3, 5, 6, 8, 10], menor_armonica: [0, 2, 3, 5, 7, 8, 11], menor_melodica: [0, 2, 3, 5, 7, 9, 11],
+  tonos_enteros: [0, 2, 4, 6, 8, 10], disminuida: [0, 2, 3, 5, 6, 8, 9, 11], hungara: [0, 2, 3, 6, 7, 8, 11], japonesa: [0, 1, 5, 7, 8],
 };
 const ACORDES: Record<string, number[]> = {
   mayor: [0, 4, 7], menor: [0, 3, 7], disminuido: [0, 3, 6], aumentado: [0, 4, 8], septima: [0, 4, 7, 10], mayor7: [0, 4, 7, 11], menor7: [0, 3, 7, 10], sus4: [0, 5, 7],
+  sus2: [0, 2, 7], quinta: [0, 7], mayor6: [0, 4, 7, 9], menor6: [0, 3, 7, 9], novena: [0, 4, 7, 10, 14], mayor9: [0, 4, 7, 11, 14], menor9: [0, 3, 7, 10, 14],
+  anadida9: [0, 4, 7, 14], semidisminuido: [0, 3, 6, 10], disminuido7: [0, 3, 6, 9], menor_mayor7: [0, 3, 7, 11],
 };
 function uno<T>(tabla: Record<string, T>, n: string, que: string): T {
   n = sinTildes(n);
@@ -419,7 +424,7 @@ ${MUESTRAS.map((n) => `constante ${n}: Texto`).join("\n")}
 función tempo(pulsos_por_minuto: Número)
 suspende función esperar(pulsos: Número)
 /* El tono es una nota (Do4), una lista de notas que suenan a la vez o nulo (silencio). */
-función nota(tono: Cualquiera, duracion: Número = 1, volumen: Número = 0.7, sinte: Texto = "triangulo", ataque: Número? = nulo, caida: Número? = nulo, sosten: Número? = nulo, relajacion: Número? = nulo, corte: Número? = nulo, resonancia: Número = 0, lado: Número = 0, vibrato: Número = 0): Sonando
+función nota(tono: Cualquiera, duracion: Número = 1, volumen: Número = 0.7, sinte: Texto = "triangulo", ataque: Número? = nulo, caida: Número? = nulo, sosten: Número? = nulo, relajacion: Número? = nulo, corte: Número? = nulo, resonancia: Número = 0, lado: Número = 0, vibrato: Número = 0, barrido: Número = 0): Sonando
 /* Con «pulsos», la muestra se ajusta para durar justo eso; con «mantener_tono», sin cambiar su tono. «trozo: 3, de: 8» toca solo el cuarto de ocho (el primero es el 0). «semitonos» cambia el tono y no la duración. */
 función tocar(muestra: Texto, volumen: Número = 1, velocidad: Número = 1, desde: Número = 0, hasta: Número = 1, pulsos: Número? = nulo, lado: Número = 0, corte: Número? = nulo, resonancia: Número = 0, trozo: Número? = nulo, de: Número = 8, semitonos: Número = 0, mantener_tono: Lógico = falso): Sonando
 /* De qué partes de un texto sale lo siguiente que suene, para que el editor las ilumine. */
@@ -438,7 +443,8 @@ función contador(nombre: Texto = ""): Número
 función avisar(aviso: Texto, valor: Cualquiera = nulo)
 /* Espera al próximo aviso y sigue en su mismo pulso. Devuelve su valor. */
 suspende función esperar_a(aviso: Texto): Cualquiera
-función acorde(raiz: Número, tipo: Texto = "mayor"): Lista<Número>
+/* Con una inversión, la nota más grave sube una octava; con dos, las dos más graves. */
+función acorde(raiz: Número, tipo: Texto = "mayor", inversion: Número = 0): Lista<Número>
 función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lista<Número>
 `,
     crear: () => {
@@ -448,14 +454,15 @@ función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lis
         ...Object.fromEntries(MUESTRAS.map((x) => [x, x])),
         tempo: (bpm: number) => { m.tempo(bpm); return null; },
         esperar: (p: number) => m.esperar(p),
-        nota(tono: unknown, duracion?: number, volumen = 0.7, sinte = "triangulo", ataque: N = null, caida: N = null, sosten: N = null, relajacion: N = null, corte: N = null, resonancia = 0, lado = 0, vibrato = 0) {
+        nota(tono: unknown, duracion?: number, volumen = 0.7, sinte = "triangulo", ataque: N = null, caida: N = null, sosten: N = null, relajacion: N = null, corte: N = null, resonancia = 0, lado = 0, vibrato = 0, barrido = 0) {
           sinte = sinTildes(sinte);
           if (!m.salida.tieneInstrumento?.(sinte)) uno({ ...tabla((m.salida.instrumentos?.() ?? []).slice(0, 30)), ...sintes }, sinte, "el sintetizador");
           for (const [que, x] of [["El ataque", ataque], ["La caída", caida], ["La relajación", relajacion]] as const) if (x !== null) entre(x, 0, 20, que);
           if (sosten !== null) entre(sosten, 0, 1, "El sostén");
           entre(vibrato, 0, 1, "El vibrato");
+          entre(barrido, -8, 8, "El barrido");
           colocado(corte, resonancia, lado);
-          const timbre: Timbre = { sinte, volumen, efectos: m.efectos, ataque, caida, sosten, relajacion, corte, resonancia, lado, vibrato };
+          const timbre: Timbre = { sinte, volumen, efectos: m.efectos, ataque, caida, sosten, relajacion, corte, resonancia, lado, vibrato, barrido };
           const p = m.pulso(), cuando = m.segundos(p), segs = m.segundos(p + (duracion ?? (m.conTecla ? 64 : 1))) - cuando;
           const voces = (Array.isArray(tono) ? tono : tono == null ? [] : [tono]).map(tonoValido);
           m.suena(cuando, segs, volumen, { tonos: voces });
@@ -531,7 +538,12 @@ función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lis
         contador: (nombre = "") => m.contador(nombre),
         avisar: (nombre: string, valor: unknown = null) => { m.avisar(nombre, valor); return null; },
         esperar_a: (nombre: string) => m.esperarA(nombre),
-        acorde: (raiz: number, tipo = "mayor") => uno(ACORDES, tipo, "el acorde").map((x) => raiz + x),
+        acorde(raiz: number, tipo = "mayor", inversion = 0) {
+          const notas = uno(ACORDES, tipo, "el acorde").map((x) => raiz + x);
+          if (!Number.isInteger(inversion)) throw new ErrorEjecucion("La inversión tiene que ser un número entero");
+          entre(inversion, 0, notas.length, "La inversión");
+          return [...notas.slice(inversion), ...notas.slice(0, inversion).map((x) => x + 12)];
+        },
         escala: (raiz: number, tipo = "mayor", octavas = 1) => {
           const e = uno(ESCALAS, tipo, "la escala");
           return [...Array.from({ length: octavas }, (_, o) => e.map((x) => raiz + 12 * o + x)).flat(), raiz + 12 * octavas];

@@ -1,0 +1,64 @@
+// Tranvía: una pieza entera con patrones. Primero se describe cada instrumento, y al final,
+// cuándo entra cada uno.
+usar "ñ/patrones"
+
+tempo(126)
+
+constante bombos = golpes("bombo_grave*4")
+constante palmadas = golpes("~ palmas ~ palmas").volumen(0.6)
+constante platos = golpes("charles*16")
+    .volumen("0.5 0.2 0.35 0.2")
+    .lado(onda_suave.rápido(2).en_rango(-0.5, 0.5))
+    .aclarado(0.15)
+constante batería = trozos("bateria_120", 8, "0 1 2 3 4 5 6 7")
+    .encajado()
+    .por_partes(4, p => p.redoblado(2))
+    .volumen(0.5)
+
+// El bajo: cada nota abre el filtro y lo cierra, y la mano lo va moviendo.
+constante bajo = notas("<[la1 ~ la1 la2] [fa1 ~ fa1 fa2] [do2 ~ do2 do3] [sol1 ~ sol1 sol2]>")
+    .rápido(2)
+    .sinte("ácido")
+    .largo(0.7)
+    .corte(onda_seno.lento(8).en_rango(200, 900))
+    .resonancia(0.5)
+    .barrido(2)
+    .caída(0.15)
+    .volumen(0.55)
+
+constante armonía = acordes("<la3:menor7 fa3:mayor7 do3:mayor9:1 sol3:sus2>")
+
+// Con el sonido «bombeado»: baja con cada bombo y vuelve a subir.
+constante colchón = armonía
+    .sinte("colchón")
+    .volumen(0.3)
+    .efecto("trémolo", 0.8, pulsos: 1, onda: "sierra")
+
+// El mismo acorde, nota a nota.
+constante arpegio = armonía
+    .subir(12)
+    .arpegiado("0 2 1 3 2 4 3 1")
+    .rápido(2)
+    .sinte("pulso")
+    .largo(0.5)
+    .volumen("0.35 0.2 0.28 0.2")
+    .cada(4, p => p.al_revés())
+    .a_los_lados(p => p.desplazado(0.0625))
+    .efecto("ping", 0.5, pulsos: 0.75)
+
+constante canto = grados("<[7 ~ 9 8] [~ 5 7 ~] [4 5 7 [9 11]] ~>", escala(La4, "menor"))
+    .sinte("voz")
+    .vibrato(0.15)
+    .relajación(0.6)
+    .desfasado(0.125, p => p.volumen(0.2).subir(12))
+    .efecto("reverberación", 0.7)
+
+// ── El arreglo: cuántos ciclos dura cada parte y qué suena ──
+sonar("tranvía", arreglo([
+    (4, apilar([colchón, platos])),
+    (4, apilar([colchón, platos, bajo, palmadas])),
+    (8, apilar([bombos, palmadas, platos, bajo, arpegio, colchón])),
+    (4, apilar([colchón, canto, batería])),
+    (8, apilar([bombos, batería, bajo, arpegio, canto, colchón])),
+    (2, apilar([arpegio, colchón])),
+]))

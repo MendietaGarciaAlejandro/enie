@@ -270,7 +270,7 @@ function botonQuitar(n: string, quitar: () => void, clave: string) {
   b.onclick = async () => { quitar(); pintarSonidos(); await borrar(clave).catch(() => {}); };
   return b;
 }
-const oirInstrumento = (sinte: string) => audio.nota(audio.ahora(), 60, 1, { sinte, volumen: 0.8, efectos: [], ataque: null, caida: null, sosten: null, relajacion: null, corte: null, resonancia: 0, lado: 0, vibrato: 0 });
+const oirInstrumento = (sinte: string) => audio.nota(audio.ahora(), 60, 1, { sinte, volumen: 0.8, efectos: [], ataque: null, caida: null, sosten: null, relajacion: null, corte: null, resonancia: 0, lado: 0, vibrato: 0, barrido: 0 });
 function pintarSonidos() {
   const lista = $("sonidos");
   if (!propios.size && !bancos.size) {

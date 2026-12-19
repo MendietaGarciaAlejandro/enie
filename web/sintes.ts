@@ -126,13 +126,14 @@ export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: Audio
 
   // Filtro: el de la receta o el que se pida, con su resonancia.
   let entrada: AudioNode = sobre;
-  if (r.filtro || timbre.corte !== null) {
+  if (r.filtro || timbre.corte !== null || timbre.barrido) {
     const f = ctx.createBiquadFilter(), { x = 1, q = 0.7, env = 1, caida = 0.3 } = r.filtro ?? {};
     const corte = Math.min(timbre.corte ?? hz * x, techo);
     f.type = "lowpass";
     salida.conFiltro(f, corte, timbre.resonancia ? 0.7 + timbre.resonancia * 20 : q, timbre.corte !== null);
-    f.frequency.setValueAtTime(Math.min(corte * env, techo), t);
-    f.frequency.setTargetAtTime(corte, t, caida / 3);
+    // El barrido que se pide sustituye al de la receta, y baja a la vez que el volumen.
+    f.frequency.setValueAtTime(Math.min(corte * (timbre.barrido ? 2 ** timbre.barrido : env), techo), t);
+    f.frequency.setTargetAtTime(corte, t, (timbre.barrido ? timbre.caida ?? 0.3 : caida) / 3);
     f.connect(sobre);
     entrada = f;
   }

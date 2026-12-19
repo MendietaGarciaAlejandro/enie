@@ -72,7 +72,8 @@ export function tocarInstrumento(ctx: BaseAudioContext, { zonas }: Instrumento, 
   const suenan = zonas.filter((z) => tecla >= z.teclas[0] && tecla <= z.teclas[1] && fuerza >= z.fuerzas[0] && fuerza <= z.fuerzas[1]);
   const bus = ctx.createGain(), voz = new Voz(ctx, bus, destino, suenan.every((z) => !z.lado));
   bus.gain.value = Math.min(timbre.volumen || 1, 2) * VOLUMEN;
-  if (timbre.corte !== null) voz.corte(timbre.corte);
+  if (timbre.corte !== null || timbre.barrido) voz.corte(timbre.corte ?? 1000);
+  if (timbre.barrido) voz.barrido(timbre.barrido, t, timbre.caida ?? 0.3);
   if (timbre.resonancia) voz.resonancia(timbre.resonancia);
   if (timbre.lado) voz.lado(timbre.lado);
   if (!timbre.volumen) voz.volumen(0);

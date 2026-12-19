@@ -317,8 +317,9 @@ tocar(caja, lado: 0.5, corte: 2000)
 | `resonancia` | cuánto destaca lo que está junto al corte, de 0 a 1 |
 | `lado` | de -1, izquierda, a 1, derecha |
 | `vibrato` | hasta 1, que es un semitono |
+| `barrido` | cuántas octavas por encima del corte empieza el filtro, antes de bajar a él en lo que dura la caída |
 
-Los cuatro primeros y `vibrato` son solo para `nota`. Lo que no se indica es lo propio de cada sintetizador.
+Los cuatro primeros, `vibrato` y `barrido` son solo para `nota`. Lo que no se indica es lo propio de cada sintetizador.
 
 ### Azar que se repite
 
@@ -393,6 +394,17 @@ tocar("mi_loop", pulsos: 4, mantener_tono: verdadero)  // lo mismo, sin cambiar 
 tocar("mi_loop", semitonos: 5)             // más agudo, sin cambiar lo que dura
 tocar("mi_loop", trozo: 3, de: 8)          // el cuarto de ocho trozos; el primero es el 0
 esperar(pulsos_de("mi_loop"))              // lo que dura
+```
+
+### Canciones enteras
+
+En el editor hay dos piezas completas, de las que se puede aprender: **Marea**, con bucles que se avisan entre sí, y **Tranvía**, con patrones. La estructura de la segunda es un `arreglo`:
+
+```
+sonar("canción", arreglo([
+    (4, apilar([colchón, platos])),          // cuántos ciclos, y qué suena
+    (8, apilar([colchón, platos, bombos, bajo])),
+]))
 ```
 
 ### Instrumentos grabados

@@ -154,6 +154,12 @@ exportar estructura Patrón<T> {
         constante otro = este.al_revés()
         devolver según_ciclo(c => si c % 2 == 0 entonces este sino otro)
     }
+    // Divide el ciclo en partes y transforma una distinta cada vez.
+    función por_partes(partes: Número, f: (Patrón<T>) => Patrón<T>): Patrón<T> {
+        constante otro = f(este)
+        constante toca = según_ciclo(c => pasos_de((0..<partes).mapear(i => i == ((c % partes) + partes) % partes)))
+        devolver apilar([este.enmascarado(toca.con(x => no x)), otro.enmascarado(toca)])
+    }
     // En cada ciclo empieza un trozo más adelante.
     función iterado(trozos: Número): Patrón<T> {
         devolver según_ciclo(c => este.desplazado(-(c % trozos) / trozos))
@@ -262,6 +268,20 @@ exportar función alternar<T>(patrones: Lista<Patrón<T>>): Patrón<T> {
     // Cada patrón avanza un ciclo cuando le toca, sin saltarse los demás.
     devolver según_ciclo(c => patrones.circular(c).desplazado(c - (c / n).piso()))
 }
+// Una canción entera: cuántos ciclos dura cada parte y qué suena en ella. Al acabar, vuelve a empezar.
+exportar función arreglo<T>(partes: Lista<(Número, Patrón<T>)>): Patrón<T> {
+    constante total = partes.mapear((ciclos, _) => ciclos).sumar()
+    si no partes.todos((ciclos, _) => ciclos >= 0 y ciclos.es_entero()) o total == 0 { lanzar "Cada parte de un arreglo tiene que durar un número entero de ciclos" }
+    devolver según_ciclo(c => {
+        variable dentro = ((c % total) + total) % total
+        para (ciclos, p) en partes {
+            // Cada parte empieza por su primer ciclo.
+            si dentro < ciclos { devolver p.desplazado(c - dentro) }
+            dentro -= ciclos
+        }
+        devolver silencio()
+    })
+}
 // Uno detrás de otro, todos en el mismo ciclo.
 exportar función seguidos<T>(patrones: Lista<Patrón<T>>): Patrón<T> {
     si patrones.está_vacía() { devolver silencio() }
@@ -278,6 +298,13 @@ exportar función señal<T>(f: (Número) => T): Patrón<T> {
 exportar constante onda_seno: Patrón<Número> = señal(t => 0.5 + mate.seno(t * 2 * mate.PI) / 2)
 exportar constante onda_sierra: Patrón<Número> = señal(t => t - t.piso())
 exportar constante onda_triángulo: Patrón<Número> = señal(t => 1 - (2 * (t - t.piso()) - 1).absoluto())
+// Al azar, pero sin saltos: cada ciclo va hacia un valor nuevo.
+exportar constante onda_suave: Patrón<Número> = señal(t => {
+    constante a = azar_en(t.piso() * CICLO, 3)
+    constante b = azar_en((t.piso() + 1) * CICLO, 3)
+    constante x = t - t.piso()
+    devolver a + (b - a) * x * x * (3 - 2 * x)
+})
 exportar constante onda_azar: Patrón<Número> = señal(t => azar_en(t * CICLO, 2))
 
 exportar ampliar Patrón<Número> {
@@ -309,6 +336,7 @@ exportar estructura Sonido {
     resonancia: Número = 0
     lado: Número = 0
     vibrato: Número = 0
+    barrido: Número = 0
     // De una muestra: el trozo que suena, cuánto sube y si se estira para llenar su hueco.
     principio: Número = 0
     final: Número = 1
@@ -320,7 +348,7 @@ exportar estructura Sonido {
     función copia(): Sonido {
         devolver Sonido(
             este.tono, este.muestra, este.sinte, este.volumen, este.largo, este.velocidad, este.efectos,
-            este.ataque, este.caída, este.sostén, este.relajación, este.corte, este.resonancia, este.lado, este.vibrato,
+            este.ataque, este.caída, este.sostén, este.relajación, este.corte, este.resonancia, este.lado, este.vibrato, este.barrido,
             este.principio, este.final, este.semitonos, este.encajado, este.por
         )
     }
@@ -347,7 +375,7 @@ exportar estructura Sonido {
         sino {
             nota(
                 este.tono, pulsos * este.largo, este.volumen, este.sinte,
-                este.ataque, este.caída, este.sostén, este.relajación, este.corte, este.resonancia, este.lado, este.vibrato
+                este.ataque, este.caída, este.sostén, este.relajación, este.corte, este.resonancia, este.lado, este.vibrato, este.barrido
             )
         }
     }
@@ -551,7 +579,7 @@ exportar función a_patrón(x: Cualquiera): Patrón<Cualquiera> {
 exportar función notas(tonos: Cualquiera): Patrón<Sonido> {
     devolver a_patrón(tonos).con(t => Sonido(tono: tono_de(t)))
 }
-// Acordes: "la3:menor do4". Los tipos son los de acorde().
+// Acordes: "la3:menor do4 fa3:mayor7:1". Los tipos son los de acorde(), y el último número, la inversión.
 exportar función acordes(nombres: Cualquiera): Patrón<Sonido> {
     constante p = a_patrón(nombres)
     devolver Patrón((a, b) => {
@@ -559,7 +587,8 @@ exportar función acordes(nombres: Cualquiera): Patrón<Sonido> {
         para e en p.consultar(a, b) {
             constante partes = Texto(e.valor).dividir(":")
             constante tipo = si partes.longitud() > 1 entonces partes[1] sino "mayor"
-            para n en acorde(tono_de(partes[0]), tipo) { r.agregar(e.con_valor(Sonido(tono: n))) }
+            constante inversión = si partes.longitud() > 2 entonces Número(partes[2]) sino 0
+            para n en acorde(tono_de(partes[0]), tipo, inversión) { r.agregar(e.con_valor(Sonido(tono: n))) }
         }
         devolver r
     })
@@ -609,6 +638,27 @@ exportar ampliar Patrón<Sonido> {
     función resonancia(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.resonancia = v }) }
     función lado(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.lado = v }) }
     función vibrato(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.vibrato = v }) }
+    // Cuántas octavas por encima del corte empieza el filtro en cada nota, antes de bajar a él.
+    función barrido(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.barrido = v }) }
+    // Las notas de cada acorde, de una en una y en el orden que se diga: 0 es la más grave. Al pasarse, sigue una octava más arriba.
+    función arpegiado(orden: Cualquiera): Patrón<Sonido> {
+        constante índices = a_patrón(orden)
+        devolver Patrón((a, b) => {
+            constante r: Lista<Evento<Sonido>> = []
+            para o en índices.consultar(a, b) {
+                constante suenan = este.consultar(o.inicio, o.inicio + 1).ordenada(e => e.valor.tono ?? 0)
+                constante n = suenan.longitud()
+                si n == 0 { continuar }
+                constante i: Número = o.valor
+                constante e = suenan.circular(i)
+                constante s = e.valor.copia()
+                constante tono = s.tono
+                si tono != nulo { s.tono = tono + 12 * (i / n).piso() }
+                r.agregar(o.con_valor(s).marcado(e.marcas))
+            }
+            devolver r
+        })
+    }
     // El original por la izquierda y, por la derecha, una copia transformada.
     función a_los_lados(f: (Patrón<Sonido>) => Patrón<Sonido>): Patrón<Sonido> {
         devolver apilar([este.lado(-0.8), f(este).lado(0.8)])

@@ -313,6 +313,170 @@ si no salidas_midi().está_vacía() {
 sonar("bajo", notas("<la1 fa1>*2")
     .sinte("sub"))
 `,
+  "Pieza: Marea": `// Marea: una pieza entera con bucles, que dura casi minuto y medio y vuelve a empezar.
+// Un bucle dirige, y los demás se apuntan según la parte en que está la canción.
+usar "ñ/música"
+
+tempo(104)
+semilla(21)
+
+enumeración Parte { Calma, Sube, Arriba, Baja }
+
+constante CANCIÓN = [(Parte.Calma, 8), (Parte.Sube, 8), (Parte.Arriba, 16), (Parte.Baja, 4)]
+constante ACORDES = [
+    acorde(Re3, "menor9"),
+    acorde(La2, "menor7", 1),
+    acorde(Si2b, "mayor9"),
+    acorde(Do3, "sus2", 1),
+]
+
+// ── Quien dirige: en cada compás dice el acorde y la parte ──
+variable parte = Parte.Calma
+
+en_vivo "director" {
+    para (cuál, compases) en CANCIÓN {
+        parte = cuál
+        repetir compases veces {
+            avisar("compás", ACORDES.turno())
+            esperar(4)
+        }
+    }
+}
+
+función hay_ritmo(): Lógico { devolver parte == Parte.Arriba o parte == Parte.Sube }
+
+// ── El mar ──
+con_efecto("paso_bajo", corte: 400) { olas =>
+    en_vivo "mar" {
+        nota(Do5, 16, 0.25, "ruido", ataque: 4, relajación: 6)
+        olas.cambiar(corte: 2200, durante: 7)
+        esperar(8)
+        olas.cambiar(corte: 350, durante: 7)
+        esperar(8)
+    }
+}
+
+// ── Los acordes, que se abren cuando la canción sube ──
+con_efecto("reverberación", 0.8, corte: 5000) {
+    en_vivo "acordes" {
+        constante a: Lista<Número> = esperar_a("compás")
+        constante brillo = según parte {
+            Calma => 600
+            Sube => 1400
+            Arriba => 3500
+            Baja => 900
+        }
+        constante suena = nota(a, 4, 0.22, "supersierra", ataque: 0.6, relajación: 1.5, corte: brillo)
+        si parte == Parte.Sube { suena.cambiar(corte: brillo * 2.5, durante: 4) }
+    }
+}
+
+// ── La melodía: frases cortas al azar, siempre las mismas con la misma semilla ──
+constante ESCALA = escala(Re4, "pentatónica_menor", octavas: 2)
+con_efecto("ping", 0.55, pulsos: 0.75, corte: 3500) {
+    en_vivo "melodía" {
+        esperar_a("compás")
+        si parte == Parte.Baja o uno_de_cada(4) { devolver }
+        constante inicio = elegir(0..5)
+        constante frase = [0, 2, 1, 3, 4].barajada().mapear(i => ESCALA.circular(inicio + i))
+        melodía(frase, [0.5, 0.25, 0.25, 0.5, 1], volumen: 0.45, sinte: "marimba")
+    }
+}
+
+en_vivo "bajo" {
+    constante a: Lista<Número> = esperar_a("compás")
+    si parte == Parte.Calma { devolver }
+    constante raíz = a[0] - 12
+    para golpe en repartir(5, 16, girar: 2) {
+        si golpe { nota(raíz, 0.3, 0.6, "ácido", corte: 220, resonancia: 0.35, barrido: 2.5, caída: 0.18) }
+        esperar(0.2475)
+    }
+}
+
+// ── La percusión ──
+en_vivo "bombo" {
+    si parte == Parte.Arriba { tocar(bombo_grave, 0.9) }
+    esperar(1)
+}
+en_vivo "palmas" {
+    esperar(1)
+    si hay_ritmo() { tocar(palmas, 0.5, lado: 0.2) }
+    esperar(1)
+}
+en_vivo "charles" {
+    // Cada vez más fuerte mientras sube.
+    para v en línea(0.1, 0.45, 8) {
+        si parte == Parte.Sube { tocar(charles, v) }
+        si parte == Parte.Arriba { tocar(elegir([charles, charles, charles_abierto]), 0.3, lado: elegir([-0.4, 0.4])) }
+        esperar(0.5)
+    }
+}
+`,
+  "Pieza: Tranvía": `// Tranvía: una pieza entera con patrones. Primero se describe cada instrumento, y al final,
+// cuándo entra cada uno.
+usar "ñ/patrones"
+
+tempo(126)
+
+constante bombos = golpes("bombo_grave*4")
+constante palmadas = golpes("~ palmas ~ palmas").volumen(0.6)
+constante platos = golpes("charles*16")
+    .volumen("0.5 0.2 0.35 0.2")
+    .lado(onda_suave.rápido(2).en_rango(-0.5, 0.5))
+    .aclarado(0.15)
+constante batería = trozos("bateria_120", 8, "0 1 2 3 4 5 6 7")
+    .encajado()
+    .por_partes(4, p => p.redoblado(2))
+    .volumen(0.5)
+
+// El bajo: cada nota abre el filtro y lo cierra, y la mano lo va moviendo.
+constante bajo = notas("<[la1 ~ la1 la2] [fa1 ~ fa1 fa2] [do2 ~ do2 do3] [sol1 ~ sol1 sol2]>")
+    .rápido(2)
+    .sinte("ácido")
+    .largo(0.7)
+    .corte(onda_seno.lento(8).en_rango(200, 900))
+    .resonancia(0.5)
+    .barrido(2)
+    .caída(0.15)
+    .volumen(0.55)
+
+constante armonía = acordes("<la3:menor7 fa3:mayor7 do3:mayor9:1 sol3:sus2>")
+
+// Con el sonido «bombeado»: baja con cada bombo y vuelve a subir.
+constante colchón = armonía
+    .sinte("colchón")
+    .volumen(0.3)
+    .efecto("trémolo", 0.8, pulsos: 1, onda: "sierra")
+
+// El mismo acorde, nota a nota.
+constante arpegio = armonía
+    .subir(12)
+    .arpegiado("0 2 1 3 2 4 3 1")
+    .rápido(2)
+    .sinte("pulso")
+    .largo(0.5)
+    .volumen("0.35 0.2 0.28 0.2")
+    .cada(4, p => p.al_revés())
+    .a_los_lados(p => p.desplazado(0.0625))
+    .efecto("ping", 0.5, pulsos: 0.75)
+
+constante canto = grados("<[7 ~ 9 8] [~ 5 7 ~] [4 5 7 [9 11]] ~>", escala(La4, "menor"))
+    .sinte("voz")
+    .vibrato(0.15)
+    .relajación(0.6)
+    .desfasado(0.125, p => p.volumen(0.2).subir(12))
+    .efecto("reverberación", 0.7)
+
+// ── El arreglo: cuántos ciclos dura cada parte y qué suena ──
+sonar("tranvía", arreglo([
+    (4, apilar([colchón, platos])),
+    (4, apilar([colchón, platos, bajo, palmadas])),
+    (8, apilar([bombos, palmadas, platos, bajo, arpegio, colchón])),
+    (4, apilar([colchón, canto, batería])),
+    (8, apilar([bombos, batería, bajo, arpegio, canto, colchón])),
+    (2, apilar([arpegio, colchón])),
+]))
+`,
   "Solo lenguaje": `// Ñ también sirve para todo lo demás.
 estructura Producto {
     nombre: Texto

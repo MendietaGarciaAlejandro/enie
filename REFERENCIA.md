@@ -886,7 +886,7 @@ Está explicada en el [README](README.md#música). Estas son sus funciones:
 | `vuelta()`, `pulso()` | En qué vuelta y en qué pulso está |
 | `tempo(pulsos_por_minuto)` | 120 si no se indica |
 | `esperar(pulsos)` | Avanza en el tiempo |
-| `nota(tono, duración = 1, volumen = 0.7, sinte = "triángulo", …)` | El tono es una nota, una lista o `nulo`. `sinte` es un sintetizador o un [instrumento grabado](README.md#instrumentos-grabados). Además: `ataque`, `caida`, `sosten`, `relajacion`, `corte`, `resonancia`, `lado` y `vibrato` |
+| `nota(tono, duración = 1, volumen = 0.7, sinte = "triángulo", …)` | El tono es una nota, una lista o `nulo`. `sinte` es un sintetizador o un [instrumento grabado](README.md#instrumentos-grabados). Además: `ataque`, `caida`, `sosten`, `relajacion`, `corte`, `resonancia`, `lado`, `vibrato` y `barrido` |
 | `tocar(muestra, volumen = 1, velocidad = 1, desde = 0, hasta = 1, pulsos = nulo, …)` | Toca una percusión o un sonido propio. Además: `lado`, `corte`, `resonancia`, `trozo` y `de`, `semitonos` (sin cambiar la duración) y `mantener_tono` (al cambiar la duración) |
 | `pulsos_de(muestra)` | Lo que dura |
 | `con_efecto(efecto, cantidad = 0.5, mezcla, pulsos = 0.75, …) { … }` | Aplica el efecto a lo que suena dentro. Cada uno tiene [sus ajustes](README.md#efectos): `corte`, `resonancia`, `frecuencia`, `retardo`, `realimentacion`, `ancho` y `onda`. El bloque puede recibirlo: `{ filtro => … }` |
@@ -899,8 +899,10 @@ Está explicada en el [README](README.md#música). Estas son sus funciones:
 | `esperar_a(aviso)` | Espera al próximo aviso y devuelve su valor |
 | `contador(nombre = "")` | 0, 1, 2… Una cuenta distinta en cada bucle |
 | `repartir(golpes, pasos, girar = 0)` | Un ritmo: lista de `Lógico` con los golpes lo más separados posible |
-| `acorde(raíz, tipo = "mayor")` | `mayor`, `menor`, `disminuido`, `aumentado`, `septima`, `mayor7`, `menor7`, `sus4` |
-| `escala(raíz, tipo = "mayor", octavas = 1)` | `mayor`, `menor`, `pentatonica`, `pentatonica_menor`, `blues`, `dorica`, `frigia`, `flamenca`, `cromatica` |
+| `acorde(raíz, tipo = "mayor", inversión = 0)` | `mayor`, `menor`, `disminuido`, `aumentado`, `quinta`, `sus2`, `sus4`, `mayor6`, `menor6`, `septima`, `mayor7`, `menor7`, `menor_mayor7`, `disminuido7`, `semidisminuido`, `novena`, `mayor9`, `menor9`, `anadida9` |
+| `escala(raíz, tipo = "mayor", octavas = 1)` | `mayor`, `menor`, `pentatonica`, `pentatonica_menor`, `blues`, `dorica`, `frigia`, `lidia`, `mixolidia`, `locria`, `menor_armonica`, `menor_melodica`, `flamenca`, `hungara`, `japonesa`, `tonos_enteros`, `disminuida`, `cromatica` |
+| `melodía(tonos, tiempos = [1], volumen = 0.7, sinte = "triángulo", largo = 1)` | Toca las notas una tras otra. Si hay menos tiempos, se repiten |
+| `línea(desde, hasta, pasos)` | Pasos iguales: `línea(0, 1, 5)` es `[0, 0.25, 0.5, 0.75, 1]` |
 
 Y añade estos métodos a las listas:
 
@@ -922,7 +924,7 @@ Incluye todo lo de `ñ/música`. Un `Patrón<T>` dice qué valores hay en cada m
 | Función | Qué da |
 |---|---|
 | `notas(x)`, `golpes(x)` | Un `Patrón<Sonido>` con notas o con muestras |
-| `acordes(x)` | Con acordes: `"la3:menor do4"` |
+| `acordes(x)` | Con acordes: `"la3:menor do4 fa3:mayor7:1"`; el último número es la inversión |
 | `grados(x, escala)` | Con los grados de una escala: 0 es su primera nota |
 | `notación(texto)` | Lo que diga el texto, con la [notación breve](#la-notación-breve) |
 | `pasos_de(lista)` | Los valores de la lista, repartidos en un ciclo |
@@ -932,9 +934,10 @@ Incluye todo lo de `ñ/música`. Un `Patrón<T>` dice qué valores hay en cada m
 | `apilar(lista)` | Varios patrones a la vez |
 | `seguidos(lista)` | Varios, uno detrás de otro, en un ciclo |
 | `alternar(lista)` | Varios, uno en cada ciclo |
+| `arreglo([(ciclos, patrón), …])` | Una canción por partes; al acabar, vuelve a empezar |
 | `según_ciclo(f)` | El que diga `f` para cada número de ciclo |
 | `señal(f)` | Un valor que cambia sin parar; `f` recibe el tiempo en ciclos |
-| `onda_seno`, `onda_sierra`, `onda_triángulo`, `onda_azar` | Señales de 0 a 1 |
+| `onda_seno`, `onda_sierra`, `onda_triángulo`, `onda_azar`, `onda_suave` | Señales de 0 a 1; la suave también es al azar, pero sin saltos |
 
 `notas`, `golpes`, `acordes`, `grados` y los ajustes de un sonido aceptan lo mismo que `a_patrón`.
 
@@ -977,6 +980,7 @@ mostrar(notas("do4 fa4s").eventos().mapear((_, _2, s) => s.tono)) // → [60, 66
 | `al_revés()`, `palíndromo()` | Cada ciclo al revés, o uno sí y otro no |
 | `comprimido(principio, final)` | Todo el ciclo dentro de ese trozo, de 0 a 1 |
 | `cada(ciclos, f)` | Aplica `f` en uno de cada tantos ciclos |
+| `por_partes(partes, f)` | Divide el ciclo y aplica `f` a una parte distinta cada vez |
 | `iterado(trozos)` | Cada ciclo empieza un trozo más adelante |
 | `euclides(golpes, pasos, girar = 0)` | Con ese ritmo, como `repartir` |
 | `con_ritmo(patrón)` | Con el ritmo de un `Patrón<Lógico>` |
@@ -1015,6 +1019,8 @@ mostrar((pasos_de([1, 2]) * 10 + onda_sierra).eventos()) // → [(0, 0.5, 10), (
 | `a_los_lados(f)` | El patrón por la izquierda y, por la derecha, una copia transformada |
 | `largo(x)` | Qué parte de su hueco ocupa cada nota |
 | `subir(x)` | Semitonos más agudo |
+| `arpegiado(orden)` | Las notas de cada acorde, de una en una: `.arpegiado("0 2 1 2")` |
+| `barrido(x)` | Octavas por encima del corte en que empieza el filtro |
 | `trozos(muestra, cuántos, orden)` | La muestra cortada, en otro orden: `trozos("bateria_120", 8, "0 1 [2 2] 3")` |
 | `troceado(cuántos)` | Cada muestra, en trozos seguidos |
 | `encajado()` | Estira cada muestra para llenar su hueco, sin cambiar su tono |

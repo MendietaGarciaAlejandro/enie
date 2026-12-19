@@ -79,6 +79,8 @@ test("están afinados, en grave y en agudo", () => {
 });
 test("cada ajuste hace lo que dice", () => {
   assert.ok(de("corte bajo").brillo < de("corte alto").brillo / 2, "el corte quita agudos");
+  assert.ok(de("barrido").brillo > de("corte bajo").brillo * 1.3, "el barrido empieza más agudo");
+  assert.ok(de("banco barrido").volumen > de("banco filtrado").volumen * 1.5, "también en los instrumentos");
   assert.ok(de("izquierda").izquierda > 5 * de("izquierda").derecha, "lado -0.8");
   assert.ok(de("derecha").derecha > 5 * de("derecha").izquierda, "lado 0.8");
   assert.ok(de("ataque lento").volumen < de("sierra").volumen * 0.7, "el ataque lento tarda en llegar");

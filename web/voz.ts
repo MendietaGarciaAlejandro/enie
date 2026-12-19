@@ -40,7 +40,7 @@ export class Voz {
   private mono: boolean;
   private lados?: Deslizador;
   private fuerza?: Deslizador;
-  private filtro?: { corte: Deslizador; q: Deslizador; hz: number };
+  private filtro?: { frecuencia: AudioParam; corte: Deslizador; q: Deslizador; hz: number };
   private cents = { tono: 0, corte: 0, fijo: false };
 
   constructor(ctx: BaseAudioContext, origen: AudioNode, destino: AudioNode, mono = true) {
@@ -79,7 +79,7 @@ export class Voz {
   }
   /** El filtro que ya lleva el sonido. `fijo`: su corte no sube y baja con la nota. */
   conFiltro(f: BiquadFilterNode, hz: number, q: number, fijo: boolean): void {
-    this.filtro = { corte: new Deslizador(f.detune, 0), q: new Deslizador(f.Q, q), hz };
+    this.filtro = { frecuencia: f.frequency, corte: new Deslizador(f.detune, 0), q: new Deslizador(f.Q, q), hz };
     this.cents.fijo = fijo;
   }
   /** Un filtro empieza vacío, y ponerlo de golpe en un sonido en marcha haría «clic»: entra poco a poco. */
@@ -100,6 +100,12 @@ export class Voz {
       this.conFiltro(f, hz, RESONANCIA(0), true);
     }
     return this.filtro!;
+  }
+  /** Empieza unas octavas por encima (o por debajo) del corte y va hacia él. */
+  barrido(octavas: number, t: number, caida: number): void {
+    const f = this.filtro!.frecuencia, hz = f.value, tope = this.ctx.sampleRate * 0.45;
+    f.setValueAtTime(Math.min(hz * 2 ** octavas, tope), t);
+    f.setTargetAtTime(hz, t, caida / 3);
   }
   corte(hz: number, t = 0, segundos = 0): void {
     const tope = Math.min(hz, this.ctx.sampleRate * 0.45), f = this.conseguirFiltro(t > 0, t ? undefined : tope);

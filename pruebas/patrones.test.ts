@@ -27,6 +27,13 @@ da("juntar", `ver(ab.junto_a(puro("z")))\nver(puro("a").desfasado(0.25, p => p.c
 da("operadores y señales", `ver(pasos_de([0, 0]) + onda_sierra)\nver((pasos_de([1, 2]) * 10 - 1) + pasos_de([0, 100]))\nver(onda_sierra.segmentado(4).en_rango(0, 8))\nver(onda_seno.segmentado(4).con(x => x.redondear(2)))\nver(onda_triángulo.segmentado(4))\nver(onda_sierra)\nver(onda_sierra.rápido(2).segmentado(4))`,
   "0:0 0.5:0.5", "0:9 0.5:119", "0:0 0.25:2 0.5:4 0.75:6", "0:0.5 0.25:1 0.5:0.5 0.75:0", "0:0 0.25:0.5 0.5:1 0.75:0.5", "", "0:0 0.25:0.5 0.5:0 0.75:0.5");
 
+da("un arreglo: cada parte empieza por su principio", `constante t = arreglo([(1, puro("x")), (2, ab.lento(2)), (1, silencio())])\npara i en 0..5 { ver(t, i) }`,
+  "0:x", "0:a", "0:b", "", "0:x", "0:a");
+da("por partes: transforma una distinta en cada ciclo", `constante p = abcd.por_partes(2, p => p.redoblado(2))\nver(p)\nver(p, 1)\nver(p, 2)`,
+  "0:a 0.125:a 0.25:b 0.375:b 0.5:c 0.75:d", "0:a 0.25:b 0.5:c 0.625:c 0.75:d 0.875:d", "0:a 0.125:a 0.25:b 0.375:b 0.5:c 0.75:d");
+da("la onda suave no da saltos", `constante v = (0..<400).mapear(i => onda_suave.rápido(4).segmentado(100).eventos((i / 100).piso())[i % 100]).mapear((_, _2, x) => x)
+mostrar(v.todos(x => x >= 0 y x <= 1), (1..<400).todos(i => (v[i] - v[i - 1]).absoluto() < 0.07), v.ordenada(x => x)[399] - v.ordenada(x => x)[0] > 0.5)`, "verdadero verdadero verdadero");
+
 da("el azar se repite, no pierde nada y cambia con la variante", `constante m = puro("x").rápido(100)
 constante n = m.aclarado(0.3).eventos(5).longitud()
 mostrar(n > 55 y n < 85, m.aclarado(0.3).eventos(5) == m.aclarado(0.3).eventos(5), m.aclarado(0.3, 9).eventos(5) == m.aclarado(0.3).eventos(5))
@@ -89,10 +96,10 @@ mostrar(s.mapear((_, _2, x) => (x.tono, x.volumen, x.largo, x.sinte)))`, '[(60, 
 
 test("cada ajuste del sonido llega hasta el final, y también puede ser un patrón", async () => {
   const e = escenario();
-  e.evaluar(`usar "ñ/patrones"\nsonar("a", notas("do4 mi4").sinte("ácido").ataque(0.1).caída(0.2).sostén(0.3).relajación(0.4).corte("500 900").resonancia(0.5).vibrato(0.6).lado([-1, 1]))`);
+  e.evaluar(`usar "ñ/patrones"\nsonar("a", notas("do4 mi4").sinte("ácido").ataque(0.1).caída(0.2).sostén(0.3).relajación(0.4).corte("500 900").barrido(2).resonancia(0.5).vibrato(0.6).lado([-1, 1]))`);
   await e.hasta(1.05);
   assert.deepEqual(e.fallos, []);
-  const t = { sinte: "acido", volumen: 0.7, efectos: [], ataque: 0.1, caida: 0.2, sosten: 0.3, relajacion: 0.4, corte: 500, resonancia: 0.5, lado: -1, vibrato: 0.6 };
+  const t = { sinte: "acido", volumen: 0.7, efectos: [], ataque: 0.1, caida: 0.2, sosten: 0.3, relajacion: 0.4, corte: 500, resonancia: 0.5, lado: -1, vibrato: 0.6, barrido: 2 };
   assert.deepEqual(e.timbres, [t, { ...t, corte: 900, lado: 1 }]);
 });
 test("trozos de una muestra: en otro orden, encajados y troceados", async () => {
@@ -106,6 +113,10 @@ test("los efectos de un patrón admiten los mismos ajustes, y el último puesto 
   await e.hasta(1.05);
   assert.deepEqual(e.fallos, []);
   assert.deepEqual(e.efectos.map((l) => l.map((x) => [x.nombre, x.cantidad, x.segundos, x.ancho, x.corte])), [0.2, 0.8].map((c) => [["eco", 0.5, 0.375, undefined, 900], ["puerta", c, 0.5, 0.3, null]]));
+});
+test("un acorde, nota a nota, con inversión", async () => {
+  assert.deepEqual(await suena(`sonar("a", acordes("do4:menor:1").arpegiado("0 2 3 -1"))`, 1.6), ["0 63", "0.5 72", "1 75", "1.5 60"]);
+  assert.deepEqual(await suena(`sonar("a", acordes("<do4 ~>").arpegiado("0 1"))`, 3.5), ["0 60", "1 64"]);
 });
 test("a los lados: el original por la izquierda y la copia por la derecha", async () => {
   const e = escenario();

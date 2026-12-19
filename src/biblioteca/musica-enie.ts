@@ -47,4 +47,23 @@ exportar función repartir(golpes: Número, pasos: Número, girar: Número = 0):
 
 // Cierto una de cada tantas veces, al azar.
 exportar función uno_de_cada(veces: Número): Lógico { devolver elegir(1..veces) == 1 }
+
+// Pasos iguales de un valor a otro, los dos incluidos: línea(0, 1, 5) es [0, 0.25, 0.5, 0.75, 1].
+exportar función línea(desde_: Número, hasta: Número, pasos: Número): Lista<Número> {
+    si pasos < 2 { lanzar "Una línea necesita al menos 2 pasos" }
+    devolver (0..<pasos).mapear(i => desde_ + (hasta - desde_) * i / (pasos - 1))
+}
+
+// Toca las notas una detrás de otra y espera al final. Si hay menos tiempos que notas, se repiten; un nulo es un silencio.
+exportar función melodía(
+    tonos: Lista<Cualquiera>, tiempos: Lista<Número> = [1], volumen: Número = 0.7, sinte: Texto = "triángulo", largo: Número = 1
+) {
+    variable i = 0
+    para t en tonos {
+        constante dura = tiempos.circular(i)
+        nota(t, dura * largo, volumen, sinte)
+        esperar(dura)
+        i += 1
+    }
+}
 `;

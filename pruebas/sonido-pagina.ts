@@ -9,7 +9,7 @@ const HZ = 44100;
 /** Empieza un poco después, como en la realidad, donde nada suena en el instante cero. */
 const INICIO = 0.5;
 const BANCO = fabricarBanco();
-const NOTA: Timbre = { sinte: "triangulo", volumen: 0.7, efectos: [], ataque: null, caida: null, sosten: null, relajacion: null, corte: null, resonancia: 0, lado: 0, vibrato: 0 };
+const NOTA: Timbre = { sinte: "triangulo", volumen: 0.7, efectos: [], ataque: null, caida: null, sosten: null, relajacion: null, corte: null, resonancia: 0, lado: 0, vibrato: 0, barrido: 0 };
 const GOLPE: Golpe = { volumen: 1, velocidad: 1, estirar: 1, desde: 0, hasta: 1, lado: 0, corte: null, resonancia: 0, efectos: [] };
 
 async function medir(nombre: string, dura: number, hz: number, tocar: (a: Audio<OfflineAudioContext>) => unknown, luego?: { en: number; haz: (a: Audio<OfflineAudioContext>, sonando: Cambiable) => void }): Promise<Medida> {
@@ -59,6 +59,8 @@ export async function medirTodo(): Promise<Medida[]> {
   }
   await nota("corte bajo", { sinte: "sierra", corte: 500 });
   await nota("corte alto", { sinte: "sierra", corte: 12000 });
+  await nota("barrido", { sinte: "sierra", corte: 500, barrido: 4, caida: 0.5 });
+  await nota("banco barrido", { sinte: "cuerda_facil", corte: 100, barrido: 4, caida: 0.5 }, 69, 2);
   await nota("muy resonante", { sinte: "sierra", corte: 900, resonancia: 1 });
   await nota("izquierda", { lado: -0.8 });
   await nota("derecha", { lado: 0.8 });

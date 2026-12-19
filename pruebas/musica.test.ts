@@ -255,7 +255,7 @@ test("los ajustes de una nota llegan a la salida; sin ellos, los decide el sinte
   e.evaluar(`nota(Do4)\nnota(Do4, sinte: "órgano", caída: 0.2, lado: -0.5, corte: 800)`);
   await e.hasta(0.1);
   assert.deepEqual(e.fallos, []);
-  const t = { sinte: "triangulo", volumen: 0.7, efectos: [], ataque: null, caida: null, sosten: null, relajacion: null, corte: null, resonancia: 0, lado: 0, vibrato: 0 };
+  const t = { sinte: "triangulo", volumen: 0.7, efectos: [], ataque: null, caida: null, sosten: null, relajacion: null, corte: null, resonancia: 0, lado: 0, vibrato: 0, barrido: 0 };
   assert.deepEqual(e.timbres, [t, { ...t, sinte: "organo", caida: 0.2, lado: -0.5, corte: 800 }]);
 });
 
@@ -332,4 +332,14 @@ con_efecto("flánger", retardo: 0.01, realimentación: 0.9) { nota(Do4) }`);
     await otro.hasta(0.1);
     assert.match(otro.fallos[0] ?? "nada", mensaje, codigo);
   }
+});
+test("acordes invertidos, líneas y melodías", async () => {
+  const e = escenario();
+  e.evaluar(`melodía([Mi4b, Sol4, Do5, nulo], [0.5, 1], 0.5, "bajo")
+nota(línea(60, 62, 3))
+nota(acorde(Do4, "mayor", 3))
+nota(acorde(Do4, "menor", 1))
+acorde(Do4, "mayor", 4)`);
+  assert.deepEqual(await e.hasta(1.6), ["0 63", "0.25 67", "0.75 72", "1.5 60", "1.5 61", "1.5 62", "1.5 72", "1.5 76", "1.5 79", "1.5 63", "1.5 67", "1.5 72"]);
+  assert.match(e.fallos[0], /La inversión tiene que estar entre 0 y 3/);
 });
