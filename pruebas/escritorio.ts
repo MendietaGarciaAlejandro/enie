@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer, type AddressInfo } from "node:net";
@@ -28,6 +28,14 @@ const opciones = [
   // Las máquinas de GitHub con Linux no permiten el aislamiento de Chromium.
   ...(process.platform === "linux" && process.env.CI ? ["--no-sandbox"] : []),
 ];
+
+/** Todo lo que se abre, para no dejar nada en marcha si algo falla. */
+const procesos: ChildProcess[] = [];
+function lanzar(...args: string[]) {
+  const p = spawn(ejecutable, args, { stdio: "ignore" });
+  procesos.push(p);
+  return { proceso: p, fin: new Promise<true>((r) => { p.on("exit", () => r(true)); p.on("error", () => r(true)); }) };
+}
 
 async function hasta<T>(f: () => T | Promise<T>, que: string, max = 20_000): Promise<NonNullable<T>> {
   let ultimo: unknown;
@@ -75,12 +83,12 @@ const $ = (id: string) => `document.getElementById("${id}")`;
 
 async function abrir(...args: string[]) {
   const [p1, p2] = await puertosLibres(2);
-  const proceso = spawn(ejecutable, [`--remote-debugging-port=${p1}`, `--inspect=${p2}`, ...opciones, ...base, ...args], { stdio: "ignore" });
-  const fin = new Promise<true>((r) => proceso.on("exit", () => r(true)));
+  const { proceso, fin } = lanzar(`--remote-debugging-port=${p1}`, `--inspect=${p2}`, ...opciones, ...base, ...args);
   const [pagina, principal] = await Promise.all([conectar(p1, "page"), conectar(p2)]);
   const app = {
     fin, pagina, principal,
-    matar: () => { proceso.kill(); return fin; },
+    // Con la señal normal, en Mac y Linux la app preguntaría si guardar en vez de cerrarse.
+    matar: () => { proceso.kill("SIGKILL"); return fin; },
     texto: (): Promise<string> => pagina.ev(`${$("codigo")}.value`),
     salida: (): Promise<string> => pagina.ev(`${$("salida")}.innerText`),
     titulo: (): Promise<string> => pagina.ev(`${$("titulo")}.textContent`),
@@ -106,8 +114,8 @@ async function abrir(...args: string[]) {
 const archivo = (n: string, contenido: string | Uint8Array) => { const r = join(carpeta, n); writeFileSync(r, contenido); return r; };
 
 let app: Awaited<ReturnType<typeof abrir>>;
-after(async () => {
-  await app?.matar();
+after(() => {
+  for (const p of procesos) p.kill("SIGKILL");
   rmSync(carpeta, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
 /** Cada paso continúa donde quedó el anterior; si uno falla, los demás no tendrían sentido. */
@@ -228,8 +236,7 @@ paso("guardar como, nuevo y abrir", async () => {
 });
 
 paso("abrir otro .enie usa la ventana que ya hay", async () => {
-  const otra = spawn(ejecutable, [...opciones, ...base, copia], { stdio: "ignore" });
-  const fin = new Promise((r) => otra.on("exit", r));
+  const { fin } = lanzar(...opciones, ...base, copia);
   await hasta(async () => (await app.titulo()).startsWith("copia.enie"), "que se abra en la primera ventana");
   await fin;
   assert.equal(await app.principal.ev(`${VENTANAS}.length`), 1);

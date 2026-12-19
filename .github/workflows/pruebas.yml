@@ -36,4 +36,5 @@ jobs:
       - name: Descargar Electron
         run: npx --no-install install-electron
       - name: Probar la app de escritorio
+        timeout-minutes: 5
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run pruebas:escritorio

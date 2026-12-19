@@ -47,6 +47,7 @@ jobs:
       - name: Crear la app
         run: npm run escritorio:instalador
       - name: Probar la app creada
+        timeout-minutes: 5
         run: |
           app=(${{ matrix.app }})
           export ENIE_APP="${app[0]}"
