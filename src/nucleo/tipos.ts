@@ -25,11 +25,19 @@ export interface InfoFuncion {
   llamadas: Set<InfoFuncion>;
   revisar?: () => void;
 }
+/** `operador +(otro: T)` para los valores de tipo `tipo`. Sin parámetro, es el signo menos. */
+export interface Operador {
+  simbolo: string; tipo: Tipo; genericos: string[]; info: InfoFuncion;
+  js: string;
+  /** Lo define la propia estructura: se llama como método, sin importar de qué módulo venga. */
+  metodo: boolean;
+}
 /** Una estructura o una interfaz. */
 export interface DefEstructura {
   id: string; nombre: string; nativa: boolean;
   campos: ParametroTipo[];
   metodos: Map<string, InfoFuncion>;
+  operadores: Operador[];
   /** Sus tipos genéricos, con un identificador único: `T@7`. */
   genericos: string[];
   /** Las interfaces que cumple, y con qué tipos. */

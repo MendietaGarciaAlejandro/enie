@@ -5,12 +5,12 @@ import { FIRMAS_GLOBALES, FIRMAS_METODOS } from "./firmas.ts";
 import {
   argsDeInterfaz, asignable, cerrar, CUALQUIERA, DECIMAL, deducir, describir, genericosDe, iguales, lista, LOGICO, NADA, nulable, NULO, NUMERO,
   SIMPLES, sustituir, TEXTO, tieneLibres, unir,
-  type DefEnumeracion, type DefEstructura, type InfoFuncion, type Simbolo, type Tipo,
+  type DefEnumeracion, type DefEstructura, type InfoFuncion, type Operador, type Simbolo, type Tipo,
 } from "./tipos.ts";
 
 /** Un método añadido con `ampliar` a los valores de tipo `tipo`. */
 interface Ampliacion { tipo: Tipo; genericos: string[]; nombre: string; info: InfoFuncion; js: string }
-export class Exportados extends Map<string, Simbolo> { ampliaciones: Ampliacion[] = []; }
+export class Exportados extends Map<string, Simbolo> { ampliaciones: Ampliacion[] = []; operadores: Operador[] = []; }
 
 /** Palabras de JavaScript que en Ñ son nombres normales. */
 const RESERVADAS = `arguments await break case catch class const continue debugger default delete do else enum eval export extends
@@ -43,6 +43,7 @@ export class Comprobador {
   exporta = new Exportados();
   /** Los que se pueden usar en este módulo: los suyos y los de los módulos que usa. */
   private ampliaciones: Ampliacion[] = [];
+  private operadores: Operador[] = [];
   infos: InfoFuncion[] = [];
   private ambito: Ambito;
   private ctx!: Contexto;
@@ -80,6 +81,9 @@ export class Comprobador {
       // Los métodos añadidos llegan con el módulo, se use como se use.
       for (const a of exp.ampliaciones) {
         if (!this.ampliaciones.some((x) => x.info === a.info)) this.ampliaciones.push({ ...a, js: `${s.js}.${a.js}` });
+      }
+      for (const o of exp.operadores) {
+        if (!this.operadores.some((x) => x.info === o.info)) this.operadores.push({ ...o, js: `${s.js}.${o.js}` });
       }
       if (s.alias) {
         this.ambito.simbolos.set(s.alias.nombre, {
@@ -203,7 +207,7 @@ export class Comprobador {
     }
     const interfaces = ss.filter((s) => s.k === "interfaz"), estructuras = ss.filter((s) => s.k === "estructura");
     for (const s of [...interfaces, ...estructuras]) {
-      s.def = { id: `${this.modulo}#${s.nombre}`, nombre: s.original, nativa: this.nativo, campos: [], metodos: new Map(), genericos: unicos(s.genericos), interfaces: new Map() };
+      s.def = { id: `${this.modulo}#${s.nombre}`, nombre: s.original, nativa: this.nativo, campos: [], metodos: new Map(), operadores: [], genericos: unicos(s.genericos), interfaces: new Map() };
       s.sim = this.declarar(s, NADA, s.k, { [s.k === "interfaz" ? "interfaz" : "def"]: s.def });
       if (s.exportar) this.exporta.set(s.nombre, s.sim);
     }
@@ -299,8 +303,8 @@ export class Comprobador {
       const libre = ids.findIndex((g) => !menciona(tipo, g));
       if (libre >= 0) this.error(`«${s.genericos[libre]}» no aparece en ${describir(tipo)}`, s.tipo.pos, "Si solo la usa un método, ponla en él: función f<T>(…)");
       s.js = [];
-      const vistos = new Set<string>();
-      return s.metodos.map((m) => {
+      const vistos = new Set<string>(), propios: Operador[] = [];
+      const metodos = s.metodos.map((m) => {
         const nombre = m.nombre!, info = this.firma(m);
         if (vistos.has(nombre)) this.error(`«${m.original}» está repetido`, m.pos);
         else if (tieneMiembro(tipo, nombre)) this.error(`${describir(tipo)} ya tiene «${m.original}»`, m.pos, "Elige otro nombre: los métodos de un tipo no se pueden cambiar");
@@ -311,19 +315,63 @@ export class Comprobador {
         if (s.exportar) this.exporta.ampliaciones.push(a);
         return this.diferir(m, info, tipo);
       });
+      return [...metodos, ...s.operadores.map((f) => {
+        const o = this.operador(f, tipo, ids, `$a${++this.nAmpliaciones}_op`, false, propios);
+        s.js!.push(o.js);
+        propios.push(o);
+        this.operadores.push(o);
+        if (s.exportar) this.exporta.operadores.push(o);
+        return this.diferirOperador(f, o);
+      })];
     });
+  }
+
+  private operador(f: Funcion, tipo: Tipo, genericos: string[], js: string, metodo: boolean, hermanos: Operador[]): Operador {
+    const info = this.firma(f), simbolo = f.nombre!.slice("operador ".length), [p] = info.params;
+    const pos = f.pos;
+    if (info.params.length > 1 || (!p && simbolo !== "-")) this.error(`El operador ${simbolo} recibe un solo valor`, pos, `Por ejemplo: operador ${simbolo}(otro: Numero)`);
+    else if (p && !f.params[0].tipo) this.error(`Indica el tipo de «${p.original}»`, f.params[0].pos, "Así Ñ sabe cuándo usar este operador");
+    else if (f.params[0]?.defecto) this.error("El valor de un operador no puede omitirse", f.params[0].pos);
+    else if (nativo(simbolo, tipo, p?.tipo)) this.error(`${describir(tipo)} ya tiene este operador`, pos, "Los operadores del lenguaje no se pueden cambiar");
+    else if (hermanos.some((h) => h.simbolo === simbolo && h.info.params.length === info.params.length && (!p || iguales(h.info.params[0].tipo, p.tipo)))) this.error(`El operador ${simbolo} está repetido`, pos);
+    return { simbolo, tipo, genericos, info, js, metodo };
+  }
+  private diferirOperador(f: Funcion, o: Operador): () => void {
+    const revisar = this.diferir(f, o.info, o.tipo);
+    return () => {
+      revisar();
+      if (o.info.retorno?.c === "nada") this.error(`El operador ${o.simbolo} tiene que devolver un valor`, f.pos);
+    };
+  }
+  /** Busca un operador definido en Ñ para `a op b`, o para `-a` si no hay `der`. */
+  private operarPropio(e: Extract<Expr, { k: "binario" | "unario" }>, a: Tipo, b?: Tipo, der?: Expr): Tipo | undefined {
+    const suyos = a.c === "estructura" ? a.def.operadores : [];
+    const sirven = [...suyos, ...this.operadores].filter((o) => o.simbolo === e.op && o.info.params.length === (der ? 1 : 0)).flatMap((o): { o: Operador; puntos: number; m: Map<string, Tipo>; param?: Tipo }[] => {
+      const r = encaja(o.tipo, o.genericos, a);
+      if (!r) return [];
+      if (!der) return [{ o, puntos: r.puntos, m: r.m, param: undefined }];
+      const param = sustituir(sustituir(o.info.params[0].tipo, r.abrir), r.m), meta = param.c === "nulable" ? param.de : param;
+      const literal = meta.c === "decimal" && b!.c === "numero" && esLiteral(der);
+      if (asignable(b!, param) === "no" && !literal) return [];
+      return [{ o, puntos: r.puntos + (iguales(b!, param) ? 8 : 0), m: r.m, param }];
+    }).sort((x, y) => y.puntos - x.puntos);
+    const [s] = sirven;
+    if (!s) return undefined;
+    if (sirven[1]?.puntos === s.puntos) this.error(`Hay varios operadores ${e.op} que sirven aquí`, e.pos, "Haz que sus tipos sean distintos, o usa un método");
+    if (der) {
+      const abierto = sustituir(s.o.info.params[0].tipo, new Map(s.o.genericos.map((g) => [g, { c: "generico", nombre: g, libre: true }])));
+      deducir(abierto, b!, s.m);
+      this.encajar(der, b!, s.param!, "este valor");
+    }
+    this.ctx.info.llamadas.add(s.o.info);
+    e.propio = s.o;
+    return cerrar(sustituir(this.retornoDe(s.o.info), new Map(s.o.genericos.map((g) => [g, s.m.get(g) ?? CUALQUIERA]))));
   }
   /** El método añadido que sirve para un valor de tipo `t`, y qué son ahí los genéricos del `ampliar`. */
   private ampliacionDe(t: Tipo, nombre: string, pos: Posicion): { a: Ampliacion; tipos: Map<string, Tipo> } | undefined {
     const sirven = this.ampliaciones.filter((a) => a.nombre === nombre).flatMap((a) => {
-      const m = new Map<string, Tipo>();
-      const abierto = sustituir(a.tipo, new Map(a.genericos.map((g) => [g, { c: "generico", nombre: g, libre: true }])));
-      deducir(abierto, t, m);
-      const suyo = sustituir(abierto, m);
-      if (asignable(t, suyo) !== "si") return [];
-      // Gana el más concreto: Lista<Numero> antes que Lista<T>, y una estructura antes que su interfaz.
-      const puntos = (iguales(cerrar(suyo), t) ? 2 : 0) + (a.genericos.length ? 0 : 1);
-      return [{ a, puntos, tipos: new Map(a.genericos.map((g) => [g, m.get(g) ?? CUALQUIERA])) }];
+      const r = encaja(a.tipo, a.genericos, t);
+      return r ? [{ a, puntos: r.puntos, tipos: new Map(a.genericos.map((g) => [g, r.m.get(g) ?? CUALQUIERA])) }] : [];
     }).sort((x, y) => y.puntos - x.puntos);
     if (sirven.length > 1 && sirven[0].puntos === sirven[1].puntos) this.error(`Hay varios métodos «${sirven[0].a.info.nombre}» para ${describir(t)}`, pos, "Cambia el nombre de uno, o usa solo uno de los módulos que lo añaden");
     return sirven[0];
@@ -413,6 +461,11 @@ export class Comprobador {
       if (s.k === "interfaz") info.nativa = false;
       def.metodos.set(m.nombre!, info);
       return m.cuerpo ? this.diferir(m, info, este) : () => {};
+    });
+    if (s.k === "estructura") s.operadores.forEach((f, i) => {
+      const o = this.operador(f, este, def.genericos, `$op${i}`, true, def.operadores);
+      def.operadores.push(o);
+      pendientes.push(this.diferirOperador(f, o));
     });
     return [() => {
       this.ambito = new Ambito(this.ambito);
@@ -759,8 +812,8 @@ export class Comprobador {
       case "unario": {
         if (e.op === "no") { this.condicion(e.expr); return LOGICO; }
         const t = this.expr(e.expr);
-        if (t.c !== "numero" && t.c !== "decimal" && t.c !== "cualquiera") return this.error(`No se puede cambiar el signo de ${describir(t)}`, e.pos);
-        return t;
+        if (t.c === "numero" || t.c === "decimal" || t.c === "cualquiera") return t;
+        return this.operarPropio(e, t) ?? this.error(`No se puede cambiar el signo de ${describir(t)}`, e.pos, "args" in t ? "Puedes definirlo: operador -() { … }" : undefined);
       }
       case "binario": {
         if (e.op === "y" || e.op === "o") {
@@ -849,10 +902,12 @@ export class Comprobador {
       return LOGICO;
     }
     const comparar = op === "<" || op === ">" || op === "<=" || op === ">=";
-    const vale = (t: Tipo) => t.c === "cualquiera" || t.c === "numero" || t.c === "decimal" || (t.c === "texto" && (comparar || op === "+")) || (t.c === "lista" && op === "+");
-    if (vale(a) && vale(b) && (dinamico || iguales(a, b))) return comparar ? LOGICO : dinamico ? CUALQUIERA : a;
+    if (nativo(op, a, b)) return comparar ? LOGICO : dinamico ? CUALQUIERA : a;
+    const propio = this.operarPropio(e, a, b, der);
+    if (propio) return propio;
     const verbo: Record<string, string> = { "+": "sumar", "-": "restar", "*": "multiplicar", "/": "dividir", "%": "calcular el resto de", "**": "elevar" };
-    const pista = a.c === "nulable" || b.c === "nulable" ? "Puede ser nulo: compruébalo antes, o da una alternativa con ??" : mezcla(a, b);
+    const pista = a.c === "nulable" || b.c === "nulable" ? "Puede ser nulo: compruébalo antes, o da una alternativa con ??"
+      : !comparar && ("args" in a || "args" in b) ? `Puedes definirlo en ${describir(a)}: operador ${op}(otro: ${describir(b)}) { … }` : mezcla(a, b);
     return this.error(`No se puede ${comparar ? "comparar" : verbo[op]} ${describir(a)} ${comparar ? "con" : "y"} ${describir(b)}`, e.pos, pista);
   }
 
@@ -1049,6 +1104,25 @@ export function propagar(comprobadores: Comprobador[]): void {
   for (const c of comprobadores) c.revisarDefectos();
 }
 
+/** ¿Sabe el lenguaje hacer `a op b`, o `-a`, sin ayuda? */
+function nativo(op: string, a: Tipo, b?: Tipo): boolean {
+  const comparar = op === "<" || op === ">" || op === "<=" || op === ">=";
+  const vale = (t: Tipo) => t.c === "cualquiera" || t.c === "numero" || t.c === "decimal" || (!!b && t.c === "texto" && (comparar || op === "+")) || (!!b && t.c === "lista" && op === "+");
+  return vale(a) && (!b || (vale(b) && (a.c === "cualquiera" || b.c === "cualquiera" || iguales(a, b))));
+}
+/**
+ * Si algo definido para `tipo` (con `genericos`) sirve para un valor de tipo `t`, qué son ahí esos genéricos.
+ * Gana el más concreto: Lista<Numero> antes que Lista<T>, y una estructura antes que su interfaz.
+ */
+function encaja(tipo: Tipo, genericos: string[], t: Tipo): { m: Map<string, Tipo>; abrir: Map<string, Tipo>; puntos: number } | undefined {
+  const abrir = new Map<string, Tipo>(genericos.map((g) => [g, { c: "generico", nombre: g, libre: true }])), m = new Map<string, Tipo>();
+  const abierto = sustituir(tipo, abrir);
+  deducir(abierto, t, m);
+  const suyo = sustituir(abierto, m);
+  if (asignable(t, suyo) !== "si") return undefined;
+  return { m, abrir, puntos: (iguales(cerrar(suyo), t) ? 2 : 0) + (genericos.length ? 0 : 1) };
+}
+
 /** ¿Aparece el genérico `g` en `t`? */
 function menciona(t: Tipo, g: string): boolean {
   if (t.c === "generico") return t.nombre === g;
@@ -1092,7 +1166,7 @@ function rompe(ss: Sent[]): boolean {
     (s.k === "intentar" && (rompe(s.cuerpo) || rompe(s.captura ?? []) || rompe(s.finalmente ?? []))));
 }
 
-const ANOTACIONES = new Set(["tipo", "conv", "sim", "info", "def", "plan", "suma", "pos"]);
+const ANOTACIONES = new Set(["propio", "tipo", "conv", "sim", "info", "def", "plan", "suma", "pos"]);
 /** ¿Se le da otro valor a `nombre` en algún punto de este trozo de árbol? */
 function asigna(nodo: unknown, nombre: string): boolean {
   if (Array.isArray(nodo)) return nodo.some((n) => asigna(n, nombre));

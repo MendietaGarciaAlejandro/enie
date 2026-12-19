@@ -1,0 +1,36 @@
+// Operadores propios: dinero en varias monedas, sin mezclarlas por error.
+
+enumeración Moneda { Euro, Dólar }
+
+estructura Dinero {
+    cantidad: Decimal
+    moneda: Moneda = Moneda.Euro
+
+    operador +(otro: Dinero): Dinero {
+        si este.moneda != otro.moneda { lanzar "No se pueden sumar {este.moneda} y {otro.moneda}" }
+        devolver Dinero(este.cantidad + otro.cantidad, este.moneda)
+    }
+    operador -(): Dinero { devolver Dinero(-este.cantidad, este.moneda) }
+    operador -(otro: Dinero): Dinero { devolver este + -otro }
+    operador *(veces: Decimal): Dinero { devolver Dinero(este.cantidad * veces, este.moneda) }
+
+    función texto(): Texto {
+        constante signo = según este.moneda { Euro => "€", Dólar => "$" }
+        devolver "{este.cantidad.fijo(2)} {signo}"
+    }
+}
+
+constante café = Dinero(1.40)
+constante tostada = Dinero(2.25)
+variable cuenta = café * 2 + tostada
+mostrar("Cuenta: {cuenta.texto()}")
+
+cuenta -= Dinero(0.55)
+mostrar("Con descuento: {cuenta.texto()}")
+mostrar("Con propina: {(cuenta * 1.10).texto()}")
+
+intentar {
+    cuenta += Dinero(1, Moneda.Dólar)
+} capturar e {
+    mostrar(e.mensaje)
+}

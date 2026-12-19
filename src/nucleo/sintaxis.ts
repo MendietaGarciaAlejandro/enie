@@ -198,13 +198,14 @@ class Analizador {
     const cumple: TipoEscrito[] = [];
     if (this.si(":")) do cumple.push(this.tipo()); while (this.si(","));
     const abre = this.pedir("{", "para empezar la estructura");
-    const campos: Parametro[] = [], metodos: Funcion[] = [];
+    const campos: Parametro[] = [], metodos: Funcion[] = [], operadores: Funcion[] = [];
     this.aislado(0, () => {
       while (!this.si("}")) {
         if (this.t.tipo === "fin") throw new ErrorEnie("Falta cerrar la estructura", abre.pos, "Añade una } al final");
         const suspende = this.nativo && this.esPalabra("suspende");
         if (suspende) this.tomar();
         if (this.es("funcion")) metodos.push(Object.assign(this.funcion(true), { suspende }));
+        else if (this.esOperador()) operadores.push(this.operador());
         else {
           const c = this.nombre("un campo");
           this.pedir(":", `después del campo «${c.original}»`, `Indica su tipo: ${c.original}: Texto`);
@@ -214,7 +215,17 @@ class Analizador {
         if (!this.si(",")) this.finSentencia();
       }
     });
-    return { k: "estructura", ...n, genericos, campos, metodos, cumple, exportar: this.nativo };
+    return { k: "estructura", ...n, genericos, campos, metodos, operadores, cumple, exportar: this.nativo };
+  }
+  /** `operador` solo es especial delante de un símbolo: también puede ser el nombre de un campo. */
+  esOperador(): boolean { return this.esPalabra("operador") && this.sig.tipo === "simbolo" && ![":", "(", ".", "="].includes(this.sig.valor); }
+  operador(): Funcion {
+    this.tomar();
+    const t = this.tomar(), pos = t.pos;
+    if (!["+", "-", "*", "/", "%", "**"].includes(t.valor)) throw new ErrorEnie(`No se puede definir el operador ${t.valor}`, pos, "Se pueden definir +, -, *, /, % y **");
+    const params = this.parametros(), n = `operador ${t.valor}`;
+    const retorno = this.si(":") ? this.tipo() : undefined;
+    return { k: "funcion", pos, nombre: n, original: n, genericos: [], params, retorno, cuerpo: this.bloque("el operador") };
   }
   /** Lo que una estructura promete tener. Los métodos con cuerpo se heredan si no se escriben. */
   interfaz(raiz: boolean): Sent {
@@ -226,6 +237,7 @@ class Analizador {
     this.aislado(0, () => {
       while (!this.si("}")) {
         if (this.t.tipo === "fin") throw new ErrorEnie("Falta cerrar la interfaz", abre.pos, "Añade una } al final");
+        if (this.esOperador()) throw new ErrorEnie("Las interfaces no pueden llevar operadores", this.t.pos, "Defínelo aparte: ampliar MiInterfaz { operador … }");
         if (this.es("funcion")) metodos.push(this.funcion(true, true));
         else {
           const c = this.nombre("un campo");
@@ -245,16 +257,17 @@ class Analizador {
     if (!raiz) throw new ErrorEnie("«ampliar» va en el nivel principal del archivo", pos);
     const genericos = this.genericos(), tipo = this.tipo();
     const abre = this.pedir("{", "para empezar los métodos");
-    const metodos: Funcion[] = [];
+    const metodos: Funcion[] = [], operadores: Funcion[] = [];
     this.aislado(0, () => {
       while (!this.si("}")) {
         if (this.t.tipo === "fin") throw new ErrorEnie("Falta cerrar el «ampliar»", abre.pos, "Añade una } al final");
-        if (!this.es("funcion")) throw new ErrorEnie(`Esperaba un método, pero encontré ${this.describir()}`, this.t.pos, "«ampliar» solo puede añadir funciones");
-        metodos.push(this.funcion(true));
+        if (this.esOperador()) operadores.push(this.operador());
+        else if (this.es("funcion")) metodos.push(this.funcion(true));
+        else throw new ErrorEnie(`Esperaba un método, pero encontré ${this.describir()}`, this.t.pos, "«ampliar» solo puede añadir funciones y operadores");
         this.finSentencia();
       }
     });
-    return { k: "ampliar", pos, tipo, genericos, metodos, exportar: false };
+    return { k: "ampliar", pos, tipo, genericos, metodos, operadores, exportar: false };
   }
 
   enumeracion(raiz: boolean): Sent {

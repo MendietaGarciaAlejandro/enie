@@ -1,5 +1,5 @@
 import type { Posicion } from "./errores.ts";
-import type { Tipo, InfoFuncion, Simbolo, DefEnumeracion, DefEstructura } from "./tipos.ts";
+import type { Tipo, InfoFuncion, Simbolo, DefEnumeracion, DefEstructura, Operador } from "./tipos.ts";
 
 export interface TipoEscrito {
   pos: Posicion; nombre: string; original: string; args: TipoEscrito[];
@@ -44,8 +44,8 @@ export type Expr =
   | (Base & { k: "nombre"; nombre: string; original: string; sim?: Simbolo })
   | (Base & { k: "lista"; elementos: Expr[] })
   | (Base & { k: "mapa"; pares: { clave: string; valor: Expr }[] })
-  | (Base & { k: "unario"; op: "-" | "no"; expr: Expr })
-  | (Base & { k: "binario"; op: string; izq: Expr; der: Expr })
+  | (Base & { k: "unario"; op: "-" | "no"; expr: Expr; propio?: Operador })
+  | (Base & { k: "binario"; op: string; izq: Expr; der: Expr; propio?: Operador })
   | (Base & { k: "rango"; desde: Expr; hasta: Expr; excluye: boolean })
   | (Base & { k: "elegir"; cond: Expr; siSi: Expr; siNo: Expr })
   /** Como valor se escribe en una función aparte: `info` dice si se pausa. */
@@ -74,12 +74,12 @@ export type Sent =
   | { k: "asignar"; pos: Posicion; op: string; destino: Expr; valor: Expr; suma?: Expr }
   | { k: "expresion"; pos: Posicion; expr: Expr }
   | { k: "definir"; pos: Posicion; fn: Funcion; exportar: boolean; sim?: Simbolo }
-  | { k: "estructura"; pos: Posicion; nombre: string; original: string; campos: Parametro[]; metodos: Funcion[]; cumple: TipoEscrito[]; genericos: string[]; exportar: boolean; def?: DefEstructura; sim?: Simbolo; interfaces?: Simbolo[] }
+  | { k: "estructura"; pos: Posicion; nombre: string; original: string; campos: Parametro[]; metodos: Funcion[]; operadores: Funcion[]; cumple: TipoEscrito[]; genericos: string[]; exportar: boolean; def?: DefEstructura; sim?: Simbolo; interfaces?: Simbolo[] }
   | { k: "interfaz"; pos: Posicion; nombre: string; original: string; genericos: string[]; campos: Parametro[]; metodos: Funcion[]; exportar: boolean; def?: DefEstructura; sim?: Simbolo }
   | { k: "enumeracion"; pos: Posicion; nombre: string; original: string; genericos: string[]; casos: Caso[]; exportar: boolean; enumeracion?: DefEnumeracion; sim?: Simbolo }
   | (Segun & { k: "segun" })
-  /** `js`: el nombre de la función de cada método. */
-  | { k: "ampliar"; pos: Posicion; tipo: TipoEscrito; genericos: string[]; metodos: Funcion[]; exportar: boolean; js?: string[] }
+  /** `js`: el nombre de la función de cada método, y después el de cada operador. */
+  | { k: "ampliar"; pos: Posicion; tipo: TipoEscrito; genericos: string[]; metodos: Funcion[]; operadores: Funcion[]; exportar: boolean; js?: string[] }
   | { k: "usar"; pos: Posicion; modulo: string; alias?: Nombre; nombres?: Nombre[]; id?: string; js?: string }
   | { k: "si"; pos: Posicion; cond: Expr; siSi: Sent[]; siNo?: Sent[] }
   | { k: "mientras"; pos: Posicion; cond: Expr; cuerpo: Sent[] }

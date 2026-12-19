@@ -1,5 +1,5 @@
 import type { Expr, Funcion, Llamada, Patron, Rama, Segun, Sent } from "./arbol.ts";
-import type { InfoFuncion, Tipo } from "./tipos.ts";
+import type { InfoFuncion, Operador, Tipo } from "./tipos.ts";
 
 export interface Opciones {
   /** Corta los bucles que bloquean el programa (para el editor en vivo). */
@@ -60,7 +60,7 @@ class Generador {
       case "expresion": return `${this.expr(s.expr)};`;
       case "definir": return this.funcion(s.fn, s.sim!.js);
       case "estructura": return this.estructura(s);
-      case "ampliar": return s.metodos.map((m, i) => `\u0001${m.pos.linea}\u0001${this.funcion(m, s.js![i], false, ["$este"])}`).join("\n");
+      case "ampliar": return [...s.metodos, ...s.operadores].map((m, i) => `\u0001${m.pos.linea}\u0001${this.funcion(m, s.js![i], false, ["$este"])}`).join("\n");
       case "interfaz": return `const ${s.sim!.js} = $.interfaz(${txt(s.def!.id)}, ${txt(s.original)}, class {\n${this.metodos(s.metodos.filter((m) => m.cuerpo))}});`;
       case "enumeracion": {
         const casos = [...s.enumeracion!.casos].map(([n, c]) => `[${txt(n)}, ${txt(c.original)}, [${c.campos.map((p) => `[${txt(p.nombre)}, ${txt(p.original)}, ${this.forma(p.tipo, s.enumeracion!.genericos)}]`).join(", ")}]]`);
@@ -139,7 +139,7 @@ static $nombre = ${txt(s.original)};
 static $campos = [${campos.join(", ")}];
 constructor(${params.join(", ")}) {
 ${s.campos.map((c, i) => `this.${c.nombre} = $${i};\n`).join("")}}
-${this.metodos(s.metodos)}}
+${this.metodos(s.metodos)}${s.operadores.map((f, i) => `${this.funcion(f, def.operadores[i].js, true)}\n`).join("")}}
 $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join(", ")}]);`;
   }
   metodos(ms: Funcion[]): string { return ms.map((m) => `${this.funcion(m, nombreMetodo(m.nombre!), true)}\n`).join(""); }
@@ -203,6 +203,7 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
       case "mapa": return `$.mapa([${e.pares.map((p) => `[${txt(p.clave)}, ${this.expr(p.valor)}]`).join(", ")}])`;
       case "unario":
         if (e.op === "no") return `(!${this.expr(e.expr)})`;
+        if (e.propio) return this.operador(e.propio, this.expr(e.expr));
         return e.expr.tipo!.c === "numero" ? `(-${this.expr(e.expr)})` : `$.negar(${this.expr(e.expr)})`;
       case "binario": return this.binario(e);
       case "rango": return `$.rango(${this.expr(e.desde)}, ${this.expr(e.hasta)}, ${e.excluye})`;
@@ -225,8 +226,14 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
     }
   }
 
+  /** Espera el resultado solo si la función puede pausarse. */
+  pausar(info: InfoFuncion, s: string): string { return !info.suspende ? s : info.nativa ? `(yield* $.esperar(${s}))` : `(yield* ${s})`; }
+  operador(o: Operador, a: string, ...b: string[]): string {
+    return this.pausar(o.info, o.metodo ? `${a}.${o.js}(${b.join(", ")})` : `${o.js}(${[a, ...b].join(", ")})`);
+  }
   binario(e: Extract<Expr, { k: "binario" }>): string {
     const a = this.expr(e.izq), b = this.expr(e.der);
+    if (e.propio) return this.operador(e.propio, a, b);
     const ta = e.izq.conv ? undefined : e.izq.tipo!.c, tb = e.der.conv ? undefined : e.der.tipo!.c;
     const iguales = ta !== undefined && ta === tb;
     switch (e.op) {
@@ -250,11 +257,10 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
   llamada(e: Llamada): string {
     const p = e.plan!;
     const args = p.args.map((a) => (a ? this.expr(a) : "undefined"));
-    const pausar = (info: InfoFuncion, s: string) => (!info.suspende ? s : info.nativa ? `(yield* $.esperar(${s}))` : `(yield* ${s})`);
     switch (p.c) {
-      case "funcion": return pausar(p.info, `${this.expr(e.fn)}(${args.join(", ")})`);
-      case "metodo": return pausar(p.info, `${this.expr(p.obj)}.${nombreMetodo(p.nombre)}(${args.join(", ")})`);
-      case "ampliado": return pausar(p.info, `${p.js}(${[this.expr(p.obj), ...args].join(", ")})`);
+      case "funcion": return this.pausar(p.info, `${this.expr(e.fn)}(${args.join(", ")})`);
+      case "metodo": return this.pausar(p.info, `${this.expr(p.obj)}.${nombreMetodo(p.nombre)}(${args.join(", ")})`);
+      case "ampliado": return this.pausar(p.info, `${p.js}(${[this.expr(p.obj), ...args].join(", ")})`);
       case "propio": {
         if (p.ceroDecimal) args.push('$.dec("0")');
         const pausa = p.llama === "desconocida" || p.llama?.suspende;

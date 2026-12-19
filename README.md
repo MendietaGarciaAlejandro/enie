@@ -128,6 +128,19 @@ ampliar<T> Lista<T> {
 }
 mostrar([1, 2].espejo().media())
 
+// Operadores propios: +, -, *, /, % y **, en una estructura o con «ampliar».
+estructura Vector {
+    x: Número
+    y: Número
+    operador +(otro: Vector) { devolver Vector(este.x + otro.x, este.y + otro.y) }
+    operador *(n: Número) { devolver Vector(este.x * n, este.y * n) }
+    operador -() { devolver este * -1 }
+}
+ampliar Número {
+    operador *(v: Vector) { devolver v * este }    // para poder escribir 2 * v
+}
+mostrar(-(Vector(1, 2) + 2 * Vector(3, 4)))
+
 // Según: elige por el caso, y el compilador avisa si falta alguno.
 mostrar(según pago {
     Efectivo => "en efectivo"
