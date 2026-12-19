@@ -70,9 +70,9 @@ async function conectar(puerto: number, tipo?: string) {
     return l.find((x) => !tipo || (x.type === tipo && x.url.endsWith("index.html")))?.webSocketDebuggerUrl;
   }, `conectar con ${tipo ?? "el proceso principal"}`, 60_000);
   const ws = new WebSocket(url), esperas = new Map<number, { bien(d: any): void; mal(e: Error): void }>();
-  let n = 0;
+  let n = 0, parada = "";
   await new Promise((r) => { ws.onopen = r; });
-  ws.onmessage = (m) => { const d = JSON.parse(m.data); esperas.get(d.id)?.bien(d); esperas.delete(d.id); };
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.method === "Debugger.paused") parada = d.params.callFrames.slice(0, 8).map((f: any) => `${f.functionName || "(sin nombre)"}:${f.location.columnNumber}`).join(" < "); esperas.get(d.id)?.bien(d); esperas.delete(d.id); };
   ws.onclose = () => { for (const e of esperas.values()) e.mal(new Error("La app se ha cerrado")); esperas.clear(); };
   const enviar = (method: string, params: object = {}) => new Promise<any>((bien, mal) => {
     if (ws.readyState !== WebSocket.OPEN) return mal(new Error("La app se ha cerrado"));
@@ -81,6 +81,13 @@ async function conectar(puerto: number, tipo?: string) {
   });
   return {
     enviar, cerrar: () => ws.close(),
+    /** Qué está ejecutando. Si no se puede parar, es que espera al sistema, fuera de JavaScript. */
+    async donde(): Promise<string> {
+      enviar("Debugger.enable").catch(() => {}); enviar("Debugger.pause").catch(() => {});
+      for (let i = 0; i < 40 && !parada; i++) await new Promise((r) => setTimeout(r, 50));
+      enviar("Debugger.resume").catch(() => {});
+      return parada || "fuera de JavaScript";
+    },
     async ev(expression: string): Promise<any> {
       const { result: r } = await enviar("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, includeCommandLineAPI: true });
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
@@ -133,12 +140,12 @@ after(() => {
 });
 /** Cada paso continúa donde quedó el anterior; si uno falla, los demás no tendrían sentido. */
 let roto = false;
-const paso = (nombre: string, f: () => Promise<void>) => test(nombre, { timeout: 120_000 }, async (t) => {
+const paso = (nombre: string, f: () => Promise<void>, timeout = 120_000) => test(nombre, { timeout }, async (t) => {
   if (roto) return t.skip("ha fallado un paso anterior");
   roto = true;
   try { await f(); } catch (e) {
     // En GitHub no se puede mirar la ventana: lo que decía ayuda a saber qué ha pasado.
-    const salida = await Promise.race([app?.salida().catch(String), new Promise((r) => setTimeout(r, 5000, "(la página no contesta)"))]);
+    const salida = await Promise.race([app?.salida().catch(String), new Promise((r) => setTimeout(r, 5000))]) ?? `(la página no contesta: ${await app?.pagina.donde()})`;
     t.diagnostic(`En la salida de la app: ${salida || "(nada)"}`);
     throw e;
   }
@@ -251,10 +258,28 @@ paso("habla consigo misma por OSC", async () => {
   const antes = await app.texto(), puerto = await puertoUdpLibre();
   await app.poner(`usar "ñ/osc"\nescuchar_osc(${puerto}) { ruta, valores => mostrar(ruta, valores) }\nen_vivo "a" { osc("/hola", [1, 0.7], puerto: ${puerto})\n esperar(0.5) }`);
   await app.ejecutar();
-  await hasta(async () => (await app.salida()).includes("/hola [1, 0.7]"), "que llegue el mensaje");
+  // Abrir un puerto puede tardar mucho en las máquinas de GitHub con Windows, pero la ventana no se para por eso.
+  let peor = 0;
+  await hasta(async () => {
+    const t = Date.now(), s = await app.salida();
+    peor = Math.max(peor, Date.now() - t);
+    return s.includes("/hola [1, 0.7]");
+  }, "que llegue el mensaje", 100_000);
+  assert.ok(peor < 5000, `la ventana ha estado parada ${peor} ms`);
+  // Al parar, el puerto queda libre; y si lo tiene otro, se explica.
+  await app.parar();
+  const otro = await hasta(() => new Promise<ReturnType<typeof createSocket> | undefined>((r) => {
+    const s = createSocket("udp4");
+    s.on("error", () => { s.close(); r(undefined); });
+    s.bind(puerto, "127.0.0.1", () => r(s));
+  }), "que el puerto quede libre", 60_000);
+  try {
+    await app.ejecutar();
+    await hasta(async () => (await app.salida()).includes(`Otro programa ya está usando el puerto ${puerto}`), "que diga que está ocupado", 60_000);
+  } finally { otro.close(); }
   await app.parar();
   await app.poner(antes);
-});
+}, 240_000);
 
 paso("guarda conservando los saltos de línea del archivo", async () => {
   await hasta(async () => (await app.titulo()).startsWith("● canción.enie"), "que marque los cambios");

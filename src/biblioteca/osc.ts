@@ -2,6 +2,7 @@ import type { Biblioteca } from "../ejecucion/ejecutor.ts";
 import { ErrorEjecucion } from "../ejecucion/errores.ts";
 import { origen } from "../ejecucion/hilos.ts";
 import type { MotorMusical } from "./musica.ts";
+import { crearUdp, type Udp } from "./udp.ts";
 
 /**
  * OSC: mensajes por la red, como los de SuperCollider, TouchOSC o Resolume. Va por UDP, así que
@@ -67,24 +68,7 @@ export function leerOsc(datos: Uint8Array): [ruta: string, valores: Valor[]][] {
   return [[ruta, valores]];
 }
 
-type Emisor = import("node:dgram").Socket;
-
-export function crearOsc(motor: () => MotorMusical): Biblioteca {
-  const emisores = new Map<boolean, Emisor>();
-  const dgram = () => process.getBuiltinModule("node:dgram");
-  /** Para hablar con este equipo, el socket se abre solo en él: abierto a la red, Windows pondría en marcha su cortafuegos. */
-  const emisor = (equipo: string): Emisor => {
-    const local = /^(localhost$|127\.)/i.test(equipo);
-    let s = emisores.get(local);
-    if (!s) {
-      emisores.set(local, s = dgram().createSocket("udp4"));
-      // Si nadie escucha no pasa nada: en UDP es lo normal.
-      s.on("error", () => {});
-      s.bind(0, local ? "127.0.0.1" : undefined);
-      s.unref();
-    }
-    return s;
-  };
+export function crearOsc(motor: () => MotorMusical, udp: Udp = crearUdp()): Biblioteca {
   const puertoValido = (n: number) => { if (!(Number.isInteger(n) && n >= 1 && n <= 65535)) throw new ErrorEjecucion("El puerto tiene que ser un número entero entre 1 y 65535"); };
   return {
     firmas: `
@@ -103,18 +87,14 @@ función escuchar_osc(puerto: Número, red: Lógico = falso, bloque: (Texto, Lis
           const raro = valores.find((x) => x !== null && !["number", "string", "boolean"].includes(typeof x));
           if (raro !== undefined) throw new ErrorEjecucion("Por OSC solo se pueden mandar números, textos, lógicos y nulos");
           const datos = escribirOsc(ruta, valores as Valor[]), espera = (m.segundos(m.pulso()) - m.salida.ahora()) * 1000;
-          setTimeout(() => emisor(equipo).send(datos, puerto, equipo, () => {}), Math.max(0, espera));
+          setTimeout(() => udp.enviar(datos, puerto, equipo), Math.max(0, espera));
           return null;
         },
         escuchar_osc(puerto: number, red = false, bloque: unknown) {
           puertoValido(puerto);
-          m.escuchar(`osc ${puerto}${red ? " red" : ""}`, bloque, (lanzar, fallar) => {
-            const s = dgram().createSocket("udp4");
-            s.on("message", (d) => { let todos: [string, Valor[]][] = []; try { todos = leerOsc(d); } catch { /* un paquete roto */ } for (const x of todos) lanzar(...x); });
-            s.on("error", (e: NodeJS.ErrnoException) => fallar(new ErrorEjecucion(e.code === "EADDRINUSE" ? `Otro programa ya está usando el puerto ${puerto}` : `No se puede escuchar en el puerto ${puerto}: ${e.message}`)));
-            s.bind(puerto, red ? undefined : "127.0.0.1");
-            return () => { try { s.close(); } catch { /* ya estaba cerrado */ } };
-          });
+          m.escuchar(`osc ${puerto}${red ? " red" : ""}`, bloque, (lanzar, fallar) => udp.escuchar(puerto, red,
+            (d) => { let todos: [string, Valor[]][] = []; try { todos = leerOsc(d); } catch { /* un paquete roto */ } for (const x of todos) lanzar(...x); },
+            (e) => fallar(new ErrorEjecucion(e.code === "EADDRINUSE" ? `Otro programa ya está usando el puerto ${puerto}` : `No se puede escuchar en el puerto ${puerto}: ${e.message}`))));
           return null;
         },
       };

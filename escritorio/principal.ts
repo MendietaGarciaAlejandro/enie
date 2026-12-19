@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell, utilityProcess, type MenuItemConstructorOptions } from "electron";
 import type { MenuPropio } from "./biblioteca.ts";
 
 /** Proceso principal: la ventana, los menús y los diálogos. Los programas de Ñ corren en pantalla.ts. */
@@ -69,6 +69,14 @@ ipcMain.handle("inicio", () => { const p = pendiente; pendiente = undefined; ret
 ipcMain.on("estado", (_, cambios: boolean, enArchivo: boolean) => {
   sucio = cambios && enArchivo;
   ventana?.setDocumentEdited(cambios);
+});
+let red: Electron.UtilityProcess | undefined;
+ipcMain.on("red", (e) => {
+  if (!red) {
+    const p = red = utilityProcess.fork(resolve(__dirname, "red.cjs"), [], { serviceName: "Red de Ñ en vivo" });
+    p.on("exit", () => { if (red === p) red = undefined; });
+  }
+  red.postMessage(null, [e.ports[0]]);
 });
 ipcMain.on("cerrar-ya", () => { sucio = false; ventana?.close(); });
 ipcMain.handle("elegir-abrir", async () => {

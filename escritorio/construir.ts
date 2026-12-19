@@ -50,6 +50,7 @@ function interfaz(): string {
 const comun = { bundle: true, minify: true, platform: "node", external: ["electron"], charset: "utf8", target: "es2024" } satisfies BuildOptions;
 await Promise.all([
   build({ ...comun, entryPoints: [`${raiz}escritorio/principal.ts`], outfile: `${salida}principal.cjs`, format: "cjs" }),
+  build({ ...comun, entryPoints: [`${raiz}escritorio/red.ts`], outfile: `${salida}red.cjs`, format: "cjs" }),
   build({
     ...comun, outfile: `${salida}pantalla.js`, format: "iife",
     stdin: { contents: `import { abrirVentana } from "./pantalla.ts";\nabrirVentana(${interfaz()});`, resolveDir: `${raiz}escritorio`, loader: "js" },
