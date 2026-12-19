@@ -369,7 +369,8 @@ export class Comprobador {
       if (fn.retorno || !fn.cuerpo) info.retorno = this.tipo(fn.retorno, NADA);
     });
     info.suspende = !!fn.suspende;
-    info.espera = info.suspende;
+    // Una base de datos en un archivo contesta en el acto, y una en un servidor, no: solo se sabe al ejecutar.
+    info.espera = info.suspende && !(this.nativo && this.modulo === "ñ/datos");
     if (fn.cuerpo && produce(fn.cuerpo)) {
       info.produce = true;
       info.dentro = new Set();

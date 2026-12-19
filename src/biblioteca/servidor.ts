@@ -25,9 +25,9 @@ export const datos: Biblioteca = {
   firmas: `
 estructura Conexión {
   /* Devuelve las filas */
-  función consultar(consulta: SQL): Lista<Cualquiera>
+  suspende función consultar(consulta: SQL): Lista<Cualquiera>
   /* Cambia datos y devuelve cuántas filas */
-  función ejecutar(consulta: SQL): Número
+  suspende función ejecutar(consulta: SQL): Número
   /* O se guardan todos los cambios del bloque, o ninguno */
   suspende función transacción(bloque: () => Nada)
   /* Cierra la base de datos */

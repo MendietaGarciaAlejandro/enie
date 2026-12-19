@@ -122,3 +122,24 @@ test("dentro de un según, «sino =>» no es del «si» de la rama anterior", as
 }`;
   assert.deepEqual([await correr(f(1)), await correr(f(2)), await correr(f(3))], [["uno"], ["dos"], ["otro"]]);
 });
+
+// ── Una base de datos puede hacer esperar, pero la de un archivo contesta en el acto ──
+
+const BD = `usar "ñ/datos"
+constante bd = abrir(":memoria:")
+bd.ejecutar("CREATE TABLE t (n INTEGER)")
+para i en 1..3 { bd.ejecutar("INSERT INTO t VALUES ({i})") }
+`;
+da("consultar dentro de una secuencia, de una función corta y de un valor", `${BD}función cuántos(menores: Número): Número { devolver bd.consultar("SELECT COUNT(*) AS c FROM t WHERE n < {menores}")[0].c }
+función todos() { para f en bd.consultar("SELECT n FROM t") { producir f.n } }
+mostrar([2, 4].mapear(cuántos), todos().a_lista(), (1..3).secuencia().mapear(x => cuántos(x)).a_lista())
+mostrar([3, 1].ordenada(x => cuántos(x)), si cuántos(9) == 3 entonces "bien" sino "mal")`, ["[1, 3] [1, 2, 3] [0, 1, 2]", "[1, 3] bien"]);
+da("una transacción a medias no deja pasar a nadie por en medio", `usar "ñ/tiempo"
+${BD}función apuntar(n: Número) { bd.transacción {
+  bd.ejecutar("INSERT INTO t VALUES ({n})")
+  bd.ejecutar("INSERT INTO t VALUES ({n + 1})")
+} }
+hilo { apuntar(10) }
+hilo { apuntar(20) }
+dormir(0.02)
+mostrar(bd.consultar("SELECT n FROM t WHERE n > 5").mapear(f => f.n))`, ["[10, 11, 20, 21]"]);
