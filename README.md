@@ -608,3 +608,13 @@ escritorio       lo que la app necesita del sistema: principal.ts (ventana, men�
 ```
 
 Las funciones que pueden pausarse se traducen a generadores; las demás, a funciones normales, que son más rápidas.
+
+## Licencia
+
+Copyright (C) 2026 Proyecto Ñ.
+
+Ñ es software libre: se puede usar, estudiar, cambiar y compartir con la [GNU AGPL, versión 3](LICENSE). Se ofrece sin ninguna garantía.
+
+- Quien distribuya Ñ o una versión modificada tiene que dar también su código con esta licencia. Quien ofrezca una versión modificada por internet, también.
+- `enie compilar` y `enie web` ponen dentro de lo que crean una parte de Ñ. Si lo distribuyes, a ese programa le afecta la licencia.
+- La música que hagas con Ñ en vivo es tuya.

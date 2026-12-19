@@ -3,6 +3,7 @@
   "displayName": "Ñ",
   "description": "Colores, errores, sugerencias y formato para Ñ, el lenguaje de programación en español",
   "version": "0.1.0",
+  "license": "AGPL-3.0-only",
   "publisher": "enie",
   "private": true,
   "type": "module",

@@ -93,7 +93,7 @@ Es la prioridad actual. Tan completa como Sonic Pi y Strudel, con las dos formas
 
 **Hecho cuando** una pieza real de Sonic Pi y otra de Strudel se pueden reescribir en Ñ sin perder nada.
 
-De los dos proyectos se toman ideas, no código: Strudel usa la licencia AGPL, que obligaría a Ñ a usarla también.
+De los dos proyectos se toman ideas, no código.
 
 ## Fase 3: el resto de bibliotecas
 
@@ -119,7 +119,7 @@ De los dos proyectos se toman ideas, no código: Strudel usa la licencia AGPL, q
 - [x] Pruebas automáticas en GitHub con cada cambio, en Windows, Mac y Linux
 - [x] Pruebas de la app de escritorio dentro del proyecto
 - [ ] Crear allí las apps de los tres sistemas y publicarlas en *Releases*
-- [ ] Elegir una licencia antes de hacer público el repositorio
+- [x] Licencia: GNU AGPL 3.0
 
 ### Android
 - [ ] Llevar la versión web a Android con Capacitor

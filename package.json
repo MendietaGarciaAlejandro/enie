@@ -35,6 +35,7 @@
   },
   "main": "construido/principal.cjs",
   "author": "Proyecto Ñ",
+  "license": "AGPL-3.0-only",
   "build": {
     "appId": "es.enie.envivo",
     "productName": "Ñ en vivo",
@@ -45,6 +46,7 @@
     },
     "files": [
       "construido/**",
+      "LICENSE",
       "!node_modules/**"
     ],
     "icon": "escritorio/icono.png",
