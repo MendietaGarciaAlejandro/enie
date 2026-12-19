@@ -13,7 +13,7 @@ en_vivo "batería" {
 }
 ```
 
-Lo hecho y lo que viene está en la [hoja de ruta](HOJA_DE_RUTA.md).
+Todo el lenguaje está en la [referencia](REFERENCIA.md). Lo hecho y lo que viene, en la [hoja de ruta](HOJA_DE_RUTA.md).
 
 ## Empezar
 

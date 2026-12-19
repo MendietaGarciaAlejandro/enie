@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { FECHAS } from "../src/biblioteca/fechas.ts";
+import { EFECTOS_DISPONIBLES, MUESTRAS, SINTES } from "../src/biblioteca/musica.ts";
+import { FIRMAS_GLOBALES, FIRMAS_METODOS } from "../src/nucleo/firmas.ts";
+import { formatear } from "../src/nucleo/formateador.ts";
+import { CLAVES, sinTildes } from "../src/nucleo/lexico.ts";
+import { BIBLIOTECAS } from "../src/terminal.ts";
+import { correr, errores, probar } from "./ayuda.ts";
+
+/** Lo que dice la documentación tiene que ser verdad, y no puede faltar nada. */
+
+const leer = (f: string) => readFileSync(join(import.meta.dirname, "..", f), "utf8").replaceAll("\r\n", "\n");
+const doc = leer("REFERENCIA.md"), guia = leer("README.md");
+
+// ── Los ejemplos ───────────────────────────────────────────────
+
+const bloques = [...doc.matchAll(/^```enie\n([\s\S]*?)^```$/gm)].map((m) => ({ codigo: m[1], linea: doc.slice(0, m.index).split("\n").length + 1 }));
+for (const { codigo, linea } of bloques) {
+  test(`referencia, línea ${linea}`, async () => {
+    assert.equal(formatear(codigo), codigo, "no está en orden");
+    const mal = codigo.split("\n").findIndex((l) => l.includes("// ✗ "));
+    if (mal >= 0) {
+      const es = errores(codigo);
+      assert.equal(es.length, 1, es.join("\n"));
+      assert.ok(es[0].startsWith(`${mal + 1}: ${codigo.split("\n")[mal].split("// ✗ ")[1]}`), es[0]);
+      return;
+    }
+    const espera = [...codigo.matchAll(/\/\/ → (.*)$/gm)].map((m) => m[1]);
+    if (codigo.includes('"ñ/pruebas"')) { assert.deepEqual((await probar(codigo)).map((s) => s[0]), ["✓"]); return; }
+    assert.deepEqual((await correr(codigo)).join("\n").split("\n"), espera);
+  });
+}
+test("la referencia tiene ejemplos", () => assert.ok(bloques.length > 30, String(bloques.length)));
+
+// ── Lo que se documenta ────────────────────────────────────────
+
+const nombres = (firmas: string) => [...firmas.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?:función|constante|estructura) ([\p{L}_][\p{L}\p{N}_]*)/gu)].map((m) => m[1]);
+/** Los nombres que aparecen como código en una sección, sin tildes. */
+function enSeccion(titulo: string): Set<string> {
+  const desde = doc.search(new RegExp(`^#{2,3} ${titulo}$`, "m"));
+  assert.ok(desde >= 0, `no hay sección ${titulo}`);
+  const nivel = /^#+/.exec(doc.slice(desde))![0].length;
+  const hasta = doc.slice(desde + 5).search(new RegExp(`^#{2,${nivel}} `, "m"));
+  const texto = hasta < 0 ? doc.slice(desde) : doc.slice(desde, desde + 5 + hasta);
+  return new Set([...texto.matchAll(/`[^`\n]+`/g)].flatMap((m) => m[0].match(/[\p{L}_][\p{L}\p{N}_]*/gu) ?? []).map(sinTildes));
+}
+const completa = (titulo: string, hacenFalta: string[]) => test(`la sección ${titulo} está completa`, () => {
+  const hay = enSeccion(titulo);
+  assert.deepEqual(hacenFalta.map(sinTildes).filter((n) => !hay.has(n)), []);
+});
+
+const TITULOS: Record<string, string> = { texto: "Texto", numero: "Número", decimal: "Decimal", lista: "Lista", mapa: "Mapa", secuencia: "Secuencia" };
+for (const [tipo, firmas] of Object.entries(FIRMAS_METODOS)) completa(TITULOS[tipo], nombres(firmas));
+completa("Bibliotecas", nombres(FIRMAS_GLOBALES).filter((n) => n !== "Error"));
+for (const [modulo, b] of Object.entries(BIBLIOTECAS)) {
+  const titulo = modulo.replace("matematicas", "matemáticas").replace("musica", "música");
+  completa(titulo, nombres(b.firmas).filter((n) => !/^(Do|Re|Mi|Fa|Sol|La|Si)\d/.test(n) && !MUESTRAS.includes(n) && n !== "Conexion"));
+}
+// De ñ/fechas, lo exportado y los métodos de sus estructuras, que van con una sangría.
+completa("ñ/fechas", [...FECHAS.matchAll(/^(?:exportar (?:función|estructura)| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]).filter((n) => n !== "a_texto"));
+
+test("están todas las palabras del lenguaje", () => {
+  const lista = doc.slice(doc.indexOf("No pueden ser nombres de variables ni de funciones:")).split("\n")[2];
+  assert.deepEqual([...lista.matchAll(/`([^`]+)`/g)].map((m) => sinTildes(m[1])).sort(), [...CLAVES].sort());
+});
+test("la guía nombra todos los sintetizadores, percusiones y efectos", () => {
+  const todo = sinTildes(guia);
+  for (const n of [...SINTES, ...MUESTRAS, ...Object.keys(EFECTOS_DISPONIBLES)]) assert.ok(todo.includes(`\`${n}\``), n);
+});
+test("los enlaces internos existen", () => {
+  const anclas = new Set([...doc.matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replaceAll(" ", "-")));
+  for (const [, a] of doc.matchAll(/\]\(#([^)]+)\)/g)) assert.ok(anclas.has(a), a);
+});

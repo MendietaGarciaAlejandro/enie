@@ -18,6 +18,7 @@ Las fases van en orden de prioridad y no llevan fechas. Cada una termina cuando 
 
 ### Bibliotecas
 - [x] `ñ/musica`, `ñ/matematicas`, `ñ/tiempo`, `ñ/archivos`
+- [x] `ñ/fechas`, la primera escrita en Ñ, y `ñ/pruebas`
 - [x] `ñ/datos`: SQLite con transacciones y consultas protegidas contra inyección
 
 ### Ñ en vivo
@@ -27,7 +28,7 @@ Las fases van en orden de prioridad y no llevan fechas. Cada una termina cuando 
 - [x] Windows en tres formatos: instalador, portable y un solo `.exe`
 
 ### Proyecto
-- [x] 71 pruebas automáticas del lenguaje, la música y los ejemplos
+- [x] Pruebas automáticas del lenguaje, la música, la app y todos los ejemplos de la referencia
 - [x] Guía del lenguaje en el [README](README.md)
 
 ## Por comprobar
@@ -41,7 +42,7 @@ Está hecho o configurado, pero nadie lo ha probado todavía:
 
 ## Fase 1: el lenguaje
 
-Es la prioridad actual. Las bibliotecas se apoyan en él, así que va primero.
+Las bibliotecas se apoyan en él, así que va primero. Todo lo previsto está hecho; lo que falte irá saliendo al escribir la biblioteca de música.
 
 ### Tipos
 - [x] Enumeraciones con datos y `según` para elegir entre casos
@@ -59,13 +60,13 @@ Es la prioridad actual. Las bibliotecas se apoyan en él, así que va primero.
 - [x] Pruebas escritas en Ñ
 - [x] Formateador de código
 - [x] Extensión de VS Code: colores, errores y autocompletado
-- [ ] Referencia completa del lenguaje
+- [x] [Referencia](REFERENCIA.md) completa del lenguaje
 
 **Hecho cuando** una biblioteca grande, como la de música, se puede escribir entera en Ñ.
 
 ## Fase 2: la biblioteca de música
 
-Tan completa como Sonic Pi y Strudel, con las dos formas de hacer música: bucles paso a paso y patrones que se transforman.
+Es la prioridad actual. Tan completa como Sonic Pi y Strudel, con las dos formas de hacer música: bucles paso a paso y patrones que se transforman.
 
 ### Lo que hace grande a Sonic Pi
 - [ ] Muchos más sintetizadores y efectos, con todos sus parámetros

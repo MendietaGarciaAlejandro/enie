@@ -28,8 +28,9 @@ export function preparar(fuente: string, libs = base, otros: Record<string, stri
 export async function correr(fuente: string, otros?: Record<string, string>, vigilar?: boolean): Promise<string[]> {
   const p = preparar(fuente, base, otros, vigilar), sale: string[] = [];
   const anotar = (e: unknown) => { const l = localizar(e, p); sale.push(`! ${l.linea}: ${l.mensaje}`); };
-  const $ = crearRuntime({ escribir: (l) => sale.push(l), fallar: anotar });
-  try { await new Hilo(ejecutarModulos($, cargar(p), base, { js: globalThis })).iniciar().fin; } catch (e) { anotar(e); }
+  const $ = crearRuntime({ escribir: (l) => sale.push(l), fallar: anotar }), externos: Record<string, unknown> = { js: globalThis };
+  for (const x of p.externos) if (x !== "js") externos[x] = await import(x.slice(3));
+  try { await new Hilo(ejecutarModulos($, cargar(p), base, externos)).iniciar().fin; } catch (e) { anotar(e); }
   return sale;
 }
 

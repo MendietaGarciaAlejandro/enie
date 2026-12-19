@@ -1,0 +1,891 @@
+# Referencia de Ñ
+
+Todo lo que tiene el lenguaje. Para empezar es mejor el [README](README.md).
+
+En los ejemplos, `// →` indica lo que escribe esa línea y `// ✗`, el error que da el compilador. Las pruebas del proyecto ejecutan todos los ejemplos y comprueban que es cierto.
+
+- [Lo básico](#lo-básico): [valores](#valores-y-tipos), [variables](#variables), [operadores](#operadores), [textos](#textos), [nulos](#nulos)
+- [Control](#control): [condiciones](#condiciones), [según](#según), [bucles](#bucles), [errores](#errores)
+- [Funciones](#funciones): [parámetros](#parámetros), [como valores](#funciones-como-valores), [bloques](#bloques), [pausas](#pausas)
+- [Colecciones](#colecciones): [listas](#listas), [mapas](#mapas), [tuplas](#tuplas), [secuencias](#secuencias), [separar valores](#separar-valores)
+- [Tipos propios](#tipos-propios): [estructuras](#estructuras), [interfaces](#interfaces), [enumeraciones](#enumeraciones), [genéricos](#genéricos), [ampliar](#ampliar), [operadores propios](#operadores-propios)
+- [Módulos](#módulos): [archivos](#archivos-propios), [JavaScript](#javascript), [Cualquiera](#cualquiera)
+- [Métodos de los tipos](#métodos-de-los-tipos)
+- [Bibliotecas](#bibliotecas)
+- [Palabras del lenguaje](#palabras-del-lenguaje)
+
+## Lo básico
+
+Un programa es un archivo `.enie`. Se ejecuta de arriba abajo, con una instrucción por línea. Para poner dos en la misma, se separan con `;`.
+
+```enie
+// Un comentario hasta el final de la línea.
+/* Un comentario
+   de varias líneas. */
+mostrar("Hola"); mostrar("Ñ") // → Hola
+// → Ñ
+```
+
+Una expresión puede seguir en la línea siguiente si está entre paréntesis, corchetes o llaves, si la línea acaba en un operador o si la siguiente empieza por un punto.
+
+**Nombres.** Pueden llevar cualquier letra, números y `_`, pero no empezar por un número. Las tildes no los distinguen: `número` y `numero` son el mismo nombre. La ñ sí: `año` y `ano` son distintos. Las mayúsculas también cuentan.
+
+```enie
+constante número = 3
+mostrar(numero) // → 3
+```
+
+### Valores y tipos
+
+| Tipo | Ejemplos | Qué es |
+|---|---|---|
+| `Número` | `42`, `3.14`, `1_000_000`, `2e3` | Entero o con decimales |
+| `Decimal` | `constante p: Decimal = 0.1` | Decimal exacto, para dinero |
+| `Texto` | `"Hola"` | |
+| `Lógico` | `verdadero`, `falso` | |
+| `Lista<T>` | `[1, 2, 3]` | Varios valores en orden |
+| `Mapa<T>` | `{ Ana: 31 }` | Valores con una clave de texto |
+| `(A, B)` | `(1, "uno")` | Tupla: valores que van juntos |
+| `Secuencia<T>` | | Valores que se calculan al recorrerlos |
+| `(A) => B` | `x => x + 1` | Función |
+| `T?` | `nulo` | Un `T` o nada |
+| `Cualquiera` | | Sin comprobar hasta ejecutar |
+| `Nada` | | Lo que devuelve una función que no devuelve nada |
+
+Los tipos se deducen. Se pueden escribir con `:` detrás del nombre.
+
+Para convertir un valor se usa el nombre del tipo como función. Si no se puede, falla.
+
+```enie
+mostrar(Número("12") + 1, Texto(5) + "!", Decimal("1.10") + 1) // → 13 5! 2.10
+mostrar(Lógico("verdadero")) // → verdadero
+```
+
+**`Número` o `Decimal`.** `Número` es rápido, pero no puede representar 0,1 con exactitud. `Decimal` sí, y por eso es el tipo para dinero. No se mezclan sin convertir, salvo que el número esté escrito en el código.
+
+```enie
+mostrar(0.1 + 0.2) // → 0.30000000000000004
+constante precio: Decimal = 0.1
+mostrar(precio + 0.2) // → 0.3
+constante unidades = 3
+mostrar(precio * Decimal(unidades)) // → 0.3
+```
+
+```enie
+constante precio: Decimal = 0.1
+constante unidades = 3
+mostrar(precio * unidades) // ✗ No se puede multiplicar Decimal y Número
+```
+
+### Variables
+
+```enie
+variable puntos = 0         // se puede cambiar
+constante NOMBRE = "Ñ"      // no se puede cambiar
+constante media: Número = 7.5
+puntos += 10                // también -=, *= y /=
+mostrar(puntos, NOMBRE, media) // → 10 Ñ 7.5
+```
+
+Una variable existe desde su línea hasta el final del bloque `{ }` en que se crea. Dentro de otro bloque se puede crear una con el mismo nombre, que tapa a la de fuera.
+
+Una constante no puede pasar a ser otro valor, pero si es una lista o una estructura, su contenido sí puede cambiar.
+
+### Operadores
+
+De los que se aplican antes a los que se aplican después:
+
+| Operadores | Qué hacen |
+|---|---|
+| `f(x)` `a.b` `a[i]` | Llamar, leer un campo, leer una posición |
+| `**` | Elevar. `2 ** 3 ** 2` es `2 ** 9` |
+| `-x` | Cambiar el signo. `-2 ** 2` es `-4` |
+| `*` `/` `%` | Multiplicar, dividir, resto |
+| `+` `-` | Sumar y restar. `+` también junta textos y listas |
+| `..` `..<` | Rango con el final incluido o sin él |
+| `??` | El primero o, si es nulo, el segundo |
+| `<` `>` `<=` `>=` | Comparar números, `Decimal`, textos o estructuras con `operador <` |
+| `==` `!=` | Igual o distinto, por contenido |
+| `no` | Lo contrario |
+| `y` | Las dos cosas. Si la primera es falsa, no mira la segunda |
+| `o` | Alguna de las dos. Si la primera es cierta, no mira la segunda |
+
+```enie
+mostrar(7 / 2, 7 % 2, 2 ** 10) // → 3.5 1 1024
+mostrar([1, 2] + [3], [1, 2] == [1, 2]) // → [1, 2, 3] verdadero
+mostrar(1 < 2 y no (3 < 2)) // → verdadero
+mostrar("ñu" < "oso") // → verdadero
+```
+
+Dividir entre cero es un error. `y` y `o` también pueden ser nombres de variables: Ñ los distingue por el sitio.
+
+### Textos
+
+Van entre comillas dobles. Entre llaves se puede poner cualquier expresión.
+
+```enie
+constante nombre = "Ana"
+mostrar("Hola, {nombre}. 2 + 2 son {2 + 2}.") // → Hola, Ana. 2 + 2 son 4.
+mostrar("Comillas \" y llaves \{ \}") // → Comillas " y llaves { }
+mostrar("""Con tres comillas
+caben varias líneas y "comillas".""") // → Con tres comillas
+// → caben varias líneas y "comillas".
+```
+
+| Se escribe | Es |
+|---|---|
+| `\n` | Salto de línea |
+| `\t` | Tabulador |
+| `\"` `\\` `\{` `\}` | El propio carácter |
+
+Los textos no se modifican: sus [métodos](#texto) devuelven otro nuevo. `texto[0]` es la primera letra.
+
+### Nulos
+
+`nulo` significa que no hay valor. Solo lo admite un tipo con `?`, y hay que comprobarlo antes de usarlo.
+
+```enie
+función largo(t: Texto?): Número {
+    si t == nulo { devolver 0 }
+    devolver t.longitud()    // aquí ya se sabe que no es nulo
+}
+mostrar(largo(nulo), largo("hola")) // → 0 4
+
+constante edades: Mapa<Número> = { Ana: 31 }
+mostrar(edades.obtener("Luis") ?? 18) // → 18
+```
+
+```enie
+función largo(t: Texto?): Número { devolver t.longitud() } // ✗ Esto puede ser nulo
+```
+
+## Control
+
+### Condiciones
+
+```enie
+constante nota_final = 7
+si nota_final >= 9 {
+    mostrar("Sobresaliente")
+} sino si nota_final >= 5 {
+    mostrar("Aprobado") // → Aprobado
+} sino {
+    mostrar("Suspenso")
+}
+
+// Como valor
+mostrar(si nota_final >= 5 entonces "bien" sino "mal") // → bien
+```
+
+La condición tiene que ser `Lógico`. No vale un número ni una lista: hay que compararlos.
+
+### Según
+
+Elige el primer caso que sirva. Puede ser una instrucción o un valor.
+
+```enie
+función describir(n: Número): Texto {
+    devolver según n {
+        0 => "cero"
+        1, 2, 3 => "pocos"
+        4..<10 => "una cifra"
+        _ si n < 0 => "negativo"
+        sino => "muchos"
+    }
+}
+mostrar(describir(2), describir(7), describir(-5), describir(80)) // → pocos una cifra negativo muchos
+```
+
+A la izquierda de `=>` puede ir:
+
+| Caso | Sirve cuando |
+|---|---|
+| `5`, `"a"`, `verdadero`, `nulo` | Es igual |
+| `1..5`, `1..<5` | Está en el rango |
+| `MÁXIMO` | Es igual a esa constante |
+| `Pagada` | Es ese caso de una [enumeración](#enumeraciones) |
+| `Tarjeta(número, _)` | Es ese caso, y da nombre a sus datos. `_` los ignora |
+| `Círculo(radio)` | Es esa estructura, si el valor es de una [interfaz](#interfaces) |
+| `a, b` | Sirve alguno de los dos |
+| `caso si condición` | Sirve el caso y además se cumple la condición |
+| `_ si condición` | Se cumple la condición |
+| `sino` | No ha servido ninguno. Siempre va al final |
+
+Con una enumeración tienen que estar todos los casos, o un `sino`.
+
+### Bucles
+
+```enie
+para i en 1..3 { mostrar(i) } // → 1
+// → 2
+// → 3
+para fruta en ["pera", "kiwi"] { mostrar(fruta) } // → pera
+// → kiwi
+para i, fruta en ["pera", "kiwi"] { mostrar(i, fruta) } // → 0 pera
+// → 1 kiwi
+para clave, valor en { a: 1 } { mostrar(clave, valor) } // → a 1
+repetir 2 veces { mostrar("eco") } // → eco
+// → eco
+
+variable n = 10
+mientras n > 0 {
+    n -= 3
+    si n == 4 { continuar }    // pasa a la siguiente vuelta
+    si n < 2 { romper }        // sale del bucle
+}
+mostrar(n) // → 1
+```
+
+`para` recorre rangos, listas, textos, mapas y secuencias. Con dos nombres, el primero es la posición o la clave.
+
+### Errores
+
+`lanzar` detiene lo que se está haciendo. `capturar` lo recoge y `finalmente` se ejecuta siempre.
+
+```enie
+función retirar(saldo: Número, cantidad: Número): Número {
+    si cantidad > saldo { lanzar "No hay saldo: faltan {cantidad - saldo}" }
+    devolver saldo - cantidad
+}
+intentar {
+    mostrar(retirar(10, 4)) // → 6
+    mostrar(retirar(10, 25))
+} capturar e {
+    mostrar(e.mensaje) // → No hay saldo: faltan 15
+} finalmente {
+    mostrar("Fin") // → Fin
+}
+```
+
+El error capturado es una estructura `Error`, con un campo `mensaje`. `lanzar e` lo vuelve a lanzar. También se capturan los errores del propio Ñ, como una posición que no existe.
+
+## Funciones
+
+```enie
+función área(ancho: Número, alto: Número): Número {
+    devolver ancho * alto
+}
+función saludar(nombre: Texto) { mostrar("Hola, {nombre}") }
+
+mostrar(área(2, 3)) // → 6
+saludar("Íñigo") // → Hola, Íñigo
+```
+
+El tipo que devuelve se deduce si no se escribe. Las funciones se pueden usar antes de la línea en que se definen.
+
+### Parámetros
+
+```enie
+función crear(nombre: Texto, edad: Número = 18, activo: Lógico = verdadero): Texto {
+    devolver "{nombre}, {edad}, {activo}"
+}
+mostrar(crear("Ana")) // → Ana, 18, verdadero
+mostrar(crear("Luis", activo: falso)) // → Luis, 18, falso
+```
+
+Un parámetro sin tipo es de tipo `Cualquiera`.
+
+### Funciones como valores
+
+```enie
+constante doble = (x: Número) => x * 2
+constante despedir = (nombre: Texto) => {
+    constante texto = "Adiós, {nombre}"
+    devolver texto
+}
+función aplicar(x: Número, f: (Número) => Número): Número { devolver f(x) }
+
+mostrar(doble(4), despedir("Ana"), aplicar(5, doble), aplicar(5, x => x - 1)) // → 8 Adiós, Ana 10 4
+```
+
+Al pasar una función, sus parámetros no necesitan tipo: se deduce. También se puede escribir `función(x: Número) { … }` sin nombre.
+
+### Bloques
+
+Si el último parámetro es una función sin parámetros, se puede pasar como un bloque detrás de la llamada. Con un solo texto delante, sobran los paréntesis.
+
+```enie
+función con_título(título: Texto, bloque: () => Nada) {
+    mostrar("== {título} ==")
+    bloque()
+}
+con_título("Uno") { mostrar("a") } // → == Uno ==
+// → a
+con_título "Dos" { mostrar("b") } // → == Dos ==
+// → b
+```
+
+Así están hechos `en_vivo`, `con_efecto`, `prueba` o `hilo`: no son palabras del lenguaje.
+
+### Pausas
+
+Algunas funciones esperan: `dormir`, `esperar`, o una promesa de JavaScript. No hay que escribir nada especial: Ñ deduce qué funciones se pausan, y mientras tanto otros hilos pueden avanzar.
+
+```enie
+usar "ñ/tiempo"
+
+función lento(x: Número): Número {
+    dormir(0.01)
+    devolver x * 2
+}
+hilo { mostrar("otro hilo") } // → otro hilo
+mostrar([1, 2].mapear(lento)) // → [2, 4]
+```
+
+Nunca se ejecutan dos hilos a la vez: uno solo cede el paso cuando espera.
+
+No pueden esperar los valores por defecto, las funciones que usan `producir`, `a_texto`, `desde` ni `operador <`.
+
+## Colecciones
+
+### Listas
+
+Se cuentan desde 0. Leer o escribir una posición que no existe es un error.
+
+```enie
+constante l = [3, 1, 2]
+l[0] = 10
+l.agregar(5)
+mostrar(l, l[1], l.longitud()) // → [10, 1, 2, 5] 1 4
+mostrar(l.filtrar(x => x > 1).mapear(x => x * 2).sumar()) // → 34
+
+constante vacía: Lista<Texto> = []    // una lista vacía necesita su tipo
+mostrar(vacía.está_vacía()) // → verdadero
+```
+
+Dos variables pueden ser la misma lista: lo que se cambia en una se ve en la otra. Los métodos que transforman (`mapear`, `ordenada`, `parte`…) devuelven una nueva.
+
+### Mapas
+
+Las claves son textos. Si no llevan espacios ni signos, pueden ir sin comillas.
+
+```enie
+constante m: Mapa<Número> = { uno: 1, "dos palabras": 2 }
+m["tres"] = 3
+mostrar(m["uno"], m.obtener("cien"), m.tiene("tres")) // → 1 nulo verdadero
+m.quitar("uno")
+mostrar(m) // → { "dos palabras": 2, tres: 3 }
+```
+
+`m["clave"]` falla si no existe; `m.obtener("clave")` devuelve `nulo`.
+
+### Tuplas
+
+Dos o más valores que van juntos y no cambian. Cada uno puede ser de un tipo.
+
+```enie
+función extremos(l: Lista<Número>): (Número, Número) {
+    constante o = l.ordenada(x => x)
+    devolver (o[0], o[o.longitud() - 1])
+}
+constante t = extremos([4, 9, 2])
+mostrar(t, t[1]) // → (2, 9) 9
+```
+
+Si una función recibe una tupla, al pasarla se puede escribir con un nombre para cada parte:
+
+```enie
+constante pasos = [("Do", 1), ("Mi", 2)]
+mostrar(pasos.mapear((nota, dura) => "{nota} {dura}")) // → ["Do 1", "Mi 2"]
+```
+
+### Secuencias
+
+Una función con `producir` devuelve una `Secuencia`. Sus valores se calculan al recorrerla, uno a uno, así que puede ser infinita.
+
+```enie
+función contar(desde: Número): Secuencia<Número> {
+    variable n = desde
+    mientras verdadero {
+        producir n
+        n += 1
+    }
+}
+mostrar(contar(5).tomar(3).a_lista()) // → [5, 6, 7]
+mostrar(contar(1).filtrar(n => n % 7 == 0).primero()) // → 7
+
+constante siguiente = contar(1).lector()
+mostrar(siguiente(), siguiente()) // → 1 2
+```
+
+Cada vez que se recorre, empieza desde el principio. `devolver`, sin valor, la termina. Una lista vale donde se pide una secuencia.
+
+### Separar valores
+
+```enie
+estructura Punto { x: Número, y: Número }
+
+constante (a, b) = (1, 2)
+constante [primero, ...resto] = [1, 2, 3]
+constante { x, y: altura } = Punto(5, 6)
+constante (c, [d, _]) = ("c", ["d", "e"])
+mostrar(a, b, primero, resto, x, altura, c, d) // → 1 2 1 [2, 3] 5 6 c d
+
+para (nombre, edad) en [("Ana", 31)] { mostrar(nombre, edad) } // → Ana 31
+
+variable p = 1
+variable q = 2
+(p, q) = (q, p)    // intercambia
+mostrar(p, q) // → 2 1
+```
+
+## Tipos propios
+
+### Estructuras
+
+```enie
+estructura Factura {
+    cliente: Texto
+    base: Decimal
+    pagada: Lógico = falso
+
+    función total(): Decimal { devolver (este.base * 1.21).redondear(2) }
+    función pagar() { este.pagada = verdadero }
+}
+constante f = Factura("Ana", 19.99)
+f.pagar()
+mostrar(f.total(), f) // → 24.19 Factura(cliente: "Ana", base: 19.99, pagada: verdadero)
+mostrar(Factura(base: 1, cliente: "Luis").pagada) // → falso
+```
+
+`este` es la estructura sobre la que se llama el método. Dos estructuras son iguales si lo son sus campos.
+
+**Escribir, leer y ordenar.** Hay tres piezas que Ñ usa por su cuenta si existen:
+
+| En la estructura | Sirve para |
+|---|---|
+| `función a_texto(): Texto` | `mostrar`, `"{valor}"` y `Texto(valor)` |
+| `desde(texto: Texto)` | Crearla con `Versión.desde("1.10")`, y guardarla como texto en JSON y en la base de datos. Necesita `a_texto` |
+| `operador <(otra)` | `<`, `>`, `<=`, `>=` y `ordenada` |
+
+```enie
+estructura Versión {
+    mayor: Número
+    menor: Número
+    operador <(otra: Versión) { devolver (este.mayor * 1000 + este.menor) < (otra.mayor * 1000 + otra.menor) }
+    función a_texto() { devolver "{este.mayor}.{este.menor}" }
+    desde(texto: Texto) {
+        constante [a, b] = texto.dividir(".")
+        devolver Versión(Número(a), Número(b))
+    }
+}
+constante v = Versión.desde("1.10")
+mostrar(v, v > Versión(1, 9)) // → 1.10 verdadero
+mostrar([v, Versión(1, 2)].ordenada(x => x)) // → [1.2, 1.10]
+```
+
+### Interfaces
+
+Lo que varias estructuras prometen tener. Un método con cuerpo se hereda si la estructura no escribe el suyo.
+
+```enie
+interfaz Figura {
+    nombre: Texto
+    función área(): Número
+    función describir(): Texto { devolver "{este.nombre}: {este.área()}" }
+}
+estructura Cuadrado: Figura {
+    nombre: Texto
+    lado: Número
+    función área() { devolver este.lado ** 2 }
+}
+estructura Punto: Figura {
+    nombre: Texto
+    función área() { devolver 0 }
+    función describir() { devolver "un punto" }
+}
+constante figuras: Lista<Figura> = [Cuadrado("c", 3), Punto("p")]
+para f en figuras { mostrar(f.describir()) } // → c: 9
+// → un punto
+
+mostrar(según figuras[0] {
+    Cuadrado(_, lado) => lado
+    sino => 0
+}) // → 3
+```
+
+Una estructura puede cumplir varias: `estructura A: B, C`. Una interfaz no puede ampliar otra, y las enumeraciones no las cumplen.
+
+### Enumeraciones
+
+Un valor que solo puede ser uno de varios casos. Cada caso puede llevar datos.
+
+```enie
+enumeración Pago {
+    Efectivo
+    Tarjeta(número: Texto)
+}
+función describir(p: Pago): Texto {
+    devolver según p {
+        Efectivo => "en efectivo"
+        Tarjeta(número) => "con la tarjeta {número}"
+    }
+}
+constante p = Pago.Tarjeta("1234")
+mostrar(describir(p), p == Pago.Tarjeta("1234"), p) // → con la tarjeta 1234 verdadero Tarjeta(número: "1234")
+```
+
+```enie
+enumeración Estado { Pendiente, Pagada, Anulada }
+función f(e: Estado) {
+    según e { // ✗ Este «según» no trata «Anulada»
+        Pendiente => mostrar("falta")
+        Pagada => mostrar("listo")
+    }
+}
+```
+
+En JSON, un caso sin datos es un texto (`"Efectivo"`) y uno con datos, `{"caso": "Tarjeta", "número": "1234"}`.
+
+### Genéricos
+
+Tipos que se deciden al usar lo que se define. Valen en funciones, estructuras, interfaces, enumeraciones y `ampliar`.
+
+```enie
+estructura Caja<T> {
+    valor: T
+    función cambiar<U>(f: (T) => U): Caja<U> { devolver Caja(f(este.valor)) }
+}
+función repetir_valor<T>(x: T, veces: Número): Lista<T> {
+    devolver (1..veces).mapear(_ => x)
+}
+constante c = Caja(20)                      // Caja<Número>
+constante d: Caja<Decimal> = Caja(0.1)      // el tipo pedido decide
+mostrar(c.cambiar(n => "{n} €").valor, d.valor + 0.2) // → 20 € 0.3
+mostrar(repetir_valor("a", 3)) // → ["a", "a", "a"]
+```
+
+Dentro de la definición no se sabe nada de `T`: se puede guardar, pasar, comparar con `==` y mostrar, pero no sumar.
+
+### Ampliar
+
+Añade métodos y operadores a un tipo que ya existe, también a los del lenguaje.
+
+```enie
+ampliar Texto {
+    función gritar(): Texto { devolver este.mayúsculas() + "!" }
+}
+ampliar<T> Lista<T> {
+    función espejo(): Lista<T> { devolver este + este.invertida() }
+}
+ampliar Lista<Número> {
+    función media(): Número { devolver este.sumar() / este.longitud() }
+}
+mostrar("hola".gritar(), [1, 2].espejo(), [1, 2].espejo().media()) // → HOLA! [1, 2, 2, 1] 1.5
+```
+
+- No se puede cambiar un método que el tipo ya tiene.
+- Si sirven varios, gana el más concreto: `Lista<Número>` antes que `Lista<T>`.
+- No funcionan sobre valores de tipo `Cualquiera`.
+
+### Operadores propios
+
+Se pueden definir `+`, `-`, `*`, `/`, `%` y `**`, y el signo `-` si no reciben nada. `operador <` solo va dentro de la estructura.
+
+```enie
+estructura Vector {
+    x: Número
+    y: Número
+    operador +(otro: Vector) { devolver Vector(este.x + otro.x, este.y + otro.y) }
+    operador *(n: Número) { devolver Vector(este.x * n, este.y * n) }
+    operador *(otro: Vector) { devolver este.x * otro.x + este.y * otro.y }
+    operador -() { devolver este * -1 }
+}
+ampliar Número {
+    operador *(v: Vector) { devolver v * este }
+}
+variable v = Vector(1, 2) + 2 * Vector(3, 4)
+v *= 10
+mostrar(v, -v, Vector(1, 2) * Vector(3, 4)) // → Vector(x: 70, y: 100) Vector(x: -70, y: -100) 11
+```
+
+Se elige por el tipo del otro valor. `==` no se puede definir: siempre compara el contenido.
+
+## Módulos
+
+```
+usar "ñ/musica"                  // todo lo que ofrece
+usar "ñ/musica" como m           // con un nombre delante: m.nota(…), m.Do4
+usar nota, Do4 de "ñ/musica"     // solo eso
+```
+
+### Archivos propios
+
+`usar "./clientes"` usa el archivo `clientes.enie` de la misma carpeta. Solo se ve lo marcado con `exportar`: funciones, constantes, tipos y `ampliar`.
+
+```
+// clientes.enie
+exportar estructura Cliente { nombre: Texto }
+exportar función buscar(nombre: Texto): Cliente? { … }
+función interna() { … }          // no se ve desde fuera
+```
+
+Cada archivo se ejecuta una sola vez, aunque lo usen varios. Dos archivos no pueden usarse el uno al otro.
+
+### JavaScript
+
+```enie
+usar "js" como js                // lo que hay en JavaScript: js.Math, js.document…
+usar "js:node:path" como path    // un módulo de Node o de npm
+
+mostrar(js.Math.max(3, 8)) // → 8
+constante fecha = nuevo(js.Date, 0)    // new Date(0)
+mostrar(fecha.getTime()) // → 0
+constante espera: Texto = js.Promise.resolve("listo")    // las promesas se esperan solas
+mostrar(espera) // → listo
+```
+
+En el navegador solo está `"js"`.
+
+### Cualquiera
+
+Lo que viene de JavaScript, de JSON o de una base de datos es de tipo `Cualquiera`: Ñ no lo comprueba hasta ejecutar. Al pasarlo a un tipo concreto, se comprueba y se convierte.
+
+```enie
+usar "js" como js
+
+estructura Producto {
+    nombre: Texto
+    precio: Decimal
+    nota: Texto?
+}
+constante ps: Lista<Producto> = js.JSON.parse("[\{\"nombre\": \"Pan\", \"precio\": 1.10\}]")
+mostrar(ps[0].precio + 1, ps[0].nota) // → 2.1 nulo
+
+intentar {
+    constante mal: Producto = js.JSON.parse("\{\"nombre\": 5\}")
+} capturar e {
+    mostrar(e.mensaje) // → En «nombre» de Producto: Esperaba Texto, pero el valor es Número (5)
+}
+```
+
+Conviene dar el tipo cuanto antes, y trabajar ya con valores comprobados.
+
+## Métodos de los tipos
+
+### Texto
+
+| Método | Qué da |
+|---|---|
+| `longitud()` | Cuántas letras tiene |
+| `mayúsculas()`, `minúsculas()` | El texto en mayúsculas o en minúsculas |
+| `recortar()` | Sin espacios al principio ni al final |
+| `dividir(separador)` | Una lista con los trozos |
+| `contiene(texto)`, `empieza_con(texto)`, `termina_con(texto)` | Si lo contiene, empieza o termina así |
+| `posición(texto)` | Dónde aparece, o `nulo` |
+| `reemplazar(buscar, por)` | Con todas las apariciones cambiadas |
+| `parte(desde, hasta = 0)` | Un trozo, sin incluir `hasta`. Con números negativos o 0 cuenta desde el final |
+| `repetido(veces)` | El texto varias veces seguidas |
+| `rellenar(ancho, con = " ")` | Alargado por el final hasta ese ancho |
+
+```enie
+mostrar("a-b-c".dividir("-"), "cabaña".parte(0, 2), "cabaña".parte(-3)) // → ["a", "b", "c"] ca aña
+```
+
+### Número
+
+| Método | Qué da |
+|---|---|
+| `redondear(decimales = 0)` | Redondeado; la mitad va hacia fuera: 2,5 es 3 |
+| `piso()`, `techo()` | El entero de debajo o el de encima |
+| `absoluto()` | Sin signo |
+| `es_entero()` | Si no tiene decimales |
+
+### Decimal
+
+| Método | Qué da |
+|---|---|
+| `redondear(decimales = 0)` | Redondeado, como en una factura |
+| `fijo(decimales)` | Un texto con justo esos decimales: `"1.50"` |
+| `absoluto()` | Sin signo |
+
+### Lista
+
+Cambian la lista:
+
+| Método | Qué hace |
+|---|---|
+| `agregar(valor)` | Lo pone al final |
+| `insertar(posición, valor)` | Lo pone en esa posición |
+| `quitar(posición)` | Lo quita y lo devuelve |
+| `vaciar()` | La deja sin nada |
+
+No la cambian:
+
+| Método | Qué da |
+|---|---|
+| `longitud()`, `está_vacía()` | Cuántos hay, y si no hay ninguno |
+| `primero()`, `último()` | El primero o el último, o `nulo` |
+| `contiene(valor)`, `posición(valor)` | Si está, y dónde (o `nulo`) |
+| `parte(desde, hasta = 0)` | Un trozo, como en los textos |
+| `unida(otra)`, `invertida()` | Las dos seguidas; al revés |
+| `unir(separador = ", ")` | Un texto con todos |
+| `sumar()` | La suma, si son `Número` o `Decimal` |
+| `mapear(f)` | El resultado de `f` para cada uno |
+| `filtrar(f)` | Los que cumplen `f` |
+| `buscar(f)` | El primero que cumple `f`, o `nulo` |
+| `alguno(f)`, `todos(f)` | Si alguno o todos cumplen `f` |
+| `reducir(inicial, f)` | Los junta de uno en uno: `f(acumulado, valor)` |
+| `ordenada(f)` | De menor a mayor según `f` |
+| `emparejar(otra)` | Tuplas con uno de cada lista |
+| `secuencia()` | Una secuencia con sus valores |
+
+```enie
+constante l = ["pera", "kiwi", "uva"]
+mostrar(l.ordenada(x => x.longitud()).unir(" < ")) // → uva < pera < kiwi
+mostrar([1, 2, 3].reducir(10, (total, x) => total + x)) // → 16
+```
+
+### Mapa
+
+| Método | Qué da o hace |
+|---|---|
+| `longitud()` | Cuántas claves tiene |
+| `tiene(clave)` | Si existe esa clave |
+| `obtener(clave)` | Su valor, o `nulo` |
+| `quitar(clave)` | La quita |
+| `claves()`, `valores()` | Listas con las claves o los valores |
+| `pares()` | Una lista de tuplas `(clave, valor)` |
+
+### Secuencia
+
+Dan otra secuencia, sin calcular nada todavía:
+
+| Método | Qué da |
+|---|---|
+| `tomar(n)`, `saltar(n)` | Solo los `n` primeros, o todos menos esos |
+| `tomar_mientras(f)` | Hasta el primero que no cumple `f` |
+| `mapear(f)`, `filtrar(f)` | Como en las listas |
+| `acumular(inicial, f)` | Cada paso de un `reducir` |
+| `combinar(otra, f)` | `f` con uno de cada secuencia |
+| `emparejar(otra)` | Tuplas con uno de cada secuencia |
+| `unida(otra)` | Una detrás de otra |
+| `repetida()` | Vuelta a empezar, para siempre |
+
+La recorren:
+
+| Método | Qué da |
+|---|---|
+| `a_lista()` | Una lista con todos. No puede ser infinita |
+| `primero()`, `buscar(f)` | El primero, o el primero que cumple `f` |
+| `reducir(inicial, f)` | Como en las listas |
+| `lector()` | Una función que da el siguiente en cada llamada, y `nulo` al acabar |
+
+## Bibliotecas
+
+Sin usar ningún módulo están `mostrar(…)`, que escribe uno o varios valores, y `nuevo(Clase, …)`, para crear objetos de JavaScript.
+
+### ñ/matemáticas
+
+`PI`, `raíz(n)`, `seno(n)`, `coseno(n)`, `tangente(n)`, `logaritmo(n)`, `mínimo(a, b)`, `máximo(a, b)`, `azar(desde = 0, hasta = 1)` y `azar_entero(desde, hasta)`, que incluye los dos extremos. Los ángulos van en radianes.
+
+### ñ/tiempo
+
+| Función | Qué hace |
+|---|---|
+| `dormir(segundos)` | Espera |
+| `ahora()` | Segundos desde 1970 |
+| `reloj()` | Tupla con año, mes, día, hora, minuto y segundo |
+| `hilo { … }` | Ejecuta el bloque a la vez que el resto |
+
+### ñ/fechas
+
+| Función | Qué da |
+|---|---|
+| `fecha(año, mes, día)`, `hoy()` | Una `Fecha` |
+| `hora(hora, minuto, segundo = 0)` | Una `Hora` |
+| `fecha(…).a_las(hora(…))`, `este_momento()` | Un `Momento`: fecha y hora |
+| `minutos(n)`, `horas(n)` | Los segundos que son, para sumarlos |
+| `es_bisiesto(año)`, `días_del_mes(año, mes)` | |
+
+- **`Fecha`**: `año()`, `mes()`, `día()`, `día_semana()` (1 es lunes), `nombre_día()`, `nombre_mes()`, `más_meses(n)`, `más_años(n)`, `principio_de_mes()`, `fin_de_mes()`, `hasta(fecha)`, `escrita()`, `formato("DD/MM/AAAA")`. Sumar o restar un número son días, y restar dos fechas da los días entre ellas.
+- **`Hora`**: `hora()`, `minuto()`, `segundo()`. Se suman segundos.
+- **`Momento`**: `fecha()`, `hora()`. Se suman segundos, y restar dos da los segundos entre ellos.
+
+Las tres se comparan, se ordenan y se leen de un texto: `Fecha.desde("2026-12-31")`, `Hora.desde("09:30")`, `Momento.desde("2026-12-31 09:30")`.
+
+```enie
+usar "ñ/fechas"
+
+constante f = fecha(2026, 1, 31)
+mostrar(f.más_meses(1), f + 1, fecha(2026, 12, 25) - f) // → 2026-02-28 2026-02-01 328
+mostrar(f.escrita(), f.nombre_día()) // → 31 de enero de 2026 sábado
+```
+
+### ñ/datos
+
+Bases de datos SQLite. No funciona en el navegador.
+
+| Función | Qué hace |
+|---|---|
+| `abrir(ruta)` | Abre o crea la base de datos. Con `":memoria:"` no se guarda |
+| `bd.ejecutar("…")` | Cambia datos y devuelve cuántas filas |
+| `bd.consultar("…")` | Devuelve las filas |
+| `bd.transacción { … }` | O se guardan todos los cambios del bloque, o ninguno |
+| `bd.cerrar()` | |
+
+```enie
+usar "ñ/datos"
+
+estructura Cliente { nombre: Texto, alta: Lógico }
+
+constante bd = abrir(":memoria:")
+bd.ejecutar("CREATE TABLE clientes (nombre TEXT, alta INTEGER)")
+constante nombre = "O'Hara"
+bd.ejecutar("INSERT INTO clientes VALUES ({nombre}, {verdadero})")
+constante cs: Lista<Cliente> = bd.consultar("SELECT * FROM clientes WHERE nombre = {nombre}")
+mostrar(cs) // → [Cliente(nombre: "O'Hara", alta: verdadero)]
+```
+
+La consulta se escribe siempre en el sitio, entre comillas. Los valores entre llaves viajan aparte, así que no se pueden confundir con SQL. Un `Decimal` se guarda bien en una columna `TEXT`.
+
+### ñ/archivos
+
+`leer(ruta)`, `escribir(ruta, contenido)` y `existe(ruta)`, para archivos de texto. No funciona en el navegador.
+
+### ñ/pruebas
+
+| Función | Qué hace |
+|---|---|
+| `prueba "nombre" { … }` | Define una prueba |
+| `comprobar(condición, mensaje = "")` | Falla si no se cumple. Si es una comparación, enseña los dos valores |
+| `comprobar_error(texto = "") { … }` | Falla si el bloque no da un error, o si el error no contiene ese texto |
+
+```enie
+usar "ñ/pruebas"
+
+prueba "sumar" {
+    comprobar(1 + 1 == 2)
+    comprobar([1, 2].sumar() > 2, "la suma")    // el texto se añade al mensaje si falla
+    comprobar_error("posición") { [1][5] }
+}
+```
+
+`prueba` solo anota el bloque: lo ejecuta `enie probar`, o el editor.
+
+### ñ/música
+
+Está explicada en el [README](README.md#música). Estas son sus funciones:
+
+| Función | Qué hace |
+|---|---|
+| `en_vivo "nombre" { … }` | Repite el bloque para siempre; al volver a ejecutar, se cambia sin parar |
+| `detener(nombre)` | Termina un `en_vivo` al acabar su vuelta |
+| `vuelta()`, `pulso()` | En qué vuelta y en qué pulso está |
+| `tempo(pulsos_por_minuto)` | 120 si no se indica |
+| `esperar(pulsos)` | Avanza en el tiempo |
+| `nota(tono, duración = 1, volumen = 0.7, sinte = "triángulo")` | El tono es una nota, una lista o `nulo` |
+| `tocar(muestra, volumen = 1, velocidad = 1, desde = 0, hasta = 1, pulsos = nulo)` | Toca una percusión o un sonido propio |
+| `pulsos_de(muestra)` | Lo que dura |
+| `con_efecto(efecto, cantidad = 0.5, mezcla, pulsos = 0.75) { … }` | Aplica el efecto a lo que suena dentro |
+| `elegir(lista)` | Uno al azar |
+| `acorde(raíz, tipo = "mayor")` | `mayor`, `menor`, `disminuido`, `aumentado`, `septima`, `mayor7`, `menor7`, `sus4` |
+| `escala(raíz, tipo = "mayor", octavas = 1)` | `mayor`, `menor`, `pentatonica`, `pentatonica_menor`, `blues`, `dorica`, `frigia`, `flamenca`, `cromatica` |
+
+## Palabras del lenguaje
+
+No pueden ser nombres de variables ni de funciones:
+
+`ampliar` `capturar` `constante` `continuar` `devolver` `en` `enumeración` `estructura` `este` `exportar` `falso` `finalmente` `función` `intentar` `interfaz` `lanzar` `mientras` `no` `nulo` `para` `producir` `repetir` `romper` `según` `si` `sino` `usar` `variable` `verdadero`
+
+Estas solo son especiales en su sitio, y fuera de él valen como nombres: `como`, `de`, `desde`, `entonces`, `o`, `operador`, `veces`, `y`.
