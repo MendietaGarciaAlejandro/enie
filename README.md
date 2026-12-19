@@ -24,7 +24,7 @@ node src/cli.ts ejemplos/hola.enie            ejecutar un programa
 node src/cli.ts revisar ejemplos/hola.enie    buscar errores sin ejecutar
 node src/cli.ts compilar ejemplos/hola.enie   crear un .mjs que funciona con Node, sin Ñ
 npm run escritorio                            app de escritorio
-npm run escritorio:instalador                 instalador para este sistema, en instaladores/
+npm run escritorio:instalador                 la app para este sistema, en instaladores/
 npm run web:construir                         página estática en sitio/
 npm run pruebas
 ```
@@ -35,7 +35,15 @@ En la terminal, la música se escribe en lugar de sonar.
 
 Es el mismo editor, con archivos `.enie` y todos los módulos. Las rutas de un programa se cuentan desde su carpeta. Si se cierra de golpe, recupera lo que no habías guardado.
 
-Cada instalador se crea en su propio sistema: `.exe` en Windows, `.dmg` en Mac y `.AppImage` en Linux. No están firmados, así que Windows y Mac avisan al abrirlos.
+En Windows se crean tres formatos:
+
+| Archivo | Para qué | Dónde guarda sus datos |
+|---|---|---|
+| `enie-…-instalador.exe` | instalarla y abrir los `.enie` con doble clic | en la carpeta del usuario |
+| `enie-…-portable.zip` | descomprimirla y llevarla en un USB | en `datos`, junto al programa |
+| `enie-…-unico.exe` | un solo archivo, como un AppImage; tarda más en abrirse | en la carpeta del usuario |
+
+En Mac se crea un `.dmg` y en Linux un `.AppImage`. Cada formato se crea en su propio sistema. No están firmados, así que Windows y Mac avisan al abrirlos.
 
 Un programa de Ñ tiene en la app los mismos permisos que tú: no ejecutes los de alguien en quien no confíes.
 

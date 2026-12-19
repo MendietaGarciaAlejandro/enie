@@ -51,14 +51,20 @@
       }
     ],
     "win": {
-      "target": "nsis",
-      "executableName": "enie-en-vivo"
+      "target": [
+        "nsis",
+        "zip",
+        "portable"
+      ],
+      "executableName": "enie-en-vivo",
+      "artifactName": "enie-${version}-portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "language": "3082"
+      "language": "3082",
+      "artifactName": "enie-${version}-instalador.${ext}"
     },
     "mac": {
       "target": "dmg",
@@ -68,6 +74,9 @@
       "target": "AppImage",
       "category": "AudioVideo",
       "executableName": "enie-en-vivo"
+    },
+    "portable": {
+      "artifactName": "enie-${version}-unico.${ext}"
     }
   }
 }

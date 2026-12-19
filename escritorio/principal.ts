@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { mkdirSync, readdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstructorOptions } from "electron";
 import type { MenuPropio } from "./marco.ts";
 
@@ -13,6 +14,19 @@ const programaEn = (args: string[], carpeta: string) => {
   const a = args.slice(1).find((x) => x.toLowerCase().endsWith(".enie"));
   return a && resolve(carpeta, a);
 };
+/**
+ * La versión portable guarda sus datos al lado, en «datos», para poder llevarla en un USB.
+ * Se reconoce porque no tiene desinstalador; la de un solo .exe usa la carpeta del usuario, como la instalada.
+ */
+function usarDatosPortables() {
+  const carpeta = dirname(app.getPath("exe"));
+  if (process.platform !== "win32" || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE || app.commandLine.hasSwitch("user-data-dir")) return;
+  if (readdirSync(carpeta).some((f) => /^uninstall .*\.exe$/i.test(f))) return;
+  const datos = resolve(carpeta, "datos");
+  try { mkdirSync(datos, { recursive: true }); app.setPath("userData", datos); } catch { /* carpeta de solo lectura: se usa la del usuario */ }
+}
+usarDatosPortables();
+
 let pendiente = programaEn(process.argv, process.cwd());
 
 const ordenar = (orden: string, dato?: string) => ventana?.webContents.send("orden", orden, dato);
