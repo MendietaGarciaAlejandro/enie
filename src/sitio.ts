@@ -85,7 +85,14 @@ export async function prepararPagina(compilar: Compilar, app: string, recargar: 
 export async function servirSitio(compilar: Compilar, carpeta: string, puerto: number): Promise<{ servidor: Server; puerto: number }> {
   const abiertas = new Set<ServerResponse>();
   let app: ReturnType<typeof prepararPagina> | undefined;
-  const preparar = () => prepararPagina(compilar, "app.js", true);
+  /** Lo que se enseña es un error; y ha habido cambios desde que se preparó. */
+  let fallida = false, cambiada = false;
+  const preparar = async () => {
+    cambiada = false;
+    const a = await prepararPagina(compilar, "app.js", true);
+    fallida = !a.js;
+    return a;
+  };
   const servidor = createServer(async (pet, res) => {
     // Solo se atiende a este equipo por su nombre: así otra página abierta en el navegador no puede hacerse pasar por esta.
     if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(pet.headers.host ?? "")) { res.writeHead(403).end(); return; }
@@ -93,6 +100,8 @@ export async function servirSitio(compilar: Compilar, carpeta: string, puerto: n
     if (ruta === "/cambios") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" }).write("\n");
       abiertas.add(res);
+      // Algo cambió mientras la página se cargaba, cuando aún no podía enterarse.
+      if (cambiada) res.write("data: 1\n\n");
       res.on("close", () => abiertas.delete(res));
       return;
     }
@@ -118,7 +127,9 @@ export async function servirSitio(compilar: Compilar, carpeta: string, puerto: n
   const vigia = watch(carpeta, { recursive: true }, (que, n) => {
     if (!n || n.includes("node_modules") || !(/\.(enie|js|mjs|ts)$/.test(n) || n.startsWith(PUBLICO))) return;
     // Un archivo puede llegar ya hecho de otra carpeta, con su fecha. En Mac no se distingue: cualquier aviso de uno reciente es «rename».
-    if (!seHaGuardado(n) && (que === "change" || process.platform === "darwin")) return;
+    // Y avisa tarde: un archivo que falta un momento puede estar ya como antes. Si se ve un error, recargar no pierde nada.
+    if (!seHaGuardado(n) && !fallida && (que === "change" || process.platform === "darwin")) return;
+    cambiada = true;
     // Al guardar llegan varios avisos seguidos.
     clearTimeout(espera);
     espera = setTimeout(() => { for (const r of abiertas) r.write("data: 1\n\n"); }, 60);
