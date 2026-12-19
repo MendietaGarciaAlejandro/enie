@@ -59,7 +59,7 @@ const db = (a: number, b: number) => 20 * Math.log10(a / b);
 test("todo suena, sin valores raros ni saturar", () => {
   for (const m of leido) {
     assert.ok(!m.raro, `${m.nombre} da valores que no son números`);
-    assert.ok(m.pico > 0.02 && m.pico <= 1, `${m.nombre} tiene un pico de ${m.pico}`);
+    assert.ok((m.nombre === "banco sin esa nota" ? m.pico === 0 : m.pico > 0.02) && m.pico <= 1, `${m.nombre} tiene un pico de ${m.pico}`);
   }
   for (const n of [...SINTES, ...MUESTRAS, ...Object.keys(EFECTOS_DISPONIBLES).map((e) => `con ${e}`)]) de(n);
 });
@@ -94,6 +94,21 @@ test("cada efecto cambia el sonido", () => {
   }
 });
 
+test("los instrumentos grabados suenan afinados, se sostienen y se apagan", () => {
+  const suya = de("triangulo").volumen;
+  // El de fuerza floja suena una octava más grave que el fuerte: 110 Hz no es lo que se busca aquí.
+  for (const n of ["banco", "banco grave", "banco agudo", "banco cambia"]) {
+    // La grabación está a 441 Hz: 4 cents de más.
+    assert.ok(Math.abs(de(n).cents - 4) <= 4, `${n} se desvía ${de(n).cents} cents`);
+    assert.ok(de(n).cola < 0.002, `${n} deja ${de(n).cola}`);
+    assert.ok(Math.abs(db(de(n).volumen, suya)) < 6, `${n} está a ${db(de(n).volumen, suya).toFixed(1)} dB`);
+  }
+  // Con fuerza, la grabación más aguda.
+  assert.ok(de("banco fuerte").brillo > de("banco flojo").brillo * 1.8);
+  assert.ok(de("banco kit").volumen > 0.01);
+  assert.ok(de("banco filtrado").volumen < de("banco").volumen / 2 && de("banco filtrado").derecha > 3 * de("banco filtrado").izquierda);
+  assert.ok(de("banco se suelta").volumen < de("banco").volumen * 0.85 && de("banco se suelta").cola < 1e-4);
+});
 test("una nota cambia mientras suena", () => {
   for (const n of ["sierra", "electrico", "guitarra", "acido"]) assert.ok(Math.abs(de(`${n} sube`).cents) < 20, `${n} se queda a ${de(`${n} sube`).cents} cents`);
   const normal = de("seno largo");

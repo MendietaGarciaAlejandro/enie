@@ -14,6 +14,8 @@ import { EJEMPLOS } from "./ejemplos.ts";
 import { Grabadora } from "./grabar.ts";
 import { PuertoWeb } from "./midi.ts";
 import { Vista } from "./vista.ts";
+import { notaEnNombre } from "./instrumentos.ts";
+import { esSf2 } from "./sf2.ts";
 import { borrar, guardados, guardar, nombreDe, problema } from "./sonidos.ts";
 
 /** Lo que cambia entre la web y el escritorio. */
@@ -249,51 +251,75 @@ addEventListener("keydown", (e) => {
 // ── Sonidos propios ────────────────────────────────────────────
 
 const propios = new Set<string>();
+/** Los SoundFont, con los nombres de sus instrumentos. Se guardan con los demás sonidos, con esta marca delante. */
+const bancos = new Map<string, string[]>(), BANCO = "banco:";
+function cargarBanco(n: string, datos: ArrayBuffer) { bancos.set(n, audio.agregarBanco(n, datos)); }
+function botonOir(texto: string, tocar: () => void) {
+  const b = document.createElement("button");
+  b.className = "oir";
+  b.textContent = `"${texto}"`;
+  b.title = `Escuchar ${texto}`;
+  b.onclick = async () => { await audio.ctx.resume(); tocar(); };
+  return b;
+}
+function botonQuitar(n: string, quitar: () => void, clave: string) {
+  const b = document.createElement("button");
+  b.className = "quitar";
+  b.textContent = "Quitar";
+  b.setAttribute("aria-label", `Quitar ${n}`);
+  b.onclick = async () => { quitar(); pintarSonidos(); await borrar(clave).catch(() => {}); };
+  return b;
+}
+const oirInstrumento = (sinte: string) => audio.nota(audio.ahora(), 60, 1, { sinte, volumen: 0.8, efectos: [], ataque: null, caida: null, sosten: null, relajacion: null, corte: null, resonancia: 0, lado: 0, vibrato: 0 });
 function pintarSonidos() {
   const lista = $("sonidos");
-  if (!propios.size) {
+  if (!propios.size && !bancos.size) {
     const li = document.createElement("li");
     li.className = "nada";
     li.textContent = "Arrastra aquí un archivo de audio";
     lista.replaceChildren(li);
     return;
   }
-  lista.replaceChildren(...[...propios].sort().map((n) => {
-    const li = document.createElement("li"), oir = document.createElement("button"), quitar = document.createElement("button");
-    oir.className = "oir";
-    oir.textContent = `"${n}"`;
-    oir.title = `Escuchar ${n}`;
-    oir.onclick = async () => {
-      await audio.ctx.resume();
-      audio.golpe(audio.ahora(), n, { volumen: 1, velocidad: 1, estirar: 1, desde: 0, hasta: 1, lado: 0, corte: null, resonancia: 0, efectos: [] });
-    };
-    quitar.className = "quitar";
-    quitar.textContent = "Quitar";
-    quitar.setAttribute("aria-label", `Quitar ${n}`);
-    quitar.onclick = async () => {
-      audio.quitar(n);
-      propios.delete(n);
-      pintarSonidos();
-      await borrar(n).catch(() => {});
-    };
-    li.append(oir, quitar);
+  lista.replaceChildren(...[...bancos].sort().map(([n, instrumentos]) => {
+    const li = document.createElement("li"), d = document.createElement("details"), titulo = document.createElement("summary"), ul = document.createElement("ul");
+    titulo.textContent = `${n}: ${instrumentos.length === 1 ? "1 instrumento" : `${instrumentos.length} instrumentos`}`;
+    ul.append(...instrumentos.map((i) => { const x = document.createElement("li"); x.append(botonOir(i, () => oirInstrumento(`${n}:${i}`))); return x; }));
+    d.append(titulo, ul);
+    li.append(d, botonQuitar(n, () => { audio.quitarBanco(n); bancos.delete(n); }, BANCO + n));
+    return li;
+  }), ...[...propios].sort().map((n) => {
+    const li = document.createElement("li");
+    li.append(
+      botonOir(n, () => audio.golpe(audio.ahora(), n, { volumen: 1, velocidad: 1, estirar: 1, desde: 0, hasta: 1, lado: 0, corte: null, resonancia: 0, efectos: [] })),
+      botonQuitar(n, () => { audio.quitar(n); propios.delete(n); }, n),
+    );
     return li;
   }));
 }
 async function agregarSonidos(archivos: Iterable<File>) {
+  const formados = new Set<string>();
   for (const f of archivos) {
     const mal = problema(f);
     if (mal) { mostrarError(`${f.name} ${mal}`); continue; }
     const n = nombreDe(f.name), datos = await f.arrayBuffer();
+    if (esSf2(datos)) {
+      try { cargarBanco(n, datos); } catch (e) { mostrarError(`No se puede usar ${f.name}: ${(e as Error).message}`); continue; }
+      pintarSonidos();
+      escribir(`Banco nuevo, con ${bancos.get(n)!.length} instrumentos. Por ejemplo: nota(Do4, sinte: "${bancos.get(n)![0]}")`);
+      try { await guardar(BANCO + n, datos); } catch { mostrarError(`«${n}» funciona, pero no se ha podido guardar para la próxima vez`); }
+      continue;
+    }
     // decodeAudioData se queda con los datos que recibe, así que se le da una copia.
-    try { await audio.agregar(n, datos.slice(0)); } catch { mostrarError(`No se puede leer ${f.name}`, undefined, undefined, "Usa un archivo de audio, como WAV, MP3 u OGG"); continue; }
+    try { await audio.agregar(n, datos.slice(0)); } catch { mostrarError(`No se puede leer ${f.name}`, undefined, undefined, "Usa un archivo de audio, como WAV, MP3 u OGG, o un SoundFont .sf2"); continue; }
     propios.add(n);
     pintarSonidos();
-    escribir(`Sonido nuevo: tocar("${n}")`);
+    const forma = notaEnNombre(n)?.[0];
+    if (!forma) escribir(`Sonido nuevo: tocar("${n}")`);
+    else if (!formados.has(forma)) { formados.add(forma); escribir(`Instrumento nuevo: nota(Do4, sinte: "${forma}")`); }
     try { await guardar(n, datos); } catch { mostrarError(`«${n}» funciona, pero no se ha podido guardar para la próxima vez`); }
   }
 }
-const sonidosListos = guardados().then((l) => Promise.all(l.map(async ([n, d]) => { await audio.agregar(n, d); propios.add(n); })))
+const sonidosListos = guardados().then((l) => Promise.all(l.map(async ([n, d]) => { if (n.startsWith(BANCO)) cargarBanco(n.slice(BANCO.length), d); else { await audio.agregar(n, d); propios.add(n); } })))
   .catch(() => mostrarError("No se han podido recuperar tus sonidos")).then(pintarSonidos);
 
 const archivo = $<HTMLInputElement>("archivo");

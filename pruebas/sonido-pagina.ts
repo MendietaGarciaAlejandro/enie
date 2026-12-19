@@ -1,5 +1,6 @@
 import { EFECTOS_DISPONIBLES, MUESTRAS, SINTES, type Ajuste, type Cambiable, type CambioEfecto, type Efecto, type Golpe, type Timbre } from "../src/biblioteca/musica.ts";
 import { Audio } from "../web/audio.ts";
+import { fabricarBanco } from "./banco.ts";
 import type { Medida } from "./sonido.ts";
 
 /** Se ejecuta en una página de verdad, que es donde hay Web Audio: la lanza sonido.ts. */
@@ -7,12 +8,14 @@ import type { Medida } from "./sonido.ts";
 const HZ = 44100;
 /** Empieza un poco después, como en la realidad, donde nada suena en el instante cero. */
 const INICIO = 0.5;
+const BANCO = fabricarBanco();
 const NOTA: Timbre = { sinte: "triangulo", volumen: 0.7, efectos: [], ataque: null, caida: null, sosten: null, relajacion: null, corte: null, resonancia: 0, lado: 0, vibrato: 0 };
 const GOLPE: Golpe = { volumen: 1, velocidad: 1, estirar: 1, desde: 0, hasta: 1, lado: 0, corte: null, resonancia: 0, efectos: [] };
 
 async function medir(nombre: string, dura: number, hz: number, tocar: (a: Audio<OfflineAudioContext>) => unknown, luego?: { en: number; haz: (a: Audio<OfflineAudioContext>, sonando: Cambiable) => void }): Promise<Medida> {
   const ctx = new OfflineAudioContext(2, HZ * 5.5, HZ), a = new Audio(ctx);
   await a.listo;
+  a.agregarBanco("prueba", BANCO);
   const suena = tocar(a) as Cambiable;
   // Como en la realidad: el cambio llega con el sonido en marcha, un poco antes de su momento.
   if (luego) ctx.suspend(INICIO + luego.en - 0.1).then(() => { luego.haz(a, suena); ctx.resume(); });
@@ -24,7 +27,7 @@ async function medir(nombre: string, dura: number, hz: number, tocar: (a: Audio<
   const trozo = sonando(suma), resta = trozo.map((x, n) => (n ? x - trozo[n - 1] : 0));
   return {
     nombre, aspereza: suma.reduce((m, _, n) => (n > 1 ? Math.max(m, Math.abs(suma[n] - 2 * suma[n - 1] + suma[n - 2])) : 0), 0), pico: i.reduce((m, x, n) => Math.max(m, Math.abs(x), Math.abs(d[n])), 0), volumen: rms(trozo), cola: rms(suma.subarray(HZ * 4.5)),
-    cents: hz && desafinado(suma, hz), brillo: rms(resta) / (2 * rms(trozo)), izquierda: rms(sonando(i)), derecha: rms(sonando(d)), raro: suma.some((x) => !Number.isFinite(x)),
+    cents: hz && desafinado(suma, hz), brillo: rms(resta) / (2 * rms(trozo) || 1), izquierda: rms(sonando(i)), derecha: rms(sonando(d)), raro: suma.some((x) => !Number.isFinite(x)),
   };
 }
 
@@ -68,6 +71,16 @@ export async function medirTodo(): Promise<Medida[]> {
   await golpe("golpe apagado", "caja", { corte: 400 });
   await nota("sin efecto", { sinte: "sierra" });
   for (const [e, mezcla] of Object.entries(EFECTOS_DISPONIBLES)) await nota(`con ${e}`, { sinte: "sierra", efectos: [{ nombre: e, mezcla, cantidad: 0.5, segundos: 0.375, corte: null, resonancia: null }] });
+
+  // ── Instrumentos grabados. La grabación dura medio segundo: si la nota sigue, es por el bucle.
+  for (const [donde, tono] of [["", 69], [" grave", 57], [" agudo", 81]] as const) await nota(`banco${donde}`, { sinte: "cuerda_facil" }, tono, 2);
+  await nota("banco flojo", { sinte: "dos_fuerzas", volumen: 0.3 }, 57, 2);
+  await nota("banco fuerte", { sinte: "prueba:dos_fuerzas", volumen: 0.9 }, 57, 2);
+  await nota("banco kit", { sinte: "kit" }, 36, 0.3);
+  await nota("banco sin esa nota", { sinte: "kit" }, 40, 0.3);
+  await nota("banco filtrado", { sinte: "cuerda_facil", corte: 100, lado: 0.8 }, 69, 2);
+  await medir("banco cambia", 0.6, 440, (a) => a.nota(INICIO, 57, 3, { ...NOTA, sinte: "cuerda_facil" }), { en: 0.1, haz: (_, s) => s.cambiar(INICIO + 0.1, { tono: 69 }, 0) }).then((m) => r.push(m));
+  await medir("banco se suelta", 0.6, 440, (a) => a.nota(INICIO, 69, 8, { ...NOTA, sinte: "cuerda_facil" }), { en: 0.2, haz: (_, s) => s.soltar!() }).then((m) => r.push(m));
 
   // ── Cambios mientras suena. Se mide desde el 0.1 hasta el 0.6, y el cambio llega en el 0.15.
   const cambiar = (nombre: string, cambio: Partial<Timbre>, ajustes: [en: number, Ajuste, segundos: number][], tono = 69, hz = 440) =>

@@ -6,6 +6,7 @@ import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, test } from "node:test";
+import { fabricarBanco } from "./banco.ts";
 
 /**
  * Maneja la app de verdad, como lo haría una persona.
@@ -200,6 +201,34 @@ paso("toca y recibe MIDI", async () => {
   await hasta(() => app.pagina.ev(`[...CSS.highlights.get("suena")].join() === "nota(tono)"`), "que suene la tecla");
   await app.pagina.ev(`tecla.onmidimessage({ data: new Uint8Array([0x80, 64, 0]) })`);
   await app.parar();
+  await app.poner(antes);
+});
+
+paso("carga un SoundFont, lo toca y lo recuerda", async () => {
+  const antes = await app.texto(), lista = () => app.pagina.ev(`${$("sonidos")}.innerText`);
+  await app.pagina.ev(`{
+    const d = new DataTransfer(), bytes = Uint8Array.from(atob("${Buffer.from(fabricarBanco()).toString("base64")}"), (c) => c.charCodeAt(0));
+    d.items.add(new File([bytes], "Mi Banco.sf2"));
+    dispatchEvent(new DragEvent("drop", { dataTransfer: d, cancelable: true }));
+  }`);
+  await hasta(async () => (await app.salida()).includes("Banco nuevo, con 4 instrumentos"), "que lo lea");
+  assert.match(await lista(), /mi_banco: 4 instrumentos/);
+  const suena = async () => {
+    await app.poner('usar "ñ/música"\nnota(Do4, 8, sinte: "cuerda_facil")');
+    await app.ejecutar();
+    await hasta(() => app.pagina.ev(`[...CSS.highlights.get("suena")].join().includes("cuerda_facil")`), "que suene");
+    assert.equal(await app.salida(), "");
+    await app.parar();
+  };
+  await suena();
+  // Al volver a abrir la página sigue estando, porque se ha guardado.
+  await app.poner(antes);
+  await app.principal.ev(`${VENTANAS}[0].webContents.reload(); 1`);
+  await hasta(async () => (await lista()).includes("mi_banco: 4 instrumentos"), "que lo recuerde");
+  await hasta(async () => (await app.titulo()).includes(".enie"), "que vuelva a cargar");
+  await suena();
+  await app.pagina.ev(`document.querySelector('[aria-label="Quitar mi_banco"]').click()`);
+  await hasta(async () => (await lista()).includes("Arrastra aquí"), "que lo quite");
   await app.poner(antes);
 });
 

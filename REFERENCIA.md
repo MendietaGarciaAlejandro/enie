@@ -886,7 +886,7 @@ Está explicada en el [README](README.md#música). Estas son sus funciones:
 | `vuelta()`, `pulso()` | En qué vuelta y en qué pulso está |
 | `tempo(pulsos_por_minuto)` | 120 si no se indica |
 | `esperar(pulsos)` | Avanza en el tiempo |
-| `nota(tono, duración = 1, volumen = 0.7, sinte = "triángulo", …)` | El tono es una nota, una lista o `nulo`. Además: `ataque`, `caida`, `sosten`, `relajacion`, `corte`, `resonancia`, `lado` y `vibrato` |
+| `nota(tono, duración = 1, volumen = 0.7, sinte = "triángulo", …)` | El tono es una nota, una lista o `nulo`. `sinte` es un sintetizador o un [instrumento grabado](README.md#instrumentos-grabados). Además: `ataque`, `caida`, `sosten`, `relajacion`, `corte`, `resonancia`, `lado` y `vibrato` |
 | `tocar(muestra, volumen = 1, velocidad = 1, desde = 0, hasta = 1, pulsos = nulo, …)` | Toca una percusión o un sonido propio. Además: `lado`, `corte`, `resonancia`, `trozo` y `de`, `semitonos` (sin cambiar la duración) y `mantener_tono` (al cambiar la duración) |
 | `pulsos_de(muestra)` | Lo que dura |
 | `con_efecto(efecto, cantidad = 0.5, mezcla, pulsos = 0.75, corte = nulo, resonancia = nulo) { … }` | Aplica el efecto a lo que suena dentro. El bloque puede recibirlo: `{ filtro => … }` |

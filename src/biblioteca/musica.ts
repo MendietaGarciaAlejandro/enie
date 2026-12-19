@@ -35,6 +35,9 @@ export interface Salida {
   /** Lo que dura una muestra, o `undefined` si no existe. */
   duracion(muestra: string): number | undefined;
   muestras(): string[];
+  /** Los instrumentos que ha cargado el usuario, que se usan como un sintetizador más. */
+  tieneInstrumento?(nombre: string): boolean;
+  instrumentos?(): string[];
 }
 /** Algo que va a sonar, y de qué parte del código sale. */
 export interface Sonado {
@@ -429,7 +432,7 @@ función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lis
         esperar: (p: number) => m.esperar(p),
         nota(tono: unknown, duracion?: number, volumen = 0.7, sinte = "triangulo", ataque: N = null, caida: N = null, sosten: N = null, relajacion: N = null, corte: N = null, resonancia = 0, lado = 0, vibrato = 0) {
           sinte = sinTildes(sinte);
-          uno(sintes, sinte, "el sintetizador");
+          if (!m.salida.tieneInstrumento?.(sinte)) uno({ ...tabla((m.salida.instrumentos?.() ?? []).slice(0, 30)), ...sintes }, sinte, "el sintetizador");
           for (const [que, x] of [["El ataque", ataque], ["La caída", caida], ["La relajación", relajacion]] as const) if (x !== null) entre(x, 0, 20, que);
           if (sosten !== null) entre(sosten, 0, 1, "El sostén");
           entre(vibrato, 0, 1, "El vibrato");

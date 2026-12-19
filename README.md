@@ -395,6 +395,19 @@ tocar("mi_loop", trozo: 3, de: 8)          // el cuarto de ocho trozos; el prime
 esperar(pulsos_de("mi_loop"))              // lo que dura
 ```
 
+### Instrumentos grabados
+
+Un SoundFont (`.sf2`) es un archivo con muchos instrumentos grabados: pianos, guitarras, baterías. Hay miles gratuitos. Arrástralo al editor, o usa **Añadir sonidos**, y cada instrumento se usa como un sintetizador más:
+
+```
+nota(Do4, 2, sinte: "grand_piano")
+sonar("piano", acordes("<do4 la3:menor>").sinte("grand_piano").efecto("reverberación"))
+```
+
+En «Tus sonidos» están sus nombres, y al pulsar uno se escucha. Si dos bancos tienen el mismo, vale el último que añadiste; con `"mi_banco:grand_piano"` eliges cuál.
+
+También se hace un instrumento con tus grabaciones. Si los archivos acaban en su nota, como `Mi Piano Do3.wav` y `Mi Piano Do4.wav`, forman `"mi_piano"`, y cada tecla usa la más cercana. Un sonido suelto vale igual: `nota(Sol4, sinte: "mi_loop")` lo toca más agudo, contando con que el original es un Do4.
+
 ### Cambiar lo que ya suena
 
 `nota` y `tocar` devuelven el sonido, y `cambiar` lo modifica sin volver a empezar. Con `durante`, el cambio es gradual y tarda esos pulsos:

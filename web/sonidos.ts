@@ -2,15 +2,18 @@ import { sinTildes } from "../src/nucleo/lexico.ts";
 
 /** Sonidos propios, guardados en este navegador (IndexedDB). No se envían a ningún sitio. */
 
-const MAX_BYTES = 50 * 1024 * 1024;
+const MB = 1024 * 1024;
 
 /** "Mi Loop (1).wav" → "mi_loop_1" */
-export function nombreDe(archivo: string): string {
-  const n = sinTildes(archivo.replace(/\.[^.]+$/, "")).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "");
+export const nombreDe = (archivo: string): string => nombreLimpio(archivo.replace(/\.[^.]+$/, ""));
+/** "Grand Piano" → "grand_piano". El # de una nota es «s», como en Ñ. */
+export function nombreLimpio(s: string): string {
+  const n = sinTildes(s).toLowerCase().replace(/([a-g])#/g, "$1s").replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "");
   return n || "sonido";
 }
 export function problema(f: File): string | undefined {
-  return f.size > MAX_BYTES ? "ocupa más de 50 MB" : undefined;
+  const limite = /\.sf2$/i.test(f.name) ? 300 : 50;
+  return f.size > limite * MB ? `ocupa más de ${limite} MB` : undefined;
 }
 
 let bd: Promise<IDBDatabase> | undefined;

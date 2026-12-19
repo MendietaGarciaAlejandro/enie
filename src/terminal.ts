@@ -29,6 +29,7 @@ function obtenerMotor(): MotorMusical {
     // Aquí no hay sonidos propios que medir: se acepta cualquiera, como si durase un segundo.
     duracion: () => 1,
     muestras: () => MUESTRAS,
+    tieneInstrumento: () => true,
   }, { alFallar: (bucle, e) => alFallar(e, bucle) });
 }
 

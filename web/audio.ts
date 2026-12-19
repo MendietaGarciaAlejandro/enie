@@ -1,6 +1,7 @@
 import { MUESTRAS, type Cambiable, type CambioEfecto, type Efecto, type Golpe, type Salida, type Timbre } from "../src/biblioteca/musica.ts";
 import { crearEfecto, type Cadena } from "./efectos.ts";
 import { estirar as estirarMuestras } from "./estirar.ts";
+import { abrirBanco, deGrabaciones, notaEnNombre, tocarInstrumento, type Instrumento } from "./instrumentos.ts";
 import { fabricar } from "./percusion.ts";
 import { sintetizar, Taller } from "./sintes.ts";
 import { Deslizador, Voz } from "./voz.ts";
@@ -16,6 +17,9 @@ export class Audio<C extends BaseAudioContext = AudioContext> implements Salida 
   private mezcla: GainNode;
   private fabrica = new Map<string, AudioBuffer>();
   private propias = new Map<string, AudioBuffer>();
+  private bancos = new Map<string, Map<string, Instrumento>>();
+  /** Los que forman tus sonidos, según se van pidiendo. */
+  private formados = new Map<string, Instrumento | undefined>();
   private estiradas = new WeakMap<AudioBuffer, Map<string, AudioBuffer>>();
   private alReves = new WeakMap<AudioBuffer, AudioBuffer>();
   /** Efectos en marcha. Se reutilizan entre vueltas para que sus colas no se corten. */
@@ -53,8 +57,35 @@ export class Audio<C extends BaseAudioContext = AudioContext> implements Salida 
   duracion(muestra: string): number | undefined { return this.buscar(muestra)?.duration; }
   /** Un sonido propio con el mismo nombre sustituye al de fábrica. */
   private buscar(m: string): AudioBuffer | undefined { return this.propias.get(m) ?? this.fabrica.get(m); }
-  async agregar(nombre: string, datos: ArrayBuffer): Promise<void> { this.propias.set(nombre, await this.ctx.decodeAudioData(datos)); }
-  quitar(nombre: string): void { this.propias.delete(nombre); }
+  async agregar(nombre: string, datos: ArrayBuffer): Promise<void> {
+    this.propias.set(nombre, await this.ctx.decodeAudioData(datos));
+    this.formados.clear();
+  }
+  /** Un SoundFont. Devuelve los nombres de sus instrumentos. */
+  agregarBanco(nombre: string, datos: ArrayBuffer): string[] {
+    const b = abrirBanco(this.ctx, datos);
+    if (!b.size) throw new Error("no tiene ningún instrumento");
+    this.bancos.delete(nombre);
+    this.bancos.set(nombre, b);
+    return [...b.keys()];
+  }
+  quitarBanco(nombre: string): void { this.bancos.delete(nombre); }
+  instrumentos(): string[] {
+    const propios = [...this.propias.keys()].map((n) => notaEnNombre(n)?.[0] ?? n);
+    return [...new Set([...propios, ...[...this.bancos.values()].flatMap((b) => [...b.keys()])])];
+  }
+  tieneInstrumento(nombre: string): boolean { return !!this.instrumento(nombre); }
+  /** Primero tus sonidos, luego el último banco que lo tenga. Con "banco:instrumento" se elige cuál. */
+  private instrumento(nombre: string): Instrumento | undefined {
+    if (!this.formados.has(nombre)) {
+      const notas = [...this.propias].flatMap(([n, b]): [number, AudioBuffer][] => { const x = notaEnNombre(n); return x?.[0] === nombre ? [[x[1], b]] : []; });
+      const suelto = this.propias.get(nombre);
+      this.formados.set(nombre, notas.length ? deGrabaciones(notas) : suelto && deGrabaciones([[60, suelto]]));
+    }
+    const [banco, dentro] = nombre.split(":");
+    return this.formados.get(nombre) ?? (dentro ? this.bancos.get(banco)?.get(dentro) : [...this.bancos.values()].findLast((b) => b.has(nombre))?.get(nombre));
+  }
+  quitar(nombre: string): void { this.propias.delete(nombre); this.formados.clear(); }
 
   /** Calla también lo que ya estaba programado y las colas de los efectos. */
   callar(): void {
@@ -70,6 +101,8 @@ export class Audio<C extends BaseAudioContext = AudioContext> implements Salida 
     const t = Math.max(cuando, this.ahora());
     // Cuánto durará en total no se sabe hasta tocarla; para conservar sus efectos basta con un margen.
     const destino = this.destino(timbre.efectos, t, t + duracion + (timbre.relajacion ?? 2) * 2);
+    const i = this.instrumento(timbre.sinte);
+    if (i) return tocarInstrumento(this.ctx, i, destino, t, tono, duracion, timbre);
     return sintetizar(this.ctx, this.taller, destino, t, tono, duracion, timbre);
   }
 
