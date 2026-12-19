@@ -255,10 +255,13 @@ function dibujar() {
     const y = h / 2 - Math.sin(x * 2 * Math.PI) * 8 - onda[Math.floor(x * 1023)] * borde * 34;
     dibujo.lineTo(30 + x * (w - 60), Math.max(5, Math.min(h - 5, y)));
   }
-  dibujo.strokeStyle = "#ff7452";
-  dibujo.lineWidth = 9;
   dibujo.lineCap = dibujo.lineJoin = "round";
-  dibujo.stroke();
+  // Un tubo de neón: halo azul y centro casi blanco.
+  for (const [color, ancho] of [["#2fa8ff59", 15], ["#58c8ff", 8], ["#eaffff", 3]] as const) {
+    dibujo.strokeStyle = color;
+    dibujo.lineWidth = ancho;
+    dibujo.stroke();
+  }
 
   const p = motor.sonando ? Math.floor(motor.pulsoEn(audio.ahora())) : -1;
   if (p !== pulsoVisto) { pulsoVisto = p; puntos.forEach((li, i) => li.classList.toggle("ya", p >= 0 && i === p % 4)); }

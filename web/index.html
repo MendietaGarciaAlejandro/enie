@@ -7,39 +7,53 @@
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-<header>
-  <h1 aria-label="Ñ en vivo"><canvas id="tilde" width="168" height="56" aria-hidden="true"></canvas><span aria-hidden="true">N</span></h1>
-  <div class="controles">
-    <button id="tocar" class="principal" title="Ctrl + Intro">Ejecutar</button>
-    <button id="parar" title="Ctrl + punto">Parar</button>
-    <label>Ejemplo <select id="ejemplos"></select></label>
+<div class="ventana">
+  <header class="marco">
+    <h1 id="titulo">Ñ en vivo</h1>
+  </header>
+  <div class="contenido">
+    <nav class="barra" aria-label="Opciones">
+      <div id="menus"></div>
+      <label>Ejemplo <select id="ejemplos"></select></label>
+    </nav>
+    <main>
+      <section class="editor" aria-label="Editor">
+        <div id="numeros" aria-hidden="true"></div>
+        <div class="capas">
+          <pre id="pintado" aria-hidden="true"></pre>
+          <textarea id="codigo" aria-label="Código en Ñ" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+        </div>
+      </section>
+      <aside>
+        <section>
+          <h2>Sonando</h2>
+          <ul id="bucles"></ul>
+        </section>
+        <section>
+          <h2>Tus sonidos</h2>
+          <ul id="sonidos"></ul>
+          <button id="anadir">Añadir sonidos…</button>
+          <input id="archivo" type="file" accept="audio/*" multiple hidden>
+        </section>
+        <section class="crece">
+          <h2>Salida</h2>
+          <div id="salida" role="log" aria-live="polite"></div>
+        </section>
+      </aside>
+    </main>
+    <footer class="mandos">
+      <div class="pantalla" aria-hidden="true">
+        <div class="enie"><canvas id="tilde" width="168" height="56"></canvas><span>N</span></div>
+        <ol id="pulsos"><li></li><li></li><li></li><li></li></ol>
+      </div>
+      <div class="transporte">
+        <button id="parar" aria-label="Parar" title="Parar (Ctrl + punto)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg></button>
+        <button id="tocar" aria-label="Ejecutar" title="Ejecutar (Ctrl + Intro)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.2v15.6a.8.8 0 0 0 1.2.7l12.4-7.8a.8.8 0 0 0 0-1.4L8.700 3.500a.8.8 0 0 0-1.200.7z"/></svg></button>
+      </div>
+      <p class="atajos"><span><kbd>Ctrl</kbd> + <kbd>Intro</kbd> Ejecutar</span><span><kbd>Ctrl</kbd> + <kbd>.</kbd> Parar</span></p>
+    </footer>
   </div>
-  <ol id="pulsos" aria-hidden="true"><li></li><li></li><li></li><li></li></ol>
-</header>
-<main>
-  <section class="editor" aria-label="Editor">
-    <div id="numeros" aria-hidden="true"></div>
-    <div class="capas">
-      <pre id="pintado" aria-hidden="true"></pre>
-      <textarea id="codigo" aria-label="Código en Ñ" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
-    </div>
-  </section>
-  <aside>
-    <section>
-      <h2>Sonando</h2>
-      <ul id="bucles"></ul>
-    </section>
-    <section>
-      <div class="titulo"><h2>Tus sonidos</h2><button id="anadir">Añadir</button></div>
-      <input id="archivo" type="file" accept="audio/*" multiple hidden>
-      <ul id="sonidos"></ul>
-    </section>
-    <section class="crece">
-      <h2>Salida</h2>
-      <div id="salida" role="log" aria-live="polite"></div>
-    </section>
-  </aside>
-</main>
+</div>
 <script type="module" src="app.js"></script>
 </body>
 </html>

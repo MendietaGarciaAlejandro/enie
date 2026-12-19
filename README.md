@@ -173,7 +173,7 @@ src/ejecucion    lo que necesita un programa en marcha: hilos, Decimal, operacio
 src/biblioteca   los módulos ñ/…: sus firmas se escriben en Ñ y su código en TypeScript
 src/cli.ts       la orden enie
 web              el editor en vivo (editor.ts) y su versión web (app.ts)
-escritorio       la app: principal.ts (ventana, menús) y pantalla.ts (archivos, sesión)
+escritorio       la app: principal.ts (ventana, menús), marco.ts (cristal) y pantalla.ts (archivos, sesión)
 ```
 
 Las funciones que pueden pausarse se traducen a generadores; las demás, a funciones normales, que son más rápidas.

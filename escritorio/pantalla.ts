@@ -6,6 +6,7 @@ import { ipcRenderer, webUtils } from "electron";
 import { archivos, datos } from "../src/biblioteca/servidor.ts";
 import { editor, iniciar } from "../web/editor.ts";
 import { EJEMPLOS } from "../web/ejemplos.ts";
+import { ponerMarco } from "./marco.ts";
 
 /** El editor dentro de la app de escritorio: abre y guarda archivos, y los programas pueden usar Node. */
 
@@ -20,7 +21,8 @@ const carpeta = () => (ruta ? dirname(ruta) : homedir());
 const sucio = () => editor.texto !== enDisco;
 
 function anotar() {
-  ipcRenderer.send("estado", nombre(), sucio(), !!ruta);
+  document.getElementById("titulo")!.textContent = document.title = `${sucio() ? "● " : ""}${nombre()} · Ñ en vivo`;
+  ipcRenderer.send("estado", sucio(), !!ruta);
   clearTimeout(espera);
   espera = setTimeout(grabarSesion, 200);
 }
@@ -127,4 +129,5 @@ async function empezar() {
   if (pedida && pedida !== s.ruta) await ORDENES["abrir-ruta"](pedida);
 }
 function recuperar(texto: string, r?: string) { editor.abrir(texto, r ?? SIN_NOMBRE); anotar(); }
+ponerMarco();
 empezar();

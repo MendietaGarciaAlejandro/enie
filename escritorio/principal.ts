@@ -1,8 +1,10 @@
 import { resolve } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstructorOptions } from "electron";
+import type { MenuPropio } from "./marco.ts";
 
 /** Proceso principal: la ventana, los menús y los diálogos. Los programas de Ñ corren en pantalla.ts. */
 
+const mac = process.platform === "darwin";
 let ventana: BrowserWindow | undefined;
 /** Hay cambios sin guardar en un archivo. */
 let sucio = false;
@@ -18,8 +20,9 @@ const ordenar = (orden: string, dato?: string) => ventana?.webContents.send("ord
 function crearVentana() {
   sucio = false;
   const v = ventana = new BrowserWindow({
-    width: 1200, height: 800, minWidth: 420, minHeight: 420, backgroundColor: "#14252b", title: "Ñ en vivo",
+    width: 1200, height: 800, minWidth: 420, minHeight: 420, backgroundColor: "#157fa8", title: "Ñ en vivo",
     icon: resolve(__dirname, "icono.png"),
+    ...(mac ? { titleBarStyle: "hiddenInset" } : { frame: false }),
     webPreferences: {
       // Como cualquier entorno de programación, ejecuta los programas del usuario con sus permisos.
       // Por eso la ventana solo carga archivos de la propia app y nunca navega a otra página.
@@ -31,6 +34,7 @@ function crearVentana() {
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: "deny" };
   });
+  for (const e of ["maximize", "unmaximize"] as const) v.on(e as "maximize", () => v.webContents.send("maximizada", v.isMaximized()));
   v.webContents.on("will-navigate", (e) => e.preventDefault());
   v.webContents.session.setPermissionRequestHandler((_, __, responder) => responder(false));
   v.on("close", (e) => { if (sucio) { e.preventDefault(); ordenar("cerrar"); } });
@@ -47,9 +51,8 @@ function crearVentana() {
 }
 
 ipcMain.handle("inicio", () => { const p = pendiente; pendiente = undefined; return { pedida: p, sesion: resolve(app.getPath("userData"), "sesion.json") }; });
-ipcMain.on("estado", (_, nombre: string, cambios: boolean, enArchivo: boolean) => {
+ipcMain.on("estado", (_, cambios: boolean, enArchivo: boolean) => {
   sucio = cambios && enArchivo;
-  ventana?.setTitle(`${cambios ? "● " : ""}${nombre} · Ñ en vivo`);
   ventana?.setDocumentEdited(cambios);
 });
 ipcMain.on("cerrar-ya", () => { sucio = false; ventana?.close(); });
@@ -71,7 +74,6 @@ ipcMain.handle("preguntar-guardar", async (_, nombre: string) => {
 
 const orden = (label: string, accelerator: string, que: string, registerAccelerator = true): MenuItemConstructorOptions =>
   ({ label, accelerator, registerAccelerator, click: () => ordenar(que) });
-const mac = process.platform === "darwin";
 const separador: MenuItemConstructorOptions = { type: "separator" };
 const menu: MenuItemConstructorOptions[] = [
   ...(mac ? [{ role: "appMenu" } as MenuItemConstructorOptions] : []),
@@ -84,19 +86,35 @@ const menu: MenuItemConstructorOptions[] = [
   },
   {
     label: "&Editar", submenu: [
-      { role: "undo", label: "Deshacer" }, { role: "redo", label: "Rehacer" }, separador,
-      { role: "cut", label: "Cortar" }, { role: "copy", label: "Copiar" }, { role: "paste", label: "Pegar" }, { role: "selectAll", label: "Seleccionar todo" },
+      { role: "undo", label: "Deshacer", accelerator: "CmdOrCtrl+Z" }, { role: "redo", label: "Rehacer", accelerator: mac ? "Cmd+Shift+Z" : "Ctrl+Y" }, separador,
+      { role: "cut", label: "Cortar", accelerator: "CmdOrCtrl+X" }, { role: "copy", label: "Copiar", accelerator: "CmdOrCtrl+C" },
+      { role: "paste", label: "Pegar", accelerator: "CmdOrCtrl+V" }, { role: "selectAll", label: "Seleccionar todo", accelerator: "CmdOrCtrl+A" },
     ],
   },
   // La página ya atiende estas dos teclas: aquí solo se muestran.
   { label: "&Programa", submenu: [orden("Ejecutar", "CmdOrCtrl+Enter", "ejecutar", false), orden("Parar", "CmdOrCtrl+.", "parar", false)] },
   {
     label: "&Ver", submenu: [
-      { role: "zoomIn", label: "Acercar", accelerator: "CmdOrCtrl+Plus" }, { role: "zoomOut", label: "Alejar" }, { role: "resetZoom", label: "Tamaño normal" }, separador,
-      { role: "togglefullscreen", label: "Pantalla completa" }, { role: "toggleDevTools", label: "Herramientas de desarrollo" },
+      { role: "zoomIn", label: "Acercar", accelerator: "CmdOrCtrl+Plus" }, { role: "zoomOut", label: "Alejar", accelerator: "CmdOrCtrl+-" }, { role: "resetZoom", label: "Tamaño normal", accelerator: "CmdOrCtrl+0" }, separador,
+      { role: "togglefullscreen", label: "Pantalla completa", accelerator: mac ? "Ctrl+Cmd+F" : "F11" }, { role: "toggleDevTools", label: "Herramientas de desarrollo", accelerator: mac ? "Alt+Cmd+I" : "Ctrl+Shift+I" },
     ],
   },
 ];
+
+// Fuera de Mac la ventana no tiene marco del sistema: la página dibuja estos mismos menús (marco.ts).
+const entradas = () => (Menu.getApplicationMenu()?.items ?? []).map((m) => ({ etiqueta: m.label.replace("&", ""), items: m.submenu!.items }));
+const TECLAS: [string, string][] = [["CmdOrCtrl", "Ctrl"], ["Shift", "Mayús"], ["Enter", "Intro"], ["Plus", "más"]];
+const atajo = (a: unknown) => (typeof a === "string" ? TECLAS.reduce((s, [de, por]) => s.replace(de, por), a) : "");
+ipcMain.handle("menus", (): MenuPropio[] => entradas().map(({ etiqueta, items }) => ({
+  etiqueta, entradas: items.map((i) => ({ etiqueta: i.label, atajo: atajo(i.accelerator), separador: i.type === "separator" })),
+})));
+ipcMain.on("menu", (_, i: number, j: number) => entradas()[i]?.items[j]?.click(undefined, ventana, ventana?.webContents));
+ipcMain.on("ventana", (_, accion: string) => {
+  if (accion === "minimizar") ventana?.minimize();
+  else if (accion === "cerrar") ventana?.close();
+  else if (ventana?.isMaximized()) ventana.unmaximize();
+  else ventana?.maximize();
+});
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
