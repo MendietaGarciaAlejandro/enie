@@ -41,7 +41,7 @@ Está hecho o configurado, pero nadie lo ha probado todavía:
 
 ## Fase 1: una base fiable
 
-- [ ] Pruebas automáticas en GitHub con cada cambio, en Windows, Mac y Linux
+- [x] Pruebas automáticas en GitHub con cada cambio, en Windows, Mac y Linux
 - [ ] Crear allí las apps de los tres sistemas y publicarlas en *Releases*
 - [x] Pruebas de la app de escritorio dentro del proyecto
 - [ ] Elegir una licencia antes de hacer público el repositorio
