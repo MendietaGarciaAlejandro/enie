@@ -639,8 +639,8 @@ No pide la de antes, porque quien puede tocar ese archivo ya puede hacer lo que 
 GitHub pasa las pruebas en Windows, Mac y Linux con cada cambio que se sube. Para publicar, cambia `version` en `package.json` y en `vscode/package.json`, cuenta lo nuevo en [CAMBIOS.md](CAMBIOS.md), guarda el commit y sube una etiqueta con el mismo número:
 
 ```
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
 GitHub crea las apps de los tres sistemas, las prueba y, si todo va bien, las publica en *Releases*. Para crearlas sin publicar, lanza «Publicar» a mano desde la pestaña *Actions*.

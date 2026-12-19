@@ -1,10 +1,33 @@
 # Cambios
 
-## Sin publicar
+## 0.3.0
 
+Para quien empieza: Ñ en vivo ahora enseña Ñ, y ayuda mientras escribes.
+
+**Ñ en vivo**
+- Un tutorial de 17 lecciones cortas, con música, que enseña Ñ desde cero. Se abre con el botón «Aprender», y no toca el programa que tengas.
+- Sugerencias al escribir: lo que vale en cada sitio, también los instrumentos, los efectos, las escalas y tus propios sonidos.
+- Qué hace cada cosa, al dejar el ratón encima o con F1. De tus funciones cuenta el comentario que tengan encima.
+
+**La extensión de VS Code**
+- Esas mismas explicaciones, y sugerencias dentro de los textos.
+
+**Servidores**
 - `enie contraseña datos.db` pone otra contraseña a quien la haya olvidado, también a quien administra.
-- Ayuda al escribir en Ñ en vivo: sugiere lo que vale en cada sitio, también los instrumentos, los efectos y las escalas, y explica cada cosa con el ratón o con F1. También cuenta tus funciones, con el comentario que tengan encima.
-- Un tutorial dentro de Ñ en vivo: 17 lecciones cortas, con música, que enseñan Ñ desde cero. Se abre con el botón «Aprender».
+
+**Licencia:** GNU AGPL 3.0, con una [excepción](https://github.com/MendietaGarciaAlejandro/enie/blob/v0.3.0/EXCEPCION.md) para que los programas hechos con Ñ sean de quien los hace.
+
+**Qué archivo descargar**
+
+| Sistema | Archivo |
+|---|---|
+| Windows, para instalar | `enie-0.3.0-instalador.exe` |
+| Windows, para llevar en un USB | `enie-0.3.0-portable.zip` |
+| Windows, un solo archivo | `enie-0.3.0-unico.exe` |
+| Mac | el `.dmg`: `arm64` para los Apple Silicon y `x64` para los Intel |
+| Linux | el `.AppImage` |
+
+Las apps no están firmadas, así que Windows y Mac avisan al abrirlas la primera vez. Un programa de Ñ tiene en la app los mismos permisos que tú: no ejecutes los de alguien en quien no confíes.
 
 ## 0.2.0
 
