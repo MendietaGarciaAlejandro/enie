@@ -48,6 +48,8 @@ jobs:
       - run: npm run pruebas
       - name: Crear la app
         run: npm run escritorio:instalador
+      # Mac guarda la «Ñ» de los archivos como «N» más tilde. Si el nombre de la app (extendInfo, en package.json)
+      # no está escrito igual, no encuentra sus programas auxiliares y se cierra al abrirse.
       - name: Probar la app creada
         timeout-minutes: 10
         run: |
@@ -74,12 +76,21 @@ jobs:
           }
           echo "== Tal como está"
           abrir "$app" original
-          echo "== Con otro nombre, sin Ñ"
-          ditto "$app" "$RUNNER_TEMP/otra/Enie.app"
-          abrir "$RUNNER_TEMP/otra/Enie.app" otro-nombre
-          echo "== Firmada otra vez"
-          codesign --force --deep --sign - "$RUNNER_TEMP/otra/Enie.app" 2>&1
-          abrir "$RUNNER_TEMP/otra/Enie.app" firmada
+          echo "== Sin Ñ en ningún nombre"
+          otra="$RUNNER_TEMP/otra/Enie.app"
+          ditto "$app" "$otra"
+          mv "$otra"/Contents/MacOS/* "$otra/Contents/MacOS/Enie"
+          plutil -replace CFBundleName -string Enie "$otra/Contents/Info.plist"
+          plutil -replace CFBundleExecutable -string Enie "$otra/Contents/Info.plist"
+          for h in "$otra"/Contents/Frameworks/*Helper*.app; do
+            n="Enie Helper${h##*Helper}"
+            mv "$h" "$otra/Contents/Frameworks/$n"
+            h="$otra/Contents/Frameworks/$n"
+            mv "$h"/Contents/MacOS/* "$h/Contents/MacOS/${n%.app}"
+            plutil -replace CFBundleExecutable -string "${n%.app}" "$h/Contents/Info.plist"
+          done
+          codesign --force --deep --sign - "$otra" 2>&1
+          abrir "$otra" sin-enie
           echo "== Informes de error"
           for f in ~/Library/Logs/DiagnosticReports/*.ips; do echo "$f"; head -c 6000 "$f"; echo; done
           log show --last 5m --style compact --predicate 'process == "amfid" OR process == "syspolicyd" OR eventMessage CONTAINS "enie.envivo"' 2> /dev/null | tail -40

@@ -84,7 +84,10 @@
       },
       "category": "public.app-category.music",
       "identity": "-",
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "CFBundleName": "N\u0303 en vivo"
+      }
     },
     "linux": {
       "target": "AppImage",
