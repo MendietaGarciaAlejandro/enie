@@ -2,7 +2,7 @@ export type Tipo =
   | { c: "numero" | "texto" | "logico" | "decimal" | "nulo" | "nada" | "sql" }
   /** `sinDeducir`: aún no se sabe, como el tipo de `Opción.Nada`; vale cualquiera que venga después. */
   | { c: "cualquiera"; sinDeducir?: boolean }
-  | { c: "lista" | "mapa" | "nulable"; de: Tipo }
+  | { c: "lista" | "secuencia" | "mapa" | "nulable"; de: Tipo }
   | { c: "funcion"; params: Tipo[]; retorno: Tipo }
   | { c: "estructura" | "interfaz"; def: DefEstructura; args: Tipo[] }
   | { c: "enumeracion"; def: DefEnumeracion; args: Tipo[] }
@@ -18,6 +18,12 @@ export interface InfoFuncion {
   retorno?: Tipo;
   /** Puede pausarse (esperar un pulso, una consulta…). Se deduce; nadie tiene que escribirlo. */
   suspende: boolean;
+  /** Se sabe con seguridad que se pausa; `suspende` incluye también las que solo podrían. */
+  espera?: boolean;
+  /** Contiene `producir`: devuelve una secuencia, y su cuerpo se ejecuta al recorrerla. */
+  produce?: boolean;
+  /** A quién llama el cuerpo de una secuencia. No pausa a quien la crea. */
+  dentro?: Set<InfoFuncion>;
   /** Escrita en JavaScript. */
   nativa?: boolean;
   /** En una interfaz, los métodos sin cuerpo son obligatorios. */
@@ -78,6 +84,7 @@ export function describir(t: Tipo): string {
     case "cualquiera": return "Cualquiera";
     case "sql": return "SQL";
     case "lista": return `Lista<${describir(t.de)}>`;
+    case "secuencia": return `Secuencia<${describir(t.de)}>`;
     case "mapa": return `Mapa<${describir(t.de)}>`;
     case "nulable": return `${describir(t.de)}?`;
     case "funcion": return `(${t.params.map(describir).join(", ")}) => ${describir(t.retorno)}`;
@@ -107,6 +114,8 @@ export function asignable(de: Tipo, a: Tipo): "si" | "comprobar" | "no" {
   if (a.c === "nada") return "no";
   if (de.c === "cualquiera") return a.c === "generico" || a.c === "funcion" ? "si" : a.c === "sql" ? "no" : "comprobar";
   if (a.c === "nulable") return de.c === "nulo" ? "si" : asignable(de.c === "nulable" ? de.de : de, a.de);
+  // Una secuencia solo se lee, así que una lista sirve como secuencia.
+  if (a.c === "secuencia" && (de.c === "secuencia" || de.c === "lista")) return asignable(de.de, a.de);
   if ((a.c === "lista" && de.c === "lista") || (a.c === "mapa" && de.c === "mapa")) return asignable(de.de, a.de);
   if ("args" in a && "args" in de) {
     // Caja<Numero> no vale como Caja<Numero?>: quien la reciba podría guardar un nulo dentro.
@@ -185,7 +194,7 @@ export function deducir(param: Tipo, arg: Tipo, m: Map<string, Tipo>): void {
   if (param.c === "generico" && param.libre) {
     if (!m.has(param.nombre) && arg.c !== "nada" && arg.c !== "nulo" && !(arg.c === "cualquiera" && arg.sinDeducir)) m.set(param.nombre, arg);
   } else if (param.c === "nulable") deducir(param.de, arg.c === "nulable" ? arg.de : arg, m);
-  else if ("de" in param && "de" in arg && param.c === arg.c) deducir(param.de, arg.de, m);
+  else if ("de" in param && "de" in arg && (param.c === arg.c || (param.c === "secuencia" && arg.c === "lista"))) deducir(param.de, arg.de, m);
   else if ("args" in param && "args" in arg) {
     const suyos = param.def === arg.def ? arg.args : param.c === "interfaz" ? argsDeInterfaz(arg, param.def) : undefined;
     suyos?.forEach((x, i) => deducir(param.args[i], x, m));

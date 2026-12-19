@@ -1,0 +1,35 @@
+// Secuencias: música que podría no acabar nunca, calculada nota a nota.
+usar "ñ/música"
+
+// Sube y baja por una escala para siempre.
+función paseo(escala: Lista<Número>): Secuencia<Número> {
+    mientras verdadero {
+        para n en escala { producir n }
+        para n en escala.parte(1, -1).invertida() { producir n }
+    }
+}
+
+// Reparte golpes lo más separados posible: (3, 8) es un ritmo de rumba.
+función repartir(golpes: Número, pasos: Número): Secuencia<Lógico> {
+    para i en 0..<pasos {
+        producir (i * golpes) % pasos < golpes
+    }
+}
+
+tempo(120)
+constante melodía = paseo(escala(La3, "menor"))
+constante acentos = repartir(3, 8).repetida()
+
+// Solo se calculan las 24 notas que van a sonar.
+constante tema = melodía.combinar(acentos, (n, fuerte) => si fuerte entonces n + 12 sino n)
+para n en tema.tomar(24) {
+    nota(n, 0.25)
+    esperar(0.25)
+}
+
+// Con un lector, cada llamada da la nota siguiente.
+constante siguiente = melodía.saltar(3).lector()
+repetir 4 veces {
+    nota(siguiente(), 0.5, sinte: "campana")
+    esperar(0.5)
+}

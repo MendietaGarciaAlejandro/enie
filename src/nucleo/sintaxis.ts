@@ -137,6 +137,7 @@ class Analizador {
           return { k: "devolver", pos, valor: vacio ? undefined : this.expr() };
         }
         case "romper": case "continuar": this.tomar(); return { k: t.valor, pos };
+        case "producir": this.tomar(); return { k: "producir", pos, valor: this.expr() };
         case "lanzar": this.tomar(); return { k: "lanzar", pos, valor: this.expr() };
         case "intentar": {
           this.tomar();

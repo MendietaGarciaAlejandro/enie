@@ -57,6 +57,24 @@ función alguno(condicion: (T) => Logico): Logico
 función todos(condicion: (T) => Logico): Logico
 función reducir<U>(inicial: U, funcion_: (U, T) => U): U
 función ordenada(clave: (T) => Cualquiera): Lista<T>
+función secuencia(): Secuencia<T>
+`,
+  secuencia: `
+función tomar(cuantos: Numero): Secuencia<T>
+función saltar(cuantos: Numero): Secuencia<T>
+función tomar_mientras(condicion: (T) => Logico): Secuencia<T>
+función mapear<U>(funcion_: (T) => U): Secuencia<U>
+función filtrar(condicion: (T) => Logico): Secuencia<T>
+función acumular<U>(inicial: U, funcion_: (U, T) => U): Secuencia<U>
+función combinar<U, V>(otra: Secuencia<U>, funcion_: (T, U) => V): Secuencia<V>
+función unida(otra: Secuencia<T>): Secuencia<T>
+función repetida(): Secuencia<T>
+función primero(): T?
+función buscar(condicion: (T) => Logico): T?
+función reducir<U>(inicial: U, funcion_: (U, T) => U): U
+función a_lista(): Lista<T>
+/* Una función que da el siguiente valor cada vez que se llama, o nulo al acabar. */
+función lector(): () => T?
 `,
   mapa: `
 función longitud(): Numero

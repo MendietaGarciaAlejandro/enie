@@ -51,6 +51,8 @@ export class Comprobador {
   private genericos: Map<string, string>[] = [];
   private usados = new Map<string, number>(RESERVADAS.map((r) => [r, 1]));
   private defectos: { info: InfoFuncion; pos: Posicion }[] = [];
+  /** Funciones que se ejecutan al recorrer una secuencia: nunca pueden esperar. */
+  private inmediatas: { info: InfoFuncion; pos: Posicion }[] = [];
   private frescos = 0;
   private nAmpliaciones = 0;
   private nativo: boolean;
@@ -126,6 +128,10 @@ export class Comprobador {
     for (const d of this.defectos) {
       if (d.info.suspende) this.error("Un valor por defecto no puede esperar ni llamar a funciones desconocidas", d.pos, "Usa nulo por defecto y calcula el valor dentro de la función");
     }
+    for (const { info, pos } of this.inmediatas) {
+      const quien = info.produce ? [...(info.dentro ?? [])].find((l) => l.espera) : info.espera ? info : undefined;
+      if (quien) this.error(info.produce ? `«${info.nombre}» produce una secuencia y no puede esperar, pero llama a «${quien.nombre}»` : "Las funciones de una secuencia no pueden esperar", pos, "Calcula los valores en la secuencia, y espera al recorrerla");
+    }
   }
 
   private error(m: string, pos: Posicion, pista?: string): Tipo {
@@ -157,9 +163,9 @@ export class Comprobador {
   }
   private tipoBase(t: TipoEscrito): Tipo {
     if (t.params) return { c: "funcion", params: t.params.map((p) => this.tipo(p)), retorno: this.tipo(t.retorno) };
-    if (t.nombre === "Lista" || t.nombre === "Mapa") {
+    if (t.nombre === "Lista" || t.nombre === "Mapa" || t.nombre === "Secuencia") {
       if (t.args.length > 1) return this.error(`${t.original} lleva un solo tipo`, t.pos, "Las claves de un Mapa siempre son Texto: Mapa<Numero>");
-      return { c: t.nombre === "Lista" ? "lista" : "mapa", de: this.tipo(t.args[0]) };
+      return { c: t.nombre === "Lista" ? "lista" : t.nombre === "Mapa" ? "mapa" : "secuencia", de: this.tipo(t.args[0]) };
     }
     if (t.modulo) {
       const m = this.ambito.buscar(t.modulo.nombre)?.tipo;
@@ -172,7 +178,7 @@ export class Comprobador {
     if (simple) return t.args.length ? this.error(`«${t.original}» no lleva tipos entre < >`, t.pos) : simple;
     const tipo = tipoDe(this.ambito.buscar(t.nombre));
     if (tipo) return this.conArgs(tipo, t);
-    const tipos = [...Object.keys(SIMPLES), "Lista", "Mapa", ...[...this.ambito.nombres()].filter((n) => tipoDe(this.ambito.buscar(n)))];
+    const tipos = [...Object.keys(SIMPLES), "Lista", "Mapa", "Secuencia", ...[...this.ambito.nombres()].filter((n) => tipoDe(this.ambito.buscar(n)))];
     return this.error(`No conozco el tipo «${t.original}»`, t.pos, this.quiza(t.nombre, tipos) ?? (/^\p{Lu}$/u.test(t.nombre) ? `Si es un genérico, decláralo antes: función f<${t.nombre}>(…) o ampliar<${t.nombre}> …` : undefined));
   }
 
@@ -253,6 +259,12 @@ export class Comprobador {
       if (fn.retorno || !fn.cuerpo) info.retorno = this.tipo(fn.retorno, NADA);
     });
     info.suspende = !!fn.suspende;
+    info.espera = info.suspende;
+    if (fn.cuerpo && produce(fn.cuerpo)) {
+      info.produce = true;
+      info.dentro = new Set();
+      this.inmediatas.push({ info, pos: fn.pos });
+    }
     info.nativa = !fn.cuerpo;
     info.conCuerpo = !!fn.cuerpo;
     this.infos.push(info);
@@ -281,7 +293,10 @@ export class Comprobador {
     this.sentencias(fn.cuerpo!);
     this.ambito = this.ambito.padre!;
     const sale = siempreSale(fn.cuerpo!);
-    if (declarado && declarado.c !== "nada" && declarado.c !== "cualquiera" && !sale && !ignoraRetorno) {
+    if (info.produce) {
+      if (declarado && declarado.c !== "secuencia" && declarado.c !== "cualquiera") this.error(`«${info.nombre}» usa «producir», así que devuelve una Secuencia, no ${describir(declarado)}`, fn.pos);
+      info.retorno ??= { c: "secuencia", de: this.ctx.retornos.length ? this.ctx.retornos.reduce(unir) : CUALQUIERA };
+    } else if (declarado && declarado.c !== "nada" && declarado.c !== "cualquiera" && !sale && !ignoraRetorno) {
       this.error(`«${info.nombre}» tiene que devolver ${describir(declarado)}, pero hay caminos que no devuelven nada`, fn.pos, "Añade un «devolver» al final");
     }
     if (!info.retorno) {
@@ -363,7 +378,7 @@ export class Comprobador {
       deducir(abierto, b!, s.m);
       this.encajar(der, b!, s.param!, "este valor");
     }
-    this.ctx.info.llamadas.add(s.o.info);
+    this.llama(s.o.info);
     e.propio = s.o;
     return cerrar(sustituir(this.retornoDe(s.o.info), new Map(s.o.genericos.map((g) => [g, s.m.get(g) ?? CUALQUIERA]))));
   }
@@ -634,7 +649,7 @@ export class Comprobador {
       case "para": {
         const t = this.expr(s.en);
         let clave: Tipo = NUMERO, de: Tipo = CUALQUIERA;
-        if (t.c === "lista") de = t.de;
+        if (t.c === "lista" || t.c === "secuencia") de = t.de;
         else if (t.c === "texto") de = TEXTO;
         else if (t.c === "mapa") { clave = TEXTO; de = s.vars.length === 1 ? TEXTO : t.de; }
         else if (t.c === "cualquiera") clave = CUALQUIERA;
@@ -647,6 +662,10 @@ export class Comprobador {
       case "devolver": {
         const c = this.ctx;
         if (c.info.nombre === "el programa") { this.error("«devolver» solo se usa dentro de una función", s.pos); if (s.valor) this.expr(s.valor); return; }
+        if (c.info.produce) {
+          if (s.valor) { this.expr(s.valor); this.error("Una función que usa «producir» no devuelve un valor", s.pos, "Para terminar la secuencia, escribe solo «devolver»"); }
+          return;
+        }
         if (c.ignoraRetorno) { if (s.valor) this.expr(s.valor); return; }
         if (!s.valor) {
           if (c.declarado && c.declarado.c !== "nada" && c.declarado.c !== "cualquiera") this.error(`Aquí hay que devolver ${describir(c.declarado)}`, s.pos);
@@ -663,6 +682,12 @@ export class Comprobador {
       case "romper": case "continuar":
         if (!this.ctx.bucles) this.error(`«${s.k}» solo se usa dentro de un bucle`, s.pos);
         return;
+      case "producir": {
+        const c = this.ctx, de = c.declarado?.c === "secuencia" ? c.declarado.de : undefined;
+        if (!c.info.produce) { this.error("«producir» solo se usa dentro de una función", s.pos); this.expr(s.valor); return; }
+        c.retornos.push(this.valor(s.valor, de, "lo que se produce"));
+        return;
+      }
       case "lanzar": {
         const t = this.expr(s.valor);
         if (t.c !== "texto" && t.c !== "cualquiera" && !(t.c === "estructura" && t.def.id === "global#Error")) {
@@ -798,7 +823,7 @@ export class Comprobador {
         return this.ambito.estrecho(s) ?? s.tipo;
       }
       case "lista": {
-        const de = esperado?.c === "lista" && !tieneLibres(esperado.de) ? esperado.de : undefined;
+        const de = (esperado?.c === "lista" || esperado?.c === "secuencia") && !tieneLibres(esperado.de) ? esperado.de : undefined;
         if (de) { for (const x of e.elementos) this.valor(x, de, "cada elemento"); return lista(de); }
         const ts = e.elementos.map((x) => this.valor(x, undefined, "un elemento"));
         return lista(ts.length ? ts.reduce(unir) : CUALQUIERA);
@@ -937,8 +962,13 @@ export class Comprobador {
       return this.error(`«${t.def.nombre}» no tiene «${e.original}»`, e.pos, this.quiza(e.nombre, [...t.def.campos.map((x) => x.nombre), ...t.def.metodos.keys(), ...this.nombresAmpliados(t)]));
     }
     if (metodosDe(t)?.has(e.nombre)) return this.error(`Para llamar a «${e.original}» faltan los paréntesis`, e.pos, `Escribe .${e.original}()`);
-    return this.error(`${describir(t)} no tiene «${e.original}»`, e.pos, t.c === "mapa" ? `Para leer una clave: mapa["${e.original}"]` : this.quiza(e.nombre, [...(metodosDe(t)?.keys() ?? []), ...this.nombresAmpliados(t)]));
+    return this.error(`${describir(t)} no tiene «${e.original}»`, e.pos, t.c === "mapa" ? `Para leer una clave: mapa["${e.original}"]` : t.c === "secuencia" && metodosDe(lista(t.de))!.has(e.nombre) ? "Solo lo tienen las listas: conviértela antes con a_lista()" : this.quiza(e.nombre, [...(metodosDe(t)?.keys() ?? []), ...this.nombresAmpliados(t)]));
   }
+
+  /** Anota que la función actual llama a `info`. */
+  private llama(info: InfoFuncion) { const { produce, dentro, llamadas } = this.ctx.info; (produce ? dentro! : llamadas).add(info); }
+  /** No se sabe a quién se llama, así que podría pausarse; dentro de una secuencia se comprueba al ejecutar. */
+  private llamaDesconocida() { if (!this.ctx.info.produce) this.ctx.info.suspende = true; }
 
   // ── Llamadas ─────────────────────────────────────────────────
 
@@ -968,7 +998,7 @@ export class Comprobador {
       if ((t.c === "estructura" || t.c === "interfaz") && t.def.metodos.has(fn.nombre)) {
         const info = t.def.metodos.get(fn.nombre)!;
         const r = this.conFirma(e, info, genericosDe(t));
-        this.ctx.info.llamadas.add(info);
+        this.llama(info);
         e.plan = { c: "metodo", info, obj: fn.obj, nombre: fn.nombre, args: r.args };
         return r.tipo;
       }
@@ -977,7 +1007,7 @@ export class Comprobador {
       const ampliado = t.c === "cualquiera" || t.c === "modulo" || tieneMiembro(t, fn.nombre) ? undefined : this.ampliacionDe(t, fn.nombre, fn.pos);
       if (ampliado) {
         const { info, js } = ampliado.a, r = this.conFirma(e, info, ampliado.tipos);
-        this.ctx.info.llamadas.add(info);
+        this.llama(info);
         e.plan = { c: "ampliado", info, js, obj: fn.obj, args: r.args };
         return r.tipo;
       }
@@ -986,12 +1016,12 @@ export class Comprobador {
     const info = fn.k === "nombre" || fn.k === "miembro" ? fn.sim?.info : fn.k === "funcion" ? fn.info : undefined;
     if (info) {
       const r = this.conFirma(e, info);
-      this.ctx.info.llamadas.add(info);
+      this.llama(info);
       e.plan = { c: "funcion", info, args: r.args };
       return r.tipo;
     }
     // No se sabe a quién se llama, así que podría pausarse.
-    this.ctx.info.suspende = true;
+    this.llamaDesconocida();
     const nombrado = e.args.find((a) => a.nombre);
     if (nombrado) this.error("Aquí no se pueden usar argumentos con nombre", nombrado.pos, "No se sabe qué función es hasta ejecutar el programa");
     if (t.c === "funcion") {
@@ -1025,15 +1055,18 @@ export class Comprobador {
   }
 
   private metodoPropio(e: Llamada, fn: Extract<Expr, { k: "miembro" }>, t: Tipo, info: InfoFuncion): Tipo {
-    const T: Tipo = t.c === "lista" || t.c === "mapa" ? t.de : CUALQUIERA;
+    const T: Tipo = t.c === "lista" || t.c === "mapa" || t.c === "secuencia" ? t.de : CUALQUIERA;
     const r = this.conFirma(e, info, new Map([["T", T]]));
     const i = info.params.findIndex((p) => p.tipo.c === "funcion");
     let llama: InfoFuncion | "desconocida" | undefined;
     if (i >= 0 && r.args[i]) {
       const a = r.args[i]!;
       llama = (a.k === "funcion" ? a.info : a.k === "nombre" || a.k === "miembro" ? a.sim?.info : undefined) ?? "desconocida";
-      if (llama === "desconocida") this.ctx.info.suspende = true;
-      else this.ctx.info.llamadas.add(llama);
+      if (t.c === "secuencia") {
+        if (llama !== "desconocida") this.inmediatas.push({ info: llama, pos: a.pos });
+        llama = undefined;
+      } else if (llama === "desconocida") this.llamaDesconocida();
+      else this.llama(llama);
     }
     if (fn.nombre === "sumar" && T.c !== "numero" && T.c !== "decimal" && T.c !== "cualquiera") this.error(`No se puede sumar una ${describir(t)}`, e.pos, "Elige antes qué sumar: lista.mapear(x => x.total).sumar()");
     e.plan = { c: "propio", de: t.c, obj: fn.obj, nombre: fn.nombre, llama, args: r.args, ceroDecimal: fn.nombre === "sumar" && T.c === "decimal" };
@@ -1098,7 +1131,9 @@ export function propagar(comprobadores: Comprobador[]): void {
   for (let cambia = true; cambia;) {
     cambia = false;
     for (const i of infos) {
-      if (!i.suspende && [...i.llamadas].some((l) => l.suspende)) { i.suspende = true; cambia = true; }
+      for (const que of ["suspende", "espera"] as const) {
+        if (!i[que] && [...i.llamadas].some((l) => l[que])) { i[que] = true; cambia = true; }
+      }
     }
   }
   for (const c of comprobadores) c.revisarDefectos();
@@ -1121,6 +1156,14 @@ function encaja(tipo: Tipo, genericos: string[], t: Tipo): { m: Map<string, Tipo
   const suyo = sustituir(abierto, m);
   if (asignable(t, suyo) !== "si") return undefined;
   return { m, abrir, puntos: (iguales(cerrar(suyo), t) ? 2 : 0) + (genericos.length ? 0 : 1) };
+}
+
+/** ¿Hay un `producir` en este cuerpo, sin contar las funciones que tenga dentro? */
+function produce(nodo: unknown): boolean {
+  if (Array.isArray(nodo)) return nodo.some(produce);
+  if (!nodo || typeof nodo !== "object") return false;
+  const { k } = nodo as { k?: string };
+  return k === "producir" || (k !== "funcion" && Object.values(nodo).some(produce));
 }
 
 /** ¿Aparece el genérico `g` en `t`? */

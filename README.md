@@ -141,6 +141,16 @@ ampliar Número {
 }
 mostrar(-(Vector(1, 2) + 2 * Vector(3, 4)))
 
+// Secuencias: se calculan al recorrerlas, así que pueden ser infinitas.
+función pares(): Secuencia<Número> {
+    variable n = 0
+    mientras verdadero {
+        producir n
+        n += 2
+    }
+}
+para n en pares().filtrar(n => n % 3 == 0).tomar(3) { mostrar(n) }    // 0, 6, 12
+
 // Según: elige por el caso, y el compilador avisa si falta alguno.
 mostrar(según pago {
     Efectivo => "en efectivo"

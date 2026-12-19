@@ -86,6 +86,7 @@ export type Sent =
   | { k: "repetir"; pos: Posicion; veces: Expr; cuerpo: Sent[] }
   | { k: "para"; pos: Posicion; vars: Nombre[]; en: Expr; cuerpo: Sent[] }
   | { k: "devolver"; pos: Posicion; valor?: Expr }
+  | { k: "producir"; pos: Posicion; valor: Expr }
   | { k: "romper"; pos: Posicion }
   | { k: "continuar"; pos: Posicion }
   | { k: "lanzar"; pos: Posicion; valor: Expr }

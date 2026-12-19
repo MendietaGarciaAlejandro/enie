@@ -45,6 +45,15 @@ export class Caso {
 interface DatosCaso { original: string; campos: [string, string, Forma][] }
 interface DatosEnumeracion { id: string; nombre: string; casos: Map<string, DatosCaso> }
 
+/** Valores que se calculan al recorrerlos. Cada recorrido empieza desde el principio. */
+export class Secuencia {
+  static $nombre = "una Secuencia";
+  private crear: () => Iterator<unknown>;
+  constructor(crear: () => Iterator<unknown>) { this.crear = crear; }
+  [Symbol.iterator](): Iterator<unknown> { return this.crear(); }
+  toString(): string { return "Secuencia"; }
+}
+
 const ProtoGeneradora = Object.getPrototypeOf(function* () {});
 const esGeneradora = (f: unknown) => typeof f === "function" && Object.getPrototypeOf(f) === ProtoGeneradora;
 const esGen = (v: any): v is Gen => v != null && typeof v === "object" && typeof v.next === "function" && typeof v.throw === "function" && typeof v[Symbol.iterator] === "function";
@@ -76,6 +85,14 @@ export function* llamar(f: unknown, ...args: unknown[]): Gen {
   return yield* esperar((originales.get(f) ?? f as any)(...args));
 }
 
+/** Ejecuta de una vez algo que podría pausarse; si de verdad se pausa, es un error. */
+export function ya(r: unknown): unknown {
+  if (!esGen(r)) return r;
+  const paso = r.next();
+  if (!paso.done) { r.return(undefined); fallo("Una secuencia no puede esperar mientras calcula sus valores"); }
+  return paso.value;
+}
+
 export function tipoDe(v: unknown): string {
   if (v == null) return "nulo";
   switch (typeof v) {
@@ -86,6 +103,7 @@ export function tipoDe(v: unknown): string {
   }
   if (Array.isArray(v)) return "lista";
   if (v instanceof Decimal) return "decimal";
+  if (v instanceof Secuencia) return "secuencia";
   return esMapa(v) ? "mapa" : "otro";
 }
 function nombreTipo(v: unknown): string {
@@ -101,7 +119,7 @@ export function aTexto(v: unknown, dentro = false): string {
   if (typeof v === "boolean") return v ? "verdadero" : "falso";
   if (typeof v === "function") return "función";
   if (typeof v !== "object") return String(v);
-  if (v instanceof Decimal || v instanceof Date || v instanceof Caso) return v.toString();
+  if (v instanceof Decimal || v instanceof Date || v instanceof Caso || v instanceof Secuencia) return v.toString();
   if (v instanceof ErrorEjecucion) return v.mensaje;
   if (v instanceof Error) return v.message;
   if (Array.isArray(v)) return `[${v.map((x) => aTexto(x, true)).join(", ")}]`;
@@ -202,6 +220,27 @@ const metodos: Record<string, Record<string, F>> = {
     todos: (l: any[], f: F) => l.every((x) => f(x)),
     reducir: (l: any[], ini: any, f: F) => l.reduce((a, x) => f(a, x), ini),
     ordenada: (l: any[], f: F) => ordenar(l, l.map((x) => f(x))),
+    secuencia: (l: any[]) => new Secuencia(() => l[Symbol.iterator]()),
+  },
+  // También reciben listas, que valen como secuencias.
+  secuencia: {
+    tomar: (s: Iterable<any>, n: number) => perezosa(function* () { if (n < 1) return; let i = 0; for (const x of s) { yield x; if (++i >= n) return; } }),
+    saltar: (s: Iterable<any>, n: number) => perezosa(function* () { let i = 0; for (const x of s) if (i++ >= n) yield x; }),
+    tomar_mientras: (s: Iterable<any>, f: F) => perezosa(function* () { for (const x of s) { if (!ya(f(x))) return; yield x; } }),
+    mapear: (s: Iterable<any>, f: F) => perezosa(function* () { for (const x of s) yield ya(f(x)); }),
+    filtrar: (s: Iterable<any>, f: F) => perezosa(function* () { for (const x of s) if (ya(f(x))) yield x; }),
+    acumular: (s: Iterable<any>, a: any, f: F) => perezosa(function* () { let t = a; for (const x of s) yield t = ya(f(t, x)); }),
+    combinar: (s: Iterable<any>, otra: Iterable<any>, f: F) => perezosa(function* () {
+      const it = otra[Symbol.iterator]();
+      try { for (const x of s) { const y = it.next(); if (y.done) return; yield ya(f(x, y.value)); } } finally { it.return?.(); }
+    }),
+    unida: (s: Iterable<any>, otra: Iterable<any>) => perezosa(function* () { yield* s; yield* otra; }),
+    repetida: (s: Iterable<any>) => perezosa(function* () { for (let hay = true; hay;) { hay = false; for (const x of s) { hay = true; yield x; } } }),
+    primero: (s: Iterable<any>) => { for (const x of s) return x; return null; },
+    buscar: (s: Iterable<any>, f: F) => { for (const x of finita(s)) if (ya(f(x))) return x; return null; },
+    reducir: (s: Iterable<any>, a: any, f: F) => { for (const x of finita(s)) a = ya(f(a, x)); return a; },
+    a_lista: (s: Iterable<any>) => [...finita(s)],
+    lector: (s: Iterable<any>) => { const it = s[Symbol.iterator](); return () => { const r = it.next(); return r.done ? null : r.value; }; },
   },
   mapa: {
     longitud: (m: any) => Object.keys(m).length,
@@ -212,6 +251,13 @@ const metodos: Record<string, Record<string, F>> = {
     valores: (m: any) => Object.values(m),
   },
 };
+const perezosa = (f: () => Iterator<unknown>) => new Secuencia(f);
+const MUCHOS = 10_000_000;
+/** Corta una secuencia infinita antes de que agote la memoria. */
+function* finita(s: Iterable<any>): Iterable<any> {
+  let n = 0;
+  for (const x of s) { if (++n > MUCHOS) fallo("Esta secuencia no parece acabar nunca: usa antes tomar(…) para quedarte con una parte"); yield x; }
+}
 const ordenar = (l: any[], claves: any[]) => l.map((x, i) => [x, claves[i]]).sort((a, b) => comparar(a[1], b[1])).map(([x]) => x);
 
 /** Los mismos métodos cuando la función que reciben puede pausarse. */
@@ -226,6 +272,8 @@ const metodosPausa: Record<string, Record<string, (...a: any[]) => Gen>> = {
     *ordenada(l: any[], f) { return ordenar(l, (yield* metodosPausa.lista.mapear(l, f)) as any[]); },
   },
 };
+
+function* numerar(s: Iterable<unknown>): Iterable<[unknown, unknown]> { let i = 0; for (const x of s) yield [i++, x]; }
 
 export interface OpcionesRuntime {
   escribir: (linea: string) => void;
@@ -303,13 +351,14 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
   };
 
   return {
-    a, mapa, miembro, filas, aTexto, igual, comparar, sumar, llamar, esperar, pulso, metodos, metodosPausa,
+    a, mapa, miembro, filas, aTexto, igual, comparar, sumar, llamar, esperar, ya, pulso, metodos, metodosPausa,
     Hilo, SQL, Decimal, Caso, fallar, ErrorEjecucion,
     restar: operacion("restar", (a, b) => a - b, (a, b) => a.menos(b)),
     multiplicar: operacion("multiplicar", (a, b) => a * b, (a, b) => a.por(b)),
     dividir: operacion("dividir", (a, b) => a / noCero(b), (a, b) => a.entre(b)),
     resto: operacion("calcular el resto de", (a, b) => a % noCero(b), (a, b) => a.resto(b)),
     elevar: operacion("elevar", (a, b) => a ** b, (a, b) => a.elevado(b)),
+    secuencia: (f: (...a: any[]) => Iterator<unknown>, args: unknown[]) => new Secuencia(() => f(...args)),
     negar: (v: any) => (v instanceof Decimal ? v.negado() : typeof v === "number" ? -v : fallo(`No se puede cambiar el signo de ${nombreTipo(v)}`)),
     dec: (s: string) => Decimal.leer(s)!,
     sql: (textos: string[], valores: unknown[]) => new SQL(textos, valores),
@@ -388,6 +437,7 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
     },
     pares(v: any): Iterable<[unknown, unknown]> {
       if (esMapa(v)) return Object.entries(v);
+      if (v instanceof Secuencia) return numerar(v as Iterable<unknown>);
       if (v != null && typeof v[Symbol.iterator] === "function") return Array.from(v as Iterable<unknown>).entries();
       return fallo(`No se puede recorrer ${nombreTipo(v)}`);
     },

@@ -43,6 +43,8 @@ export const nombreMetodo = (n: string) => (n === "constructor" ? "constructor$"
 class Generador {
   opciones: Opciones;
   private segunes = 0;
+  /** Se está escribiendo el cuerpo de una secuencia: ahí `yield` produce valores, no espera. */
+  private enSecuencia = false;
   constructor(opciones: Opciones) { this.opciones = opciones; }
 
   sentencias(ss: Sent[]): string {
@@ -81,6 +83,7 @@ class Generador {
       case "devolver": return s.valor ? `return ${this.expr(s.valor)};` : "return null;";
       case "romper": return "break;";
       case "continuar": return "continue;";
+      case "producir": return `yield ${this.expr(s.valor)};`;
       case "lanzar": return `throw $.error(${this.expr(s.valor)});`;
       case "intentar": {
         let r = `try ${this.bloque(s.cuerpo)}`;
@@ -148,9 +151,15 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
     const params = [...antes, ...f.params.map((p) => `${p.sim!.js}${p.defecto ? ` = ${this.expr(p.defecto)}` : ""}`)].join(", ");
     const pausa = f.info!.suspende;
     const este = metodo ? "const $este = this;\n" : "";
-    if (metodo) return `${pausa ? "*" : ""}${nombre}(${params}) ${this.bloque(f.cuerpo!, este)}`;
-    if (!nombre && !pausa) return `((${params}) => ${this.bloque(f.cuerpo!)})`;
-    return nombre ? `function${pausa ? "*" : ""} ${nombre}(${params}) ${this.bloque(f.cuerpo!)}` : `(function* (${params}) ${this.bloque(f.cuerpo!)})`;
+    const cuerpo = this.dentroDe(!!f.info!.produce, () => {
+      if (!f.info!.produce) return this.bloque(f.cuerpo!, este);
+      // Cada recorrido empieza de nuevo, con los parámetros tal como llegaron.
+      const ps = f.params.map((p) => p.sim!.js).join(", ");
+      return `{\n${este}return $.secuencia(function* (${ps}) ${this.bloque(f.cuerpo!)}, [${ps}]);\n}`;
+    });
+    if (metodo) return `${pausa ? "*" : ""}${nombre}(${params}) ${cuerpo}`;
+    if (!nombre && !pausa) return `((${params}) => ${cuerpo})`;
+    return nombre ? `function${pausa ? "*" : ""} ${nombre}(${params}) ${cuerpo}` : `(function* (${params}) ${cuerpo})`;
   }
 
   /** Descripción de un tipo para comprobar valores al ejecutar. `propios`: los genéricos de lo que se define. */
@@ -209,8 +218,8 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
       case "rango": return `$.rango(${this.expr(e.desde)}, ${this.expr(e.hasta)}, ${e.excluye})`;
       case "elegir": return `(${this.expr(e.cond)} ? ${this.expr(e.siSi)} : ${this.expr(e.siNo)})`;
       case "segun": {
-        const s = `{\n${this.segun(e, (r) => `return ${this.expr(r.valor!)};\n`)}\n}`;
-        return e.info!.suspende ? `(yield* (function* () ${s})())` : `(() => ${s})()`;
+        const s = this.dentroDe(false, () => `{\n${this.segun(e, (r) => `return ${this.expr(r.valor!)};\n`)}\n}`);
+        return e.info!.suspende ? this.esperar(`(function* () ${s})()`) : `(() => ${s})()`;
       }
       case "miembro": {
         // `Estado.Pagada`: el objeto es la enumeración, que no tiene tipo propio.
@@ -226,8 +235,15 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
     }
   }
 
+  private dentroDe<T>(secuencia: boolean, f: () => T): T {
+    const previo = this.enSecuencia;
+    this.enSecuencia = secuencia;
+    try { return f(); } finally { this.enSecuencia = previo; }
+  }
+  /** Espera lo que da una función que puede pausarse. En una secuencia tiene que acabar en el momento. */
+  esperar(s: string): string { return this.enSecuencia ? `$.ya(${s})` : `(yield* ${s})`; }
   /** Espera el resultado solo si la función puede pausarse. */
-  pausar(info: InfoFuncion, s: string): string { return !info.suspende ? s : info.nativa ? `(yield* $.esperar(${s}))` : `(yield* ${s})`; }
+  pausar(info: InfoFuncion, s: string): string { return !info.suspende ? s : this.esperar(info.nativa ? `$.esperar(${s})` : s); }
   operador(o: Operador, a: string, ...b: string[]): string {
     return this.pausar(o.info, o.metodo ? `${a}.${o.js}(${b.join(", ")})` : `${o.js}(${[a, ...b].join(", ")})`);
   }
@@ -265,16 +281,16 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
         if (p.ceroDecimal) args.push('$.dec("0")');
         const pausa = p.llama === "desconocida" || p.llama?.suspende;
         const s = `.${p.de}.${p.nombre}(${[this.expr(p.obj), ...args].join(", ")})`;
-        return pausa ? `(yield* $.metodosPausa${s})` : `$.metodos${s}`;
+        return pausa ? this.esperar(`$.metodosPausa${s}`) : `$.metodos${s}`;
       }
       case "caso": return `${this.expr(p.fn)}(${args.join(", ")})`;
       case "construir": return `new ${this.expr(e.fn)}(${args.join(", ")})`;
       case "convertir": return p.args[0]!.conv?.c === "decimal" ? args[0] : `$.convertir(${args[0]}, ${txt(p.a.c)})`;
       case "dinamica":
         if (e.fn.k === "miembro" && e.fn.obj.tipo!.c === "cualquiera") {
-          return `(yield* $.llamarMetodo(${[this.expr(e.fn.obj), this.claves(e.fn), ...args].join(", ")}))`;
+          return this.esperar(`$.llamarMetodo(${[this.expr(e.fn.obj), this.claves(e.fn), ...args].join(", ")})`);
         }
-        return `(yield* $.llamar(${[this.expr(e.fn), ...args].join(", ")}))`;
+        return this.esperar(`$.llamar(${[this.expr(e.fn), ...args].join(", ")})`);
     }
   }
 }
