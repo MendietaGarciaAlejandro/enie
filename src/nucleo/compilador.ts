@@ -1,6 +1,6 @@
 import type { Sent } from "./arbol.ts";
 import { FECHAS } from "../biblioteca/fechas.ts";
-import { Comprobador, propagar, type Exportados } from "./comprobador.ts";
+import { Comprobador, propagar, type Ayuda, type Exportados } from "./comprobador.ts";
 import { ErroresCompilacion, ErrorEnie, parecido } from "./errores.ts";
 import { generar, type CodigoModulo, type Opciones } from "./generador.ts";
 import { sinTildes } from "./lexico.ts";
@@ -29,17 +29,31 @@ function exportaBiblioteca(id: string, firmas: string): Exportados {
   return e;
 }
 
-export function compilar(entrada: string, entorno: Entorno, opciones: Opciones = {}): Programa {
+/** Los nombres que admite `usar`, sin contar los archivos propios ni JavaScript. */
+export function modulosDisponibles(entorno: Entorno): string[] {
+  return [...Object.keys(entorno.firmas), ...Object.keys(ESCRITAS)].filter((n) => !entorno.ausentes?.[n]).sort();
+}
+
+export interface Revision {
+  errores: ErrorEnie[];
+  /** Falso si algo impidió comprobar todo el programa. */
+  sintaxisCorrecta: boolean;
+  arboles: { id: string; arbol: Sent[] }[];
+  externos: Set<string>;
+  bibliotecas: Set<string>;
+}
+
+/** Comprueba un programa y los archivos que usa, sin generar código. Nunca lanza los errores del programa. */
+export function revisar(entrada: string, entorno: Entorno, ayuda: Ayuda = {}): Revision {
   const hechos = new Map<string, Exportados>();
   const arboles: { id: string; arbol: Sent[] }[] = [];
   const enCurso: string[] = [];
   const externos = new Set<string>(), bibliotecas = new Set<string>();
   const comprobadores: Comprobador[] = [];
-  const errores = () => comprobadores.flatMap((c) => c.errores);
-
+  /** Un error que no deja seguir. */
   const fallo = (modulo: string, e: ErrorEnie): never => {
     e.modulo = modulo;
-    throw new ErroresCompilacion([...errores(), e]);
+    throw e;
   };
 
   function modulo(id: string, fuente: string): void {
@@ -77,7 +91,7 @@ export function compilar(entrada: string, entorno: Entorno, opciones: Opciones =
       if (f === undefined) fallo(id, new ErrorEnie(`No encuentro el archivo "${s.modulo}"`, s.pos));
       modulo(s.id, f!);
     }
-    const c = new Comprobador(id);
+    const c = new Comprobador(id, false, id === entrada ? ayuda : {});
     c.comprobar(arbol, (m) => hechos.get(m)!);
     comprobadores.push(c);
     hechos.set(id, c.exporta);
@@ -87,9 +101,20 @@ export function compilar(entrada: string, entorno: Entorno, opciones: Opciones =
 
   const fuente = entorno.leer(entrada);
   if (fuente === undefined) throw new Error(`No encuentro el archivo ${entrada}`);
-  modulo(entrada, fuente);
-  propagar(comprobadores);
-  if (errores().length) throw new ErroresCompilacion(errores());
+  let grave: ErrorEnie | undefined;
+  try {
+    modulo(entrada, fuente);
+    propagar(comprobadores);
+  } catch (e) {
+    if (!(e instanceof ErrorEnie)) throw e;
+    grave = e;
+  }
+  return { errores: [...comprobadores.flatMap((c) => c.errores), ...(grave ? [grave] : [])], sintaxisCorrecta: !grave, arboles, externos, bibliotecas };
+}
+
+export function compilar(entrada: string, entorno: Entorno, opciones: Opciones = {}): Programa {
+  const { errores, arboles, externos, bibliotecas } = revisar(entrada, entorno);
+  if (errores.length) throw new ErroresCompilacion(errores);
   return {
     entrada, externos: [...externos], bibliotecas: [...bibliotecas],
     modulos: arboles.map(({ id, arbol }) => ({ id, ...generar(arbol, opciones) })),

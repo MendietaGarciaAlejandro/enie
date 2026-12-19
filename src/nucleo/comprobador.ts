@@ -3,14 +3,36 @@ import type { Argumento, Destino, Expr, Funcion, Llamada, Nombre, Patron, Rama, 
 import { analizarSintaxis } from "./sintaxis.ts";
 import { FIRMAS_GLOBALES, FIRMAS_METODOS } from "./firmas.ts";
 import {
-  argsDeInterfaz, asignable, cerrar, CUALQUIERA, DECIMAL, deducir, describir, genericosDe, iguales, lista, LOGICO, NADA, nulable, NULO, NUMERO,
+  argsDeInterfaz, asignable, cerrar, CUALQUIERA, DECIMAL, deducir, describir, describirFuncion, describirSimbolo, genericosDe, iguales, lista, LOGICO, NADA, nulable, NULO, NUMERO,
   SIMPLES, sustituir, TEXTO, tieneLibres, unir,
-  type DefEnumeracion, type DefEstructura, type InfoFuncion, type Operador, type Simbolo, type Tipo,
+  type DefEnumeracion, type DefEstructura, type InfoFuncion, type Lugar, type Operador, type ParametroTipo, type Simbolo, type Tipo,
 } from "./tipos.ts";
 
 /** Un método añadido con `ampliar` a los valores de tipo `tipo`. */
-interface Ampliacion { tipo: Tipo; genericos: string[]; nombre: string; info: InfoFuncion; js: string }
+interface Ampliacion { original: string; tipo: Tipo; genericos: string[]; nombre: string; info: InfoFuncion; js: string }
 export class Exportados extends Map<string, Simbolo> { ampliaciones: Ampliacion[] = []; operadores: Operador[] = []; }
+
+/** Algo que hay en el código, para que un editor lo explique o lleve a donde se define. */
+export interface Anotacion { pos: Posicion; largo: number; texto: () => string; lugar?: Lugar }
+export interface Sugerencia {
+  nombre: string;
+  clase: "funcion" | "metodo" | "campo" | "variable" | "constante" | "tipo" | "caso" | "modulo" | "clave";
+  detalle: string;
+  /** Para lo que se llama: si recibe algo. */
+  recibe?: boolean;
+}
+/** Lo que un editor le pide al comprobador (ver asistente.ts). */
+export interface Ayuda {
+  anotar?(a: Anotacion): void;
+  /** Un nombre inventado, puesto donde está el cursor; se sugiere lo que habría valido en su lugar. */
+  marca?: string;
+  sugerir?(s: Sugerencia[]): void;
+}
+const deFuncion = (nombre: string, info: InfoFuncion, clase: "funcion" | "metodo"): Sugerencia => ({ nombre, clase, detalle: describirFuncion(info), recibe: info.params.length > 0 });
+function deSimbolo(s: Simbolo): Sugerencia {
+  if (s.clase === "funcion" && s.info) return deFuncion(s.original, s.info, "funcion");
+  return { nombre: s.original, clase: tipoDe(s) ? "tipo" : s.clase === "modulo" ? "modulo" : s.clase === "variable" ? "variable" : "constante", detalle: describirSimbolo(s) };
+}
 
 /** Palabras de JavaScript que en Ñ son nombres normales. */
 const RESERVADAS = `arguments await break case catch class const continue debugger default delete do else enum eval export extends
@@ -57,9 +79,12 @@ export class Comprobador {
   private nAmpliaciones = 0;
   private nativo: boolean;
 
-  constructor(modulo: string, nativo = false) {
+  private ayuda: Ayuda;
+
+  constructor(modulo: string, nativo = false, ayuda: Ayuda = {}) {
     this.modulo = modulo;
     this.nativo = nativo;
+    this.ayuda = ayuda;
     this.ambito = new Ambito();
     if (nativo) return;
     for (const [n, s] of globales()) this.ambito.simbolos.set(n, s);
@@ -146,12 +171,49 @@ export class Comprobador {
     return p && `¿Querías decir «${p}»?`;
   }
 
+  // ── Ayuda para el editor ─────────────────────────────────────
+
+  private lugar(pos: Posicion): Lugar | undefined { return this.nativo ? undefined : { modulo: this.modulo, pos }; }
+  private anotar(n: { original: string; pos: Posicion }, texto: () => string, lugar?: Lugar) {
+    this.ayuda.anotar?.({ pos: n.pos, largo: n.original.length, texto, lugar });
+  }
+  private anotarSimbolo(n: { original: string; pos: Posicion }, s: Simbolo) { this.anotar(n, () => describirSimbolo(s), s.lugar); }
+  private esMarca(nombre: string): boolean { return this.ayuda.marca === nombre; }
+  private sugerirAmbito() {
+    const vistos = new Map<string, Simbolo>();
+    for (const n of this.ambito.nombres()) if (!vistos.has(n) && !this.esMarca(n) && /^[\p{L}_]/u.test(n)) vistos.set(n, this.ambito.buscar(n)!);
+    const conversiones = ["Número", "Texto", "Lógico", "Decimal"].map((nombre): Sugerencia => ({ nombre, clase: "tipo", detalle: `${nombre}(valor): convierte a ${nombre}`, recibe: true }));
+    this.ayuda.sugerir?.([...[...vistos.values()].map(deSimbolo), ...conversiones]);
+  }
+  private sugerirTipos(simbolos: Iterable<Simbolo>, propios: boolean) {
+    const basicos = propios ? ["Número", "Texto", "Lógico", "Decimal", "Lista", "Mapa", "Secuencia", "Cualquiera", "Nada", ...this.genericos.flatMap((g) => [...g.keys()])] : [];
+    this.ayuda.sugerir?.([...basicos.map((nombre): Sugerencia => ({ nombre, clase: "tipo", detalle: "" })), ...[...simbolos].filter((s) => tipoDe(s)).map(deSimbolo)]);
+  }
+  private sugerirMiembros(t: Tipo) {
+    const r: Sugerencia[] = [];
+    if (t.c === "modulo") r.push(...[...t.exporta.values()].map(deSimbolo));
+    if (t.c === "estructura" || t.c === "interfaz") {
+      const suyos = genericosDe(t);
+      r.push(...t.def.campos.map((c): Sugerencia => ({ nombre: c.original, clase: "campo", detalle: `${c.original}: ${describir(sustituir(c.tipo, suyos))}` })));
+      for (const i of t.def.metodos.values()) r.push(deFuncion(i.nombre, i, "metodo"));
+    }
+    for (const i of metodosDe(t)?.values() ?? []) r.push(deFuncion(i.nombre, i, "metodo"));
+    if (t.c !== "modulo" && t.c !== "cualquiera") {
+      for (const n of this.nombresAmpliados(t)) { const a = this.ampliaciones.find((x) => x.nombre === n)!; r.push(deFuncion(a.original, a.info, "metodo")); }
+    }
+    this.ayuda.sugerir?.(r);
+  }
+  private sugerirCasos(def: DefEnumeracion) {
+    this.ayuda.sugerir?.([...def.casos.values()].map((c) => ({ nombre: c.original, clase: "caso", detalle: c.campos.map((p) => `${p.original}: ${describir(p.tipo)}`).join(", "), recibe: c.campos.length > 0 })));
+  }
+
   private declarar(n: { nombre: string; original: string; pos: Posicion }, tipo: Tipo, clase: Simbolo["clase"], mas: Partial<Simbolo> = {}): Simbolo {
     if (this.ambito.simbolos.has(n.nombre)) this.error(`Ya existe «${n.original}» aquí`, n.pos, "Las tildes no distinguen nombres: «numero» y «número» son el mismo");
     const veces = (this.usados.get(n.nombre) ?? 0) + 1;
     this.usados.set(n.nombre, veces);
-    const s: Simbolo = { nombre: n.nombre, original: n.original, js: veces === 1 ? n.nombre : `${n.nombre}$${veces}`, tipo, clase, ...mas };
+    const s: Simbolo = { nombre: n.nombre, original: n.original, js: veces === 1 ? n.nombre : `${n.nombre}$${veces}`, tipo, clase, lugar: this.lugar(n.pos), ...mas };
     this.ambito.simbolos.set(n.nombre, s);
+    if (!n.original.startsWith("$")) this.anotarSimbolo(n, s);
     return s;
   }
 
@@ -171,6 +233,9 @@ export class Comprobador {
     }
     if (t.modulo) {
       const m = this.ambito.buscar(t.modulo.nombre)?.tipo;
+      if (this.esMarca(t.nombre) && m?.c === "modulo") this.sugerirTipos(m.exporta.values(), false);
+      const suyo = m?.c === "modulo" ? m.exporta.get(t.nombre) : undefined;
+      if (suyo) this.anotarSimbolo(t, suyo);
       if (m?.c !== "modulo") return this.error(`«${t.modulo.original}» no es un módulo`, t.modulo.pos);
       const r = tipoDe(m.exporta.get(t.nombre));
       return r ? this.conArgs(r, t) : this.error(`El módulo "${m.nombre}" no tiene el tipo «${t.original}»`, t.pos, this.quiza(t.nombre, [...m.exporta].filter(([, s]) => tipoDe(s)).map(([n]) => n)));
@@ -178,8 +243,9 @@ export class Comprobador {
     const generico = this.genericos.findLast((g) => g.has(t.nombre))?.get(t.nombre);
     const simple = generico ? { c: "generico", nombre: generico } as Tipo : Object.hasOwn(SIMPLES, t.nombre) ? SIMPLES[t.nombre] : undefined;
     if (simple) return t.args.length ? this.error(`«${t.original}» no lleva tipos entre < >`, t.pos) : simple;
-    const tipo = tipoDe(this.ambito.buscar(t.nombre));
-    if (tipo) return this.conArgs(tipo, t);
+    const sim = this.ambito.buscar(t.nombre), tipo = tipoDe(sim);
+    if (tipo) { this.anotarSimbolo(t, sim!); return this.conArgs(tipo, t); }
+    if (this.esMarca(t.nombre)) this.sugerirTipos([...this.ambito.nombres()].map((n) => this.ambito.buscar(n)!), true);
     const tipos = [...Object.keys(SIMPLES), "Lista", "Mapa", "Secuencia", ...[...this.ambito.nombres()].filter((n) => tipoDe(this.ambito.buscar(n)))];
     return this.error(`No conozco el tipo «${t.original}»`, t.pos, this.quiza(t.nombre, tipos) ?? (/^\p{Lu}$/u.test(t.nombre) ? `Si es un genérico, decláralo antes: función f<${t.nombre}>(…) o ampliar<${t.nombre}> …` : undefined));
   }
@@ -255,6 +321,7 @@ export class Comprobador {
 
   private firma(fn: Funcion): InfoFuncion {
     const info = crearInfo(fn.original ?? "la función");
+    info.lugar = this.lugar(fn.pos);
     info.genericos = unicos(fn.genericos);
     this.conGenericos(fn.genericos, info.genericos, () => {
       info.params = fn.params.map((p) => ({ nombre: p.nombre, original: p.original, tipo: this.tipo(p.tipo), opcional: !!p.defecto, resto: p.resto }));
@@ -327,7 +394,7 @@ export class Comprobador {
         if (vistos.has(nombre)) this.error(`«${m.original}» está repetido`, m.pos);
         else if (tieneMiembro(tipo, nombre)) this.error(`${describir(tipo)} ya tiene «${m.original}»`, m.pos, "Elige otro nombre: los métodos de un tipo no se pueden cambiar");
         vistos.add(nombre);
-        const a: Ampliacion = { tipo, genericos: ids, nombre, info, js: `$a${++this.nAmpliaciones}_${nombre}` };
+        const a: Ampliacion = { original: m.original!, tipo, genericos: ids, nombre, info, js: `$a${++this.nAmpliaciones}_${nombre}` };
         s.js!.push(a.js);
         this.ampliaciones.push(a);
         if (s.exportar) this.exporta.ampliaciones.push(a);
@@ -470,11 +537,12 @@ export class Comprobador {
     };
     for (const c of s.campos) {
       repetido(c);
-      def.campos.push({ nombre: c.nombre, original: c.original, tipo: this.tipo(c.tipo), opcional: !!c.defecto });
+      def.campos.push({ nombre: c.nombre, original: c.original, tipo: this.tipo(c.tipo), opcional: !!c.defecto, lugar: this.lugar(c.pos) });
     }
     const pendientes = s.metodos.map((m) => {
       repetido({ nombre: m.nombre!, original: m.original!, pos: m.pos });
       const info = this.firma(m);
+      this.anotar({ original: m.original!, pos: m.pos }, () => describirFuncion(info), info.lugar);
       // Un método de interfaz sin cuerpo no está en JavaScript: lo pone cada estructura.
       if (s.k === "interfaz") info.nativa = false;
       def.metodos.set(m.nombre!, info);
@@ -519,7 +587,7 @@ export class Comprobador {
     for (const c of s.casos) {
       if (casos.has(c.nombre)) this.error(`«${s.original}» ya tiene «${c.original}»`, c.pos);
       for (const p of c.campos) if (p.defecto) this.error("Los datos de un caso no pueden tener valor por defecto", p.pos);
-      casos.set(c.nombre, { original: c.original, campos: c.campos.map((p) => ({ nombre: p.nombre, original: p.original, tipo: this.tipo(p.tipo), opcional: false })) });
+      casos.set(c.nombre, { lugar: this.lugar(c.pos), original: c.original, campos: c.campos.map((p) => ({ nombre: p.nombre, original: p.original, tipo: this.tipo(p.tipo), opcional: false })) });
     }
   }
 
@@ -560,6 +628,8 @@ export class Comprobador {
           if (!r.guarda) this.error("Para todos los demás casos usa «sino»", p.pos);
         } else if (p.k === "caso" && casos) {
           const c = casos.get(p.nombre);
+          if (this.esMarca(p.nombre) && base.c === "enumeracion") this.sugerirCasos(base.def);
+          if (c && base.c === "enumeracion") this.anotarCaso(p, base.def, c);
           if (!c) { this.error(`«${describir(base)}» no tiene el caso «${p.original}»`, p.pos, this.quiza(p.nombre, casos.keys())); continue; }
           visto(p.nombre, `«${c.original}»`, r, p);
           if (!p.vars) continue;
@@ -632,8 +702,13 @@ export class Comprobador {
     if (s?.def && (e.k === "nombre" || e.k === "miembro")) e.sim = s;
     return s?.def;
   }
+  private anotarCaso(n: { original: string; pos: Posicion }, def: DefEnumeracion, c: { original: string; campos: ParametroTipo[]; lugar?: Lugar }) {
+    this.anotar(n, () => `${def.nombre}.${c.original}${c.campos.length ? `(${c.campos.map((p) => `${p.original}: ${describir(p.tipo)}`).join(", ")})` : ""}`, c.lugar);
+  }
   private casoDe(def: DefEnumeracion, e: Extract<Expr, { k: "miembro" }>) {
     const c = def.casos.get(e.nombre);
+    if (this.esMarca(e.nombre)) this.sugerirCasos(def);
+    if (c) this.anotarCaso(e, def, c);
     if (!c) this.error(`«${def.nombre}» no tiene el caso «${e.original}»`, e.pos, this.quiza(e.nombre, def.casos.keys()));
     return c;
   }
@@ -873,6 +948,12 @@ export class Comprobador {
   private expr(e: Expr, esperado?: Tipo): Tipo {
     const t = this.deducirTipo(e, esperado);
     e.tipo = t;
+    if ((e.k === "nombre" || e.k === "miembro") && e.sim) {
+      const s = e.sim;
+      // Si aquí se sabe algo más concreto, como que no es nulo, se enseña eso.
+      if (tipoDe(s) || s.info || s.clase === "modulo" || t === s.tipo) this.anotarSimbolo(e, s);
+      else this.anotar(e, () => `${s.clase} ${s.original}: ${describir(t)}`, s.lugar);
+    }
     return t;
   }
 
@@ -891,6 +972,7 @@ export class Comprobador {
         return this.ambito.estrecho(ESTE) ?? this.ctx.este;
       case "nombre": {
         const s = this.ambito.buscar(e.nombre);
+        if (this.esMarca(e.nombre)) this.sugerirAmbito();
         if (!s) {
           if (Object.hasOwn(SIMPLES, e.nombre)) return this.error(`«${e.original}» es un tipo`, e.pos, `Para convertir un valor: ${e.original}(…)`);
           return this.error(`No existe «${e.original}»`, e.pos, this.quiza(e.nombre, this.ambito.nombres()));
@@ -1040,7 +1122,12 @@ export class Comprobador {
       if (esperado?.c === "enumeracion" && esperado.def === def && !tieneLibres(esperado)) return esperado;
       return { c: "enumeracion", def, args: def.genericos.map(() => ({ c: "cualquiera", sinDeducir: true })) };
     }
+    if (this.esMarca(e.nombre)) {
+      const suya = this.estructuraDe(e.obj);
+      if (suya) { this.ayuda.sugerir?.(suya.desde ? [deFuncion("desde", suya.desde, "metodo")] : []); return CUALQUIERA; }
+    }
     const t = this.expr(e.obj);
+    if (this.esMarca(e.nombre)) this.sugerirMiembros(t);
     if (t.c === "cualquiera") return CUALQUIERA;
     if (t.c === "modulo") {
       const s = t.exporta.get(e.nombre);
@@ -1053,7 +1140,11 @@ export class Comprobador {
     if (t.c === "nulable") return this.error(`Esto puede ser nulo, y nulo no tiene «${e.original}»`, e.pos, "Compruébalo antes con «si … != nulo»");
     if (t.c === "estructura" || t.c === "interfaz") {
       const c = t.def.campos.find((x) => x.nombre === e.nombre);
-      if (c) return sustituir(c.tipo, genericosDe(t));
+      if (c) {
+        const suyo = sustituir(c.tipo, genericosDe(t));
+        this.anotar(e, () => `${c.original}: ${describir(suyo)}`, c.lugar);
+        return suyo;
+      }
       if (t.def.metodos.has(e.nombre)) return this.error(`Para llamar a «${e.original}» faltan los paréntesis`, e.pos, `Escribe .${e.original}()`);
       return this.error(`«${t.def.nombre}» no tiene «${e.original}»`, e.pos, this.quiza(e.nombre, [...t.def.campos.map((x) => x.nombre), ...t.def.metodos.keys(), ...this.nombresAmpliados(t)]));
     }
@@ -1070,6 +1161,7 @@ export class Comprobador {
 
   private llamada(e: Llamada, esperado?: Tipo): Tipo {
     const { fn } = e;
+    if (fn.k === "nombre" && this.esMarca(fn.nombre)) this.sugerirAmbito();
     if (fn.k === "nombre") {
       const s = this.ambito.buscar(fn.nombre);
       if (!s && Object.hasOwn(SIMPLES, fn.nombre)) return this.convertir(e, SIMPLES[fn.nombre]);
@@ -1077,7 +1169,7 @@ export class Comprobador {
         this.sueltos(e);
         return this.error(`No existe la función «${fn.original}»`, fn.pos, this.quiza(fn.nombre, this.ambito.nombres()));
       }
-      if (s.def) { fn.sim = s; return this.construir(e, s.def, esperado); }
+      if (s.def) { fn.sim = s; this.anotarSimbolo(fn, s); return this.construir(e, s.def, esperado); }
     }
     if (fn.k === "miembro") {
       const def = this.enumeracionDe(fn.obj);
@@ -1092,6 +1184,8 @@ export class Comprobador {
       const tipo = fn.nombre === "desde" ? this.estructuraDe(fn.obj) : undefined;
       if (tipo) {
         if (!tipo.desde) { this.sueltos(e); return this.error(`«${tipo.nombre}» no tiene «desde»`, fn.pos, "Se define dentro de la estructura: desde(texto: Texto) { … }"); }
+        const { desde } = tipo;
+        this.anotar(fn, () => describirFuncion(desde), desde.lugar);
         const r = this.conFirma(e, tipo.desde);
         fn.nombre = "$desde";
         this.llama(tipo.desde);
@@ -1099,19 +1193,23 @@ export class Comprobador {
         return r.tipo;
       }
       const t = this.expr(fn.obj);
-      if (t.c === "modulo" && t.exporta.get(fn.nombre)?.def) { fn.sim = t.exporta.get(fn.nombre); return this.construir(e, fn.sim!.def!, esperado); }
+      if (t.c === "modulo" && t.exporta.get(fn.nombre)?.def) { fn.sim = t.exporta.get(fn.nombre); this.anotarSimbolo(fn, fn.sim!); return this.construir(e, fn.sim!.def!, esperado); }
       if ((t.c === "estructura" || t.c === "interfaz") && t.def.metodos.has(fn.nombre)) {
         const info = t.def.metodos.get(fn.nombre)!;
+        this.anotar(fn, () => describirFuncion(info), info.lugar);
         const r = this.conFirma(e, info, genericosDe(t));
         this.llama(info);
         e.plan = { c: "metodo", info, obj: fn.obj, nombre: fn.nombre, args: r.args };
         return r.tipo;
       }
       const propio = metodosDe(t)?.get(fn.nombre);
+      if (propio && t.c !== "cualquiera") this.anotar(fn, () => describirFuncion(propio));
       if (propio && t.c !== "cualquiera") return this.metodoPropio(e, fn, t, propio);
       const ampliado = t.c === "cualquiera" || t.c === "modulo" || tieneMiembro(t, fn.nombre) ? undefined : this.ampliacionDe(t, fn.nombre, fn.pos);
       if (ampliado) {
-        const { info, js } = ampliado.a, r = this.conFirma(e, info, ampliado.tipos);
+        const { info, js } = ampliado.a;
+        this.anotar(fn, () => describirFuncion(info), info.lugar);
+        const r = this.conFirma(e, info, ampliado.tipos);
         this.llama(info);
         e.plan = { c: "ampliado", info, js, obj: fn.obj, args: r.args };
         return r.tipo;

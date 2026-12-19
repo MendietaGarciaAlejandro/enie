@@ -1,3 +1,5 @@
+import type { Posicion } from "./errores.ts";
+
 export type Tipo =
   | { c: "numero" | "texto" | "logico" | "decimal" | "nulo" | "nada" | "sql" }
   /** `sinDeducir`: aún no se sabe, como el tipo de `Opción.Nada`; vale cualquiera que venga después. */
@@ -11,9 +13,12 @@ export type Tipo =
   | { c: "generico"; nombre: string; libre?: boolean }
   | { c: "modulo"; nombre: string; exporta: Map<string, Simbolo> };
 
-export interface ParametroTipo { nombre: string; original: string; tipo: Tipo; opcional: boolean; resto?: boolean }
+/** Dónde se define algo. */
+export interface Lugar { modulo: string; pos: Posicion }
+export interface ParametroTipo { nombre: string; original: string; tipo: Tipo; opcional: boolean; resto?: boolean; lugar?: Lugar }
 export interface InfoFuncion {
   nombre: string;
+  lugar?: Lugar;
   params: ParametroTipo[];
   genericos: string[];
   retorno?: Tipo;
@@ -57,12 +62,13 @@ export interface DefEstructura {
 export interface DefEnumeracion {
   id: string; nombre: string;
   genericos: string[];
-  casos: Map<string, { original: string; campos: ParametroTipo[] }>;
+  casos: Map<string, { original: string; campos: ParametroTipo[]; lugar?: Lugar }>;
 }
 export interface Simbolo {
   nombre: string; original: string; js: string; tipo: Tipo;
   clase: "variable" | "constante" | "funcion" | "estructura" | "interfaz" | "enumeracion" | "modulo";
   info?: InfoFuncion;
+  lugar?: Lugar;
   def?: DefEstructura;
   interfaz?: DefEstructura;
   enumeracion?: DefEnumeracion;
@@ -98,6 +104,21 @@ export function describir(t: Tipo): string {
     case "generico": return t.libre ? "Cualquiera" : t.nombre.replace(/@.*/, "");
     case "modulo": return `módulo ${t.nombre}`;
   }
+}
+
+const listar = (ps: ParametroTipo[]) => ps.map((p) => `${p.resto ? "..." : ""}${p.original}: ${describir(p.tipo)}${p.opcional ? " = …" : ""}`).join(", ");
+/** Cómo se escribiría la primera línea de una función. */
+export function describirFuncion(info: InfoFuncion, quien = "función"): string {
+  const genericos = info.genericos.length ? `<${info.genericos.map((g) => g.replace(/@.*/, "")).join(", ")}>` : "";
+  const r = info.retorno;
+  return `${quien} ${info.nombre}${genericos}(${listar(info.params)})${!r || r.c === "nada" ? "" : `: ${describir(r)}`}`;
+}
+export function describirSimbolo(s: Simbolo): string {
+  if (s.info && s.clase === "funcion") return describirFuncion(s.info);
+  if (s.def) return `estructura ${s.def.nombre}(${listar(s.def.campos)})`;
+  if (s.interfaz) return `interfaz ${s.interfaz.nombre}`;
+  if (s.enumeracion) return `enumeración ${s.enumeracion.nombre} { ${[...s.enumeracion.casos.values()].map((c) => c.original).join(", ")} }`;
+  return s.tipo.c === "modulo" ? `módulo "${s.tipo.nombre}"` : `${s.clase} ${s.original}: ${describir(s.tipo)}`;
 }
 
 export function iguales(a: Tipo, b: Tipo): boolean {
