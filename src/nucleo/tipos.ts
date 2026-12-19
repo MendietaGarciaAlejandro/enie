@@ -18,6 +18,8 @@ export interface Lugar { modulo: string; pos: Posicion }
 export interface ParametroTipo { nombre: string; original: string; tipo: Tipo; opcional: boolean; resto?: boolean; lugar?: Lugar }
 export interface InfoFuncion {
   nombre: string;
+  /** Qué hace, según el comentario que tiene encima. */
+  doc?: string;
   lugar?: Lugar;
   params: ParametroTipo[];
   genericos: string[];
@@ -69,6 +71,7 @@ export interface Simbolo {
   clase: "variable" | "constante" | "funcion" | "estructura" | "interfaz" | "enumeracion" | "modulo";
   info?: InfoFuncion;
   lugar?: Lugar;
+  doc?: string;
   /** El mismo en todas las copias, al pasar de un módulo a otro. */
   identidad?: object;
   def?: DefEstructura;

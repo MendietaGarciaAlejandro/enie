@@ -162,28 +162,46 @@ export function crearWeb({ fallar, bien, datos }: OpcionesWeb): Biblioteca {
     firmas: `
 /* Lo que hay en la pantalla. Cada método lo cambia y lo devuelve, para encadenar. */
 estructura Elemento {
+  /* Su aspecto */
   función clase(nombre: Texto, cuando: Lógico = verdadero): Elemento
+  /* Su aspecto */
   función estilo(propiedad: Texto, valor: Cualquiera): Elemento
+  /* Un atributo de HTML */
   función atributo(nombre: Texto, valor: Cualquiera = verdadero): Elemento
+  /* Lo que se lee al poner el ratón encima */
   función ayuda(texto: Texto): Elemento
+  /* Si no se puede pulsar ni escribir en él */
   función desactivado(cuando: Lógico = verdadero): Elemento
+  /* En una lista que cambia de orden, dice cuál es cuál */
   función clave(valor: Cualquiera): Elemento
+  /* Cualquier suceso del navegador. El Suceso tiene tecla, x, y, valor y evitar(), para que el navegador no haga lo suyo */
   función al(suceso: Texto, bloque: (Suceso) => Nada): Elemento
+  /* Al pulsar Intro en un campo */
   función al_intro(bloque: () => Nada): Elemento
+  /* Si tiene barra de desplazamiento, al añadir algo se ve lo último */
   función al_final(): Elemento
+  /* Cuando pasa a ser cierto, recibe el foco */
   función enfocado(cuando: Lógico = verdadero): Elemento
+  /* Al pulsar en cualquier otro sitio, para cerrar un menú */
   función al_pulsar_fuera(bloque: () => Nada): Elemento
 }
 /* Con qué se dibuja en un lienzo. Las medidas son las de la página, y el origen, arriba a la izquierda. */
 estructura Pincel {
   ancho: Número
   alto: Número
+  /* Cómo será lo que se dibuje después */
   función color(valor: Texto)
+  /* Cómo será lo que se dibuje después */
   función opacidad(valor: Número)
-  función brillo(cuanto: Número)
-  función rectangulo(x: Número, y: Número, ancho: Número, alto: Número, redondeo: Número = 0)
-  función circulo(x: Número, y: Número, radio: Número)
-  función linea(puntos: Lista<(Número, Número)>, grosor: Número = 1)
+  /* Cómo será lo que se dibuje después */
+  función brillo(cuánto: Número)
+  /* Un rectángulo relleno */
+  función rectángulo(x: Número, y: Número, ancho: Número, alto: Número, redondeo: Número = 0)
+  /* Un círculo relleno */
+  función círculo(x: Número, y: Número, radio: Número)
+  /* Une los puntos: p.línea([(0, 0), (10, 5)]) */
+  función línea(puntos: Lista<(Número, Número)>, grosor: Número = 1)
+  /* Un texto */
   función escribir(contenido: Cualquiera, x: Número, y: Número, tamaño: Número = 14)
 }
 /* Lo que ha pasado: la tecla, dónde está el ratón dentro del elemento y el valor del campo. */
@@ -199,25 +217,40 @@ estructura Suceso {
 estructura Archivo {
   nombre: Texto
   tamaño: Número
+  /* Textos; texto va dentro de una línea */
   suspende función texto(): Texto
 }
 /* El bloque dice qué se ve. Se repite cada vez que algo cambia. */
-función pagina(titulo: Texto, bloque: () => Nada)
-función titulo(contenido: Cualquiera, nivel: Número = 1): Elemento
-función parrafo(contenido: Cualquiera): Elemento
+función página(título: Texto, bloque: () => Nada)
+/* Textos; texto va dentro de una línea */
+función título(contenido: Cualquiera, nivel: Número = 1): Elemento
+/* Textos; texto va dentro de una línea */
+función párrafo(contenido: Cualquiera): Elemento
+/* Textos; texto va dentro de una línea */
 función texto(contenido: Cualquiera): Elemento
-función boton(contenido: Cualquiera, bloque: () => Nada): Elemento
-función enlace(contenido: Cualquiera, direccion: Texto): Elemento
-función imagen(direccion: Texto, descripcion: Texto): Elemento
+/* Al pulsarlo se ejecuta el bloque, que sí puede esperar */
+función botón(contenido: Cualquiera, bloque: () => Nada): Elemento
+/* Un enlace a otra página, o a otra pantalla con «#» */
+función enlace(contenido: Cualquiera, dirección: Texto): Elemento
+/* Una imagen, con su descripción para quien no la vea */
+función imagen(dirección: Texto, descripción: Texto): Elemento
+/* Agrupan lo que tienen dentro */
 función grupo(bloque: () => Nada): Elemento
+/* Agrupan lo que tienen dentro */
 función fila(bloque: () => Nada): Elemento
+/* Agrupan lo que tienen dentro */
 función columna(bloque: () => Nada): Elemento
 /* En los campos, el bloque recibe lo que se ha escrito o elegido. */
 función campo(nombre: Texto, valor: Texto, bloque: (Texto) => Nada): Elemento
-función campo_de_numero(nombre: Texto, valor: Número?, bloque: (Número?) => Nada): Elemento
+/* Con números, nulo si está vacío; con varias líneas */
+función campo_de_número(nombre: Texto, valor: Número?, bloque: (Número?) => Nada): Elemento
+/* Con números, nulo si está vacío; con varias líneas */
 función campo_largo(nombre: Texto, valor: Texto, bloque: (Texto) => Nada): Elemento
+/* Sí o no */
 función casilla(nombre: Texto, marcada: Lógico, bloque: (Lógico) => Nada): Elemento
+/* Elegir uno de una lista de cualquier tipo */
 función opciones<T>(nombre: Texto, lista: Lista<T>, elegida: T, bloque: (T) => Nada): Elemento
+/* Un número entre dos */
 función deslizador(nombre: Texto, valor: Número, desde: Número = 0, hasta: Número = 100, paso: Número = 1, bloque: (Número) => Nada): Elemento
 /* Un dibujo que se mueve: el bloque se repite en cada imagen, unas 60 veces por segundo. */
 función lienzo(bloque: (Pincel) => Nada): Elemento
@@ -226,11 +259,11 @@ función elemento(etiqueta: Texto, contenido: Cualquiera = nulo, bloque: () => N
 /* Estilos de CSS: estilos(".aviso", { color: "red", font_weight: 600 }). Con «pantalla», solo si se cumple: "(max-width: 600px)". */
 función estilos(selector: Texto, propiedades: Mapa<Cualquiera>, pantalla: Texto = "")
 /* Lo que se lee en la pestaña, si cambia. */
-función cambiar_titulo(titulo: Texto)
+función cambiar_título(título: Texto)
 /* Devuelve el cursor al último campo en que se escribió. */
 función volver_al_campo()
 /* Un archivo de estilos. Si se usa, la página no lleva los de fábrica. */
-función hoja_de_estilo(direccion: Texto)
+función hoja_de_estilo(dirección: Texto)
 /* Qué hacer al pulsar unas teclas a la vez: atajo("ctrl+intro") { … }. En Mac, «ctrl» es también la tecla Comando. */
 función atajo(teclas: Texto, bloque: () => Nada)
 /* Deja elegir archivos, y espera a que se elijan. «tipos» son extensiones o tipos: ".txt,image/*". Si se cancela, no hay ninguno. */
@@ -253,6 +286,7 @@ función confirmar(pregunta: Texto): Lógico
 función imprimir()
 /* Guarda algo en este navegador. Con nulo, lo borra. */
 función guardar(nombre: Texto, valor: Cualquiera)
+/* Recuerda algo en ese navegador; si no está, nulo */
 función guardado(nombre: Texto): Cualquiera
 `,
     crear: ($: Runtime) => {

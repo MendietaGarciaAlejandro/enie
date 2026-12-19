@@ -20,8 +20,10 @@ const fallo = (motivo: string, mensaje: string): never => { throw new ErrorEjecu
 export function crearPruebas(anotar: (p: Prueba) => void): Biblioteca {
   return {
     firmas: `
+/* Define una prueba */
 función prueba(nombre: Texto, bloque: () => Nada)
-función comprobar(condicion: Lógico, mensaje: Texto = "")
+/* Falla si no se cumple. Si es una comparación, enseña los dos valores */
+función comprobar(condición: Lógico, mensaje: Texto = "")
 /* Comprueba que el bloque falla y, si se indica, que el error contiene ese texto. */
 suspende función comprobar_error(texto: Texto = "", bloque: () => Nada)
 `,

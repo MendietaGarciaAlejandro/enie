@@ -7,15 +7,23 @@ const raiz = (n: number) => { if (n < 0) throw new ErrorEjecucion("No existe la 
 export const matematicas: Biblioteca = {
   firmas: `
 constante PI: Número
-función raiz(n: Número): Número
+/* La raíz cuadrada */
+función raíz(n: Número): Número
+/* El seno de un ángulo en radianes */
 función seno(n: Número): Número
+/* El coseno de un ángulo en radianes */
 función coseno(n: Número): Número
+/* La tangente de un ángulo en radianes */
 función tangente(n: Número): Número
+/* El logaritmo natural */
 función logaritmo(n: Número): Número
-función minimo(a: Número, b: Número): Número
-función maximo(a: Número, b: Número): Número
+/* El menor de los dos */
+función mínimo(a: Número, b: Número): Número
+/* El mayor de los dos */
+función máximo(a: Número, b: Número): Número
 /* Al azar entre los dos, como decimal o como entero (ambos incluidos). */
 función azar(desde: Número = 0, hasta: Número = 1): Número
+/* Un entero al azar entre los dos, ambos incluidos */
 función azar_entero(desde: Número, hasta: Número): Número
 /* Desde aquí, el azar es siempre el mismo para la misma semilla. */
 función semilla(n: Número)
@@ -30,7 +38,9 @@ función semilla(n: Número)
 
 export const tiempo: Biblioteca = {
   firmas: `
+/* Espera */
 suspende función dormir(segundos: Número)
+/* Segundos desde 1970 */
 función ahora(): Número
 /* Año, mes, día, hora, minuto y segundo del equipo. En ñ/fechas hay algo más cómodo. */
 función reloj(): (Número, Número, Número, Número, Número, Número)

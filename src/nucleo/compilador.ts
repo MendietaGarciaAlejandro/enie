@@ -8,7 +8,7 @@ import { PATRONES } from "../biblioteca/patrones.ts";
 import { Comprobador, propagar, type Ayuda, type Exportados } from "./comprobador.ts";
 import { ErroresCompilacion, ErrorEnie, parecido } from "./errores.ts";
 import { generar, type CodigoModulo, type Opciones } from "./generador.ts";
-import { sinTildes } from "./lexico.ts";
+import { sinTildes, normalizar } from "./lexico.ts";
 import { analizarSintaxis } from "./sintaxis.ts";
 
 export interface Entorno {
@@ -98,7 +98,7 @@ export function revisar(entrada: string, entorno: Entorno, ayuda: Ayuda = {}): R
       if (f === undefined) fallo(id, new ErrorEnie(`No encuentro el archivo "${s.modulo}"`, s.pos));
       modulo(s.id, f!);
     }
-    const c = new Comprobador(id, false, id === entrada ? ayuda : {});
+    const c = new Comprobador(id, false, id === entrada ? ayuda : {}, normalizar(fuente));
     c.comprobar(arbol, (m) => hechos.get(m)!);
     comprobadores.push(c);
     hechos.set(id, c.exporta);

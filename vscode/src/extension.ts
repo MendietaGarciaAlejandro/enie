@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import * as vscode from "vscode";
-import { analizar, buscar, completar, type Analisis } from "../../src/nucleo/asistente.ts";
+import { analizar, buscar, completar, explicar, type Analisis } from "../../src/nucleo/asistente.ts";
 import type { Sugerencia } from "../../src/nucleo/comprobador.ts";
 import type { Entorno } from "../../src/nucleo/compilador.ts";
 import type { ErrorEnie } from "../../src/nucleo/errores.ts";
@@ -33,7 +33,7 @@ const entorno: Entorno = {
 const CLASES: Record<Sugerencia["clase"], vscode.CompletionItemKind> = {
   funcion: vscode.CompletionItemKind.Function, metodo: vscode.CompletionItemKind.Method, campo: vscode.CompletionItemKind.Field,
   variable: vscode.CompletionItemKind.Variable, constante: vscode.CompletionItemKind.Constant, tipo: vscode.CompletionItemKind.Class,
-  caso: vscode.CompletionItemKind.EnumMember, modulo: vscode.CompletionItemKind.Module, clave: vscode.CompletionItemKind.Keyword,
+  caso: vscode.CompletionItemKind.EnumMember, modulo: vscode.CompletionItemKind.Module, clave: vscode.CompletionItemKind.Keyword, texto: vscode.CompletionItemKind.Value,
 };
 
 /**
@@ -115,6 +115,7 @@ export function activate(contexto: vscode.ExtensionContext): void {
       provideCompletionItems: (d, p) => completar(idDe(d), entorno, p.line + 1, p.character + 1).map((s) => {
         const i = new vscode.CompletionItem(s.nombre, CLASES[s.clase]);
         i.detail = s.detalle;
+        if (s.doc) i.documentation = s.doc;
         // Los campos y métodos del valor van antes que nada; las palabras del lenguaje, al final.
         i.sortText = `${s.clase === "clave" ? 2 : s.clase === "constante" || s.clase === "tipo" ? 1 : 0}${s.nombre}`;
         if (s.recibe !== undefined && !/^[\p{L}\p{N}_]*\s*\(/u.test(d.lineAt(p.line).text.slice(p.character))) i.insertText = new vscode.SnippetString(`${s.nombre}(${s.recibe ? "$0" : ""})`);
@@ -124,8 +125,8 @@ export function activate(contexto: vscode.ExtensionContext): void {
 
     vscode.languages.registerHoverProvider("enie", {
       provideHover(d, p) {
-        const a = en(d, p);
-        return a && new vscode.Hover(new vscode.MarkdownString().appendCodeblock(a.texto(), "enie"), new vscode.Range(a.pos.linea - 1, a.pos.columna - 1, a.pos.linea - 1, a.pos.columna - 1 + a.largo));
+        const a = explicar(idDe(d), entorno, p.line + 1, p.character + 1);
+        return a && new vscode.Hover(new vscode.MarkdownString().appendCodeblock(a.texto, "enie").appendText(a.doc ?? ""), d.getWordRangeAtPosition(p));
       },
     }),
     vscode.languages.registerDefinitionProvider("enie", {

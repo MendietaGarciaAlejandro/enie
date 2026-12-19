@@ -14,7 +14,7 @@ export const aJson = ($: Runtime, v: unknown): string => JSON.stringify(v ?? nul
 export const red: Biblioteca = {
   firmas: `
 /* Pide algo a un servidor y espera su respuesta: lo que venga en JSON llega como listas, mapas y números; lo demás, como texto. */
-suspende función pedir(direccion: Texto, metodo: Texto = "GET", datos: Cualquiera = nulo, cabeceras: Mapa<Texto>? = nulo): Cualquiera
+suspende función pedir(dirección: Texto, método: Texto = "GET", datos: Cualquiera = nulo, cabeceras: Mapa<Texto>? = nulo): Cualquiera
 `,
   crear: ($) => ({
     async pedir(direccion: string, metodo = "GET", datos: unknown = null, cabeceras: Record<string, string> | null = null) {

@@ -7,8 +7,11 @@ import type { SQL } from "../ejecucion/runtime.ts";
 
 export const archivos: Biblioteca = {
   firmas: `
+/* El texto de un archivo */
 función leer(ruta: Texto): Texto
+/* Guarda un texto en un archivo. Si ya existe, lo cambia entero */
 función escribir(ruta: Texto, contenido: Texto)
+/* Si hay un archivo en esa ruta */
 función existe(ruta: Texto): Lógico
 `,
   crear: () => ({
@@ -20,14 +23,18 @@ función existe(ruta: Texto): Lógico
 
 export const datos: Biblioteca = {
   firmas: `
-estructura Conexion {
+estructura Conexión {
+  /* Devuelve las filas */
   función consultar(consulta: SQL): Lista<Cualquiera>
+  /* Cambia datos y devuelve cuántas filas */
   función ejecutar(consulta: SQL): Número
-  suspende función transaccion(bloque: () => Nada)
+  /* O se guardan todos los cambios del bloque, o ninguno */
+  suspende función transacción(bloque: () => Nada)
+  /* Cierra la base de datos */
   función cerrar()
 }
 /* Abre una base de datos SQLite. Con ":memoria:" no se guarda en disco. */
-función abrir(ruta: Texto): Conexion
+función abrir(ruta: Texto): Conexión
 `,
   crear: ($) => ({
     abrir(ruta: string) {

@@ -80,6 +80,7 @@ nota(La4)
       "Entre los paréntesis van los datos de cada orden, separados por comas. El segundo dato de `nota` es cuánto dura.",
       "Los demás es más claro darlos con su nombre: `volumen`, entre 0 y 1, y `sinte`, que es el instrumento. Los textos van siempre entre comillas.",
       "Lo que va detrás de `//` es un comentario: una nota para ti, que el ordenador no lee.",
+      "No hace falta saberse los nombres. Al escribir salen sugerencias: con las flechas eliges y con el tabulador la pones. Y si dejas el ratón sobre una orden, o pulsas F1, lees qué hace.",
     ],
     codigo: `usar "ñ/música"
 

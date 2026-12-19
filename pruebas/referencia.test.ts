@@ -64,7 +64,7 @@ for (const [modulo, b] of Object.entries(BIBLIOTECAS)) {
   // Lo que cifra por dentro no se explica: se usa a través de ñ/usuarios, que va abajo.
   if (modulo === "ñ/motor_usuarios") continue;
   const titulo = modulo.replace("matematicas", "matemáticas").replace("motor_midi", "midi").replace("motor_osc", "osc").replace("motor", "música");
-  completa(titulo, nombres(b.firmas).filter((n) => !/^(Do|Re|Mi|Fa|Sol|La|Si)\d/.test(n) && !MUESTRAS.includes(n) && n !== "Conexion" && n !== "marcar_origen"));
+  completa(titulo, nombres(b.firmas).filter((n) => !/^(Do|Re|Mi|Fa|Sol|La|Si)\d/.test(n) && !MUESTRAS.includes(n) && n !== "Conexión" && n !== "marcar_origen"));
 }
 // De ñ/fechas, lo exportado y los métodos de sus estructuras, que van con una sangría.
 completa("ñ/fechas", [...FECHAS.matchAll(/^(?:exportar (?:función|estructura)| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]).filter((n) => n !== "a_texto"));

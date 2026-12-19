@@ -137,6 +137,24 @@ h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg
 #salida .error button:focus-visible { outline: 1px dotted #000; }
 #salida .pista { color: var(--tenue); }
 
+/* ── La ayuda al escribir ── */
+.sugerencias, .nota-ayuda { position: fixed; z-index: 20; max-width: min(30rem, calc(100vw - 16px)); border: 1px solid #767676; border-radius: 3px; background: linear-gradient(#fff, #e4e5f0); color: #222; box-shadow: 3px 3px 5px #0005; font-size: .85rem; }
+.sugerencias[hidden], .nota-ayuda:empty { display: none; }
+.sugerencias ul { list-style: none; margin: 0; padding: 2px; max-height: 13.5rem; min-width: 14rem; overflow: auto; background: #fff; border-radius: 3px 3px 0 0; font: .95rem/1.5rem var(--mono); }
+.sugerencias li { padding: 0 .6rem 0 1.5rem; border: 1px solid transparent; border-radius: 3px; cursor: default; position: relative; }
+.sugerencias li[aria-selected="true"] { border-color: #84acdd; background: linear-gradient(#ebf4fd, #c5defc); }
+/* De qué clase es cada una, con una forma y no solo con un color. */
+.sugerencias li::before { content: "·"; position: absolute; left: .5rem; font-weight: 700; color: #7a1fa2; }
+.sugerencias li.funcion::before, .sugerencias li.metodo::before { content: "ƒ"; color: #1a6a85; }
+.sugerencias li.clave::before { content: "›"; color: #0000e6; }
+.sugerencias li.tipo::before, .sugerencias li.modulo::before { content: "▫"; color: #2b7a94; }
+.sugerencias li.texto { color: #a31515; }
+.sugerencias li.texto::before { content: '"'; color: #a31515; }
+.detalle, .nota-ayuda { padding: .45rem .65rem; }
+.detalle { max-width: 30rem; border-top: 1px solid #c4c8d4; }
+.detalle p, .nota-ayuda p { margin: 0 0 .25rem; }
+.detalle code, .nota-ayuda code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font: .82rem/1.4 var(--mono); color: #444; overflow-wrap: anywhere; }
+
 /* ── El tutorial, en el panel lateral ── */
 main:has(.tutorial) { grid-template-columns: minmax(0, 1fr) 25rem; }
 .tutorial .crece { flex: 1 1 0; min-height: 7.5rem; }

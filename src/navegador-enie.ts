@@ -1,4 +1,5 @@
 import { Audio } from "../web/audio.ts";
+import { Ayudante } from "../web/ayudante.ts";
 import { ayudarAEscribir, colorear, irA, numerar, reemplazar } from "../web/campo.ts";
 import { EJEMPLOS } from "../web/ejemplos.ts";
 import { LECCIONES } from "../web/lecciones.ts";
@@ -18,7 +19,8 @@ import { cargar, ejecutarModulos, localizar, type Biblioteca } from "./ejecucion
 import { ErrorEjecucion } from "./ejecucion/errores.ts";
 import { Hilo } from "./ejecucion/hilos.ts";
 import { crearRuntime } from "./ejecucion/runtime.ts";
-import { compilar, type Programa } from "./nucleo/compilador.ts";
+import { completar, explicar } from "./nucleo/asistente.ts";
+import { compilar, type Entorno, type Programa } from "./nucleo/compilador.ts";
 import { ErroresCompilacion, ErrorEnie } from "./nucleo/errores.ts";
 import { formatear } from "./nucleo/formateador.ts";
 
@@ -76,6 +78,8 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
       };
       const firmas = Object.fromEntries(Object.entries(bibliotecas).map(([n, b]) => [n, b.firmas]));
 
+      const entorno = (codigo: string, entrada = plataforma.entrada()): Entorno => ({ leer: (id) => (id === entrada ? codigo : plataforma.leer(id)), resolver: plataforma.resolver, firmas, ausentes: { ...AUSENTES, ...plataforma.ausentes } });
+
       /** El segundo que se está oyendo, que va un poco por detrás del que se programa. */
       const oido = () => audio.ahora() - audio.retraso();
       const pulsoOido = () => (motor.sonando ? Math.floor(motor.pulsoEn(oido())) : null);
@@ -104,6 +108,14 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
         };
         ayudarAEscribir(codigo);
         codigo.addEventListener("input", () => { pintar(); piezas.reaccionar!(bloque, codigo.value); });
+        // Después de pintar: las sugerencias se colocan sobre lo pintado.
+        const ayudante = new Ayudante(codigo, pintado, {
+          sugerir(texto, linea, columna) {
+            const suyos = propios.lista(), sueltos = suyos.map((p) => p.nombre), instrumentos = suyos.flatMap((p) => p.instrumentos ?? [p.nombre]);
+            return completar(plataforma.entrada(), entorno(texto), linea, columna, { "*.sinte": instrumentos, "sinte.x": instrumentos, "tocar.muestra": sueltos, "golpes.muestras": sueltos, "pulsos_de.muestra": sueltos });
+          },
+          explicar: (texto, linea, columna) => explicar(plataforma.entrada(), entorno(texto), linea, columna),
+        });
         ultimo = codigo;
         const iluminar = () => {
           if (!dom.isConnected) return;
@@ -122,7 +134,7 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
             // Lo que cambia el programa también se puede deshacer, salvo si es otro documento.
             if (documento === d.documento) reemplazar(codigo, d.valor); else codigo.value = d.valor;
           }
-          if (documento !== d.documento) { codigo.setSelectionRange(0, 0); queueMicrotask(() => codigo.focus()); }
+          if (documento !== d.documento) { ayudante.cerrar(); codigo.setSelectionRange(0, 0); queueMicrotask(() => codigo.focus()); }
           documento = d.documento;
           pintar();
         };
@@ -134,7 +146,7 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
           const entrada = ejecutado = plataforma.entrada();
           let p: Programa;
           try {
-            p = compilar(entrada, { leer: (id) => (id === entrada ? codigo : plataforma.leer(id)), resolver: plataforma.resolver, firmas, ausentes: { ...AUSENTES, ...plataforma.ausentes } }, { vigilar: true, origen: true });
+            p = compilar(entrada, entorno(codigo), { vigilar: true, origen: true });
           } catch (e) {
             if (!(e instanceof ErroresCompilacion)) throw e;
             for (const x of e.errores) decir(fallar, fallo(x.message, x.modulo, x.posicion.linea, x.posicion.columna, x.pista));

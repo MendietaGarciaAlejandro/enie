@@ -129,7 +129,7 @@ De los dos proyectos se toman ideas, no código.
 - [ ] Medir el retraso del sonido en móviles reales
 
 ### Comunidad
-- [ ] Autocompletado y ayuda dentro del editor
+- [x] Autocompletado y ayuda dentro del editor
 - [x] Un tutorial musical que enseñe Ñ desde cero, dentro del editor
 - [ ] Web del lenguaje, con el editor para probarlo sin instalar nada
 - [ ] Forma de compartir canciones y bibliotecas

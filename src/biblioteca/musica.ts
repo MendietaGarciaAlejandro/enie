@@ -394,13 +394,13 @@ export const SINTES = [
 ];
 /** Cada efecto, con su mezcla habitual. */
 export const EFECTOS_DISPONIBLES: Record<string, number> = { eco: 0.35, reverberacion: 0.35, paso_bajo: 1, paso_alto: 1, distorsion: 1, coro: 0.5, tremolo: 1, paso_banda: 1, bits: 1, anillo: 0.5, flanger: 0.5, fase: 0.5, puerta: 1, vaiven: 1, ping: 0.35, wah: 1, vocal: 1, compresor: 1 };
-const ESCALAS: Record<string, number[]> = {
+export const ESCALAS: Record<string, number[]> = {
   mayor: [0, 2, 4, 5, 7, 9, 11], menor: [0, 2, 3, 5, 7, 8, 10], pentatonica: [0, 2, 4, 7, 9], pentatonica_menor: [0, 3, 5, 7, 10],
   blues: [0, 3, 5, 6, 7, 10], dorica: [0, 2, 3, 5, 7, 9, 10], frigia: [0, 1, 3, 5, 7, 8, 10], flamenca: [0, 1, 4, 5, 7, 8, 10], cromatica: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
   lidia: [0, 2, 4, 6, 7, 9, 11], mixolidia: [0, 2, 4, 5, 7, 9, 10], locria: [0, 1, 3, 5, 6, 8, 10], menor_armonica: [0, 2, 3, 5, 7, 8, 11], menor_melodica: [0, 2, 3, 5, 7, 9, 11],
   tonos_enteros: [0, 2, 4, 6, 8, 10], disminuida: [0, 2, 3, 5, 6, 8, 9, 11], hungara: [0, 2, 3, 6, 7, 8, 11], japonesa: [0, 1, 5, 7, 8],
 };
-const ACORDES: Record<string, number[]> = {
+export const ACORDES: Record<string, number[]> = {
   mayor: [0, 4, 7], menor: [0, 3, 7], disminuido: [0, 3, 6], aumentado: [0, 4, 8], septima: [0, 4, 7, 10], mayor7: [0, 4, 7, 11], menor7: [0, 3, 7, 10], sus4: [0, 5, 7],
   sus2: [0, 2, 7], quinta: [0, 7], mayor6: [0, 4, 7, 9], menor6: [0, 3, 7, 9], novena: [0, 4, 7, 10, 14], mayor9: [0, 4, 7, 11, 14], menor9: [0, 3, 7, 10, 14],
   anadida9: [0, 4, 7, 14], semidisminuido: [0, 3, 6, 10], disminuido7: [0, 3, 6, 9], menor_mayor7: [0, 3, 7, 11],
@@ -485,35 +485,47 @@ export function crearMusica(motor: () => MotorMusical): Biblioteca {
     firmas: `
 /* Una nota o un golpe que está sonando. Lo que no se indica no cambia; «durante» son los pulsos que tarda. */
 estructura Sonando {
+  /* Cambia la nota mientras suena. Lo que no se indica sigue igual; «durante» son los pulsos que tarda */
   función cambiar(tono: Cualquiera = nulo, volumen: Número? = nulo, corte: Número? = nulo, resonancia: Número? = nulo, lado: Número? = nulo, velocidad: Número? = nulo, durante: Número = 0)
 }
 /* Un efecto en marcha: lo recibe el bloque de con_efecto. */
 estructura EfectoActivo {
-  función cambiar(cantidad: Número? = nulo, mezcla: Número? = nulo, pulsos: Número? = nulo, corte: Número? = nulo, resonancia: Número? = nulo, durante: Número = 0, frecuencia: Número? = nulo, retardo: Número? = nulo, realimentacion: Número? = nulo, ancho: Número? = nulo)
+  /* Cambia el efecto mientras suena. Lo que no se indica sigue igual; «durante» son los pulsos que tarda */
+  función cambiar(cantidad: Número? = nulo, mezcla: Número? = nulo, pulsos: Número? = nulo, corte: Número? = nulo, resonancia: Número? = nulo, durante: Número = 0, frecuencia: Número? = nulo, retardo: Número? = nulo, realimentación: Número? = nulo, ancho: Número? = nulo)
 }
 ${Object.keys(NOTAS).map((n) => `constante ${n}: Número`).join("\n")}
 ${MUESTRAS.map((n) => `constante ${n}: Texto`).join("\n")}
+/* A qué velocidad va la música. Si no se indica, 120 */
 función tempo(pulsos_por_minuto: Número)
+/* Deja pasar esos pulsos antes de seguir. esperar(0.5) es medio pulso */
 suspende función esperar(pulsos: Número)
-/* El tono es una nota (Do4), una lista de notas que suenan a la vez o nulo (silencio). */
-función nota(tono: Cualquiera, duracion: Número = 1, volumen: Número = 0.7, sinte: Texto = "triangulo", ataque: Número? = nulo, caida: Número? = nulo, sosten: Número? = nulo, relajacion: Número? = nulo, corte: Número? = nulo, resonancia: Número = 0, lado: Número = 0, vibrato: Número = 0, barrido: Número = 0): Sonando
-/* Con «pulsos», la muestra se ajusta para durar justo eso; con «mantener_tono», sin cambiar su tono. «trozo: 3, de: 8» toca solo el cuarto de ocho (el primero es el 0). «semitonos» cambia el tono y no la duración. */
+/* Toca una nota (Do4), una lista de notas a la vez o un silencio (nulo). «sinte» es el instrumento */
+función nota(tono: Cualquiera, duración: Número = 1, volumen: Número = 0.7, sinte: Texto = "triangulo", ataque: Número? = nulo, caída: Número? = nulo, sostén: Número? = nulo, relajación: Número? = nulo, corte: Número? = nulo, resonancia: Número = 0, lado: Número = 0, vibrato: Número = 0, barrido: Número = 0): Sonando
+/* Toca una percusión, como bombo, o un sonido tuyo. Con «pulsos» dura justo eso; «trozo: 3, de: 8» toca solo un trozo */
 función tocar(muestra: Texto, volumen: Número = 1, velocidad: Número = 1, desde: Número = 0, hasta: Número = 1, pulsos: Número? = nulo, lado: Número = 0, corte: Número? = nulo, resonancia: Número = 0, trozo: Número? = nulo, de: Número = 8, semitonos: Número = 0, mantener_tono: Lógico = falso): Sonando
 /* De qué partes de un texto sale lo siguiente que suene, para que el editor las ilumine. */
 función marcar_origen(marcas: Lista<(Texto, Número, Número)>)
+/* Los pulsos que dura un sonido */
 función pulsos_de(muestra: Texto): Número
-suspende función con_efecto(efecto: Texto, cantidad: Número = 0.5, mezcla: Número? = nulo, pulsos: Número = 0.75, corte: Número? = nulo, resonancia: Número? = nulo, frecuencia: Número? = nulo, retardo: Número? = nulo, realimentacion: Número? = nulo, ancho: Número? = nulo, onda: Texto? = nulo, bloque: (EfectoActivo) => Nada)
+/* Aplica un efecto a todo lo que suene dentro del bloque */
+suspende función con_efecto(efecto: Texto, cantidad: Número = 0.5, mezcla: Número? = nulo, pulsos: Número = 0.75, corte: Número? = nulo, resonancia: Número? = nulo, frecuencia: Número? = nulo, retardo: Número? = nulo, realimentación: Número? = nulo, ancho: Número? = nulo, onda: Texto? = nulo, bloque: (EfectoActivo) => Nada)
+/* Repite el bloque para siempre. Al volver a ejecutar, se cambia sin parar la música */
 función en_vivo(nombre: Texto, bloque: () => Nada)
+/* Termina un en_vivo al acabar su vuelta */
 función detener(nombre: Texto)
 /* Para todos los en_vivo y calla en el momento. */
 función callar()
 /* Ejecuta el bloque cuando se oiga el pulso actual: el programa siempre va un poco por delante. Para que lo que se ve vaya con lo que suena. */
-función al_oirse(bloque: () => Nada)
+función al_oírse(bloque: () => Nada)
 /* Trae un sonido, o un banco .sf2, de una dirección. */
-suspende función cargar_sonido(nombre: Texto, direccion: Texto)
+suspende función cargar_sonido(nombre: Texto, dirección: Texto)
+/* En qué vuelta va el bucle: 0 la primera */
 función vuelta(): Número
+/* En qué pulso está, contando desde que empezó la música */
 función pulso(): Número
+/* Un valor al azar de la lista */
 función elegir<T>(lista: Lista<T>): T
+/* Elige qué azar suena */
 función semilla(n: Número)
 /* 0 la primera vez, 1 la segunda… Cada bucle lleva sus cuentas. */
 función contador(nombre: Texto = ""): Número
@@ -521,9 +533,10 @@ función contador(nombre: Texto = ""): Número
 función avisar(aviso: Texto, valor: Cualquiera = nulo)
 /* Espera al próximo aviso y sigue en su mismo pulso. Devuelve su valor. */
 suspende función esperar_a(aviso: Texto): Cualquiera
-/* Con una inversión, la nota más grave sube una octava; con dos, las dos más graves. */
-función acorde(raiz: Número, tipo: Texto = "mayor", inversion: Número = 0): Lista<Número>
-función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lista<Número>
+/* Las notas de un acorde: acorde(La3, "menor"). Con una inversión, la más grave sube una octava */
+función acorde(raíz: Número, tipo: Texto = "mayor", inversión: Número = 0): Lista<Número>
+/* Las notas de una escala, que combinan bien entre sí: escala(La3, "pentatónica") */
+función escala(raíz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lista<Número>
 `,
     crear: () => {
       const m = motor();

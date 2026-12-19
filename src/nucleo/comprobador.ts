@@ -16,13 +16,16 @@ interface Ampliacion { original: string; tipo: Tipo; genericos: string[]; nombre
 export class Exportados extends Map<string, Simbolo> { ampliaciones: Ampliacion[] = []; operadores: Operador[] = []; }
 
 /** Algo que hay en el código, para que un editor lo explique o lleve a donde se define. */
-export interface Anotacion { pos: Posicion; largo: number; texto: () => string; lugar?: Lugar }
+export interface Anotacion { pos: Posicion; largo: number; texto: () => string; lugar?: Lugar; /** Lo que dice el comentario que tiene encima donde se define. */ doc?: string }
 export interface Sugerencia {
   nombre: string;
-  clase: "funcion" | "metodo" | "campo" | "variable" | "constante" | "tipo" | "caso" | "modulo" | "clave";
+  clase: "funcion" | "metodo" | "campo" | "variable" | "constante" | "tipo" | "caso" | "modulo" | "clave" | "texto";
   detalle: string;
   /** Para lo que se llama: si recibe algo. */
   recibe?: boolean;
+  /** Se usa con un bloque detrás: en_vivo "a" { … } */
+  bloque?: boolean;
+  doc?: string;
 }
 /** Lo que un editor le pide al comprobador (ver asistente.ts). */
 export interface Ayuda {
@@ -30,11 +33,18 @@ export interface Ayuda {
   /** Un nombre inventado, puesto donde está el cursor; se sugiere lo que habría valido en su lugar. */
   marca?: string;
   sugerir?(s: Sugerencia[]): void;
+  /** La marca está en un texto, que es el valor de ese parámetro. */
+  enTexto?(funcion: string, parametro: string): void;
 }
-const deFuncion = (nombre: string, info: InfoFuncion, clase: "funcion" | "metodo"): Sugerencia => ({ nombre, clase, detalle: describirFuncion(info), recibe: info.params.length > 0 });
+const deFuncion = (nombre: string, info: InfoFuncion, clase: "funcion" | "metodo"): Sugerencia => ({ nombre, clase, detalle: describirFuncion(info), recibe: info.params.length > 0, bloque: esperaBloque(info), doc: info.doc });
+/** `hilo { … }` o `en_vivo "a" { … }`: solo un bloque que no da nada, o con un texto delante. */
+const esperaBloque = ({ params }: InfoFuncion) => {
+  const b = params.at(-1)?.tipo;
+  return b?.c === "funcion" && b.retorno.c === "nada" && !b.params.length && (params.length === 1 || (params.length === 2 && params[0].tipo.c === "texto"));
+};
 function deSimbolo(s: Simbolo): Sugerencia {
   if (s.clase === "funcion" && s.info) return deFuncion(s.original, s.info, "funcion");
-  return { nombre: s.original, clase: tipoDe(s) ? "tipo" : s.clase === "modulo" ? "modulo" : s.clase === "variable" ? "variable" : "constante", detalle: describirSimbolo(s) };
+  return { nombre: s.original, clase: tipoDe(s) ? "tipo" : s.clase === "modulo" ? "modulo" : s.clase === "variable" ? "variable" : "constante", detalle: describirSimbolo(s), doc: s.doc };
 }
 
 /** Palabras de JavaScript que en Ñ son nombres normales. */
@@ -85,8 +95,12 @@ export class Comprobador {
   private nativo: boolean;
 
   private ayuda: Ayuda;
+  private fuente: string;
 
-  constructor(modulo: string, nativo = false, ayuda: Ayuda = {}) {
+  private lineas?: string[];
+
+  constructor(modulo: string, nativo = false, ayuda: Ayuda = {}, fuente = "") {
+    this.fuente = fuente;
     this.modulo = modulo;
     this.nativo = nativo;
     this.ayuda = ayuda;
@@ -154,6 +168,7 @@ export class Comprobador {
   declararFirmas(firmas: string, genericos: string[] = []): Exportados {
     this.genericos.push(new Map(genericos.map((g) => [g, g])));
     this.ctx = { info: crearInfo(this.modulo), retornos: [], bucles: 0 };
+    this.fuente = firmas;
     this.sentencias(analizarSintaxis(firmas, true));
     if (this.errores.length) throw new Error(`Firmas de ${this.modulo}: ${this.errores[0].message}`);
     for (const s of this.exporta.values()) s.js = s.nombre;
@@ -186,10 +201,22 @@ export class Comprobador {
   // ── Ayuda para el editor ─────────────────────────────────────
 
   private lugar(pos: Posicion): Lugar | undefined { return this.nativo ? undefined : { modulo: this.modulo, pos }; }
-  private anotar(n: { original: string; pos: Posicion }, texto: () => string, lugar?: Lugar) {
-    this.ayuda.anotar?.({ pos: n.pos, largo: n.original.length, texto, lugar });
+  private anotar(n: { original: string; pos: Posicion }, texto: () => string, lugar?: Lugar, doc?: string) {
+    this.ayuda.anotar?.({ pos: n.pos, largo: n.original.length, texto, lugar, doc });
   }
-  private anotarSimbolo(n: { original: string; pos: Posicion }, s: Simbolo) { this.anotar(n, () => describirSimbolo(s), s.lugar); }
+  private anotarFuncion(n: { original: string; pos: Posicion }, info: InfoFuncion) { this.anotar(n, () => describirFuncion(info), info.lugar, info.doc); }
+  /** El comentario que hay justo encima: líneas con // o un solo bloque. */
+  private comentario({ linea }: Posicion): string | undefined {
+    this.lineas ??= this.fuente.split("\n");
+    const de = (i: number) => this.lineas![i]?.trim() ?? "", r: string[] = [];
+    let i = linea - 2;
+    if (de(i).endsWith("*/")) {
+      for (; i >= 0; i--) { r.unshift(de(i)); if (de(i).startsWith("/*")) break; }
+      if (!r[0]?.startsWith("/*")) return undefined;
+    } else for (; de(i).startsWith("//"); i--) r.unshift(de(i));
+    return r.map((l) => l.replace(/^(\/\*+|\/\/+|\*(?!\/))\s?/, "").replace(/\s*\*\/$/, "")).join(" ").replace(/[─═-]{2,}/g, "").trim() || undefined;
+  }
+  private anotarSimbolo(n: { original: string; pos: Posicion }, s: Simbolo) { this.anotar(n, () => describirSimbolo(s), s.lugar, s.doc ?? s.info?.doc); }
   private esMarca(nombre: string): boolean { return this.ayuda.marca === nombre; }
   private sugerirAmbito() {
     const vistos = new Map<string, Simbolo>();
@@ -288,13 +315,13 @@ export class Comprobador {
     const enumeraciones = ss.filter((s) => s.k === "enumeracion");
     for (const s of enumeraciones) {
       s.enumeracion = { id: `${this.modulo}#${s.nombre}`, nombre: s.original, genericos: unicos(s.genericos), casos: new Map() };
-      s.sim = this.declarar(s, NADA, "enumeracion", { enumeracion: s.enumeracion });
+      s.sim = this.declarar(s, NADA, "enumeracion", { enumeracion: s.enumeracion, doc: this.comentario(s.pos) });
       if (s.exportar) this.exporta.set(s.nombre, s.sim);
     }
     const interfaces = ss.filter((s) => s.k === "interfaz"), estructuras = ss.filter((s) => s.k === "estructura");
     for (const s of [...interfaces, ...estructuras]) {
       s.def = { id: `${this.modulo}#${s.nombre}`, nombre: s.original, nativa: this.nativo, campos: [], metodos: new Map(), operadores: [], genericos: unicos(s.genericos), interfaces: new Map() };
-      s.sim = this.declarar(s, NADA, s.k, { [s.k === "interfaz" ? "interfaz" : "def"]: s.def });
+      s.sim = this.declarar(s, NADA, s.k, { [s.k === "interfaz" ? "interfaz" : "def"]: s.def, doc: this.comentario(s.pos) });
       if (s.exportar) this.exporta.set(s.nombre, s.sim);
     }
     for (const s of enumeraciones) this.conGenericos(s.genericos, s.enumeracion!.genericos, () => this.casos(s));
@@ -334,6 +361,8 @@ export class Comprobador {
   private firma(fn: Funcion): InfoFuncion {
     const info = crearInfo(fn.original ?? "la función");
     info.lugar = this.lugar(fn.pos);
+    // Una función sin nombre no tiene encima nada que hable de ella.
+    if (fn.original) info.doc = this.comentario(fn.pos);
     info.genericos = unicos(fn.genericos);
     this.conGenericos(fn.genericos, info.genericos, () => {
       info.params = fn.params.map((p) => ({ nombre: p.nombre, original: p.original, tipo: this.tipo(p.tipo), opcional: !!p.defecto, resto: p.resto }));
@@ -556,7 +585,7 @@ export class Comprobador {
     const pendientes = s.metodos.map((m) => {
       repetido({ nombre: m.nombre!, original: m.original!, pos: m.pos });
       const info = this.firma(m);
-      this.anotar({ original: m.original!, pos: m.pos }, () => describirFuncion(info), info.lugar);
+      this.anotarFuncion({ original: m.original!, pos: m.pos }, info);
       // Un método de interfaz sin cuerpo no está en JavaScript: lo pone cada estructura.
       if (s.k === "interfaz") info.nativa = false;
       def.metodos.set(m.nombre!, info);
@@ -731,7 +760,7 @@ export class Comprobador {
     switch (s.k) {
       case "declarar": {
         if (this.nativo) {
-          s.sim = this.declarar(s, this.tipo(s.tipo), "constante");
+          s.sim = this.declarar(s, this.tipo(s.tipo), "constante", { doc: this.comentario(s.pos) });
           this.exporta.set(s.nombre, s.sim);
           return;
         }
@@ -739,7 +768,7 @@ export class Comprobador {
         const t = this.valor(s.valor, escrito, `«${s.original}»`);
         const v = s.valor;
         const info = s.constante ? (v.k === "funcion" ? v.info : v.k === "nombre" ? v.sim?.info : undefined) : undefined;
-        s.sim = this.declarar(s, escrito ?? (t.c === "nulo" ? CUALQUIERA : t), s.constante ? "constante" : "variable", { info });
+        s.sim = this.declarar(s, escrito ?? (t.c === "nulo" ? CUALQUIERA : t), s.constante ? "constante" : "variable", { info, doc: this.comentario(s.pos) });
         if (s.exportar) this.exporta.set(s.nombre, s.sim);
         return;
       }
@@ -963,7 +992,7 @@ export class Comprobador {
       const s = e.sim;
       // Si aquí se sabe algo más concreto, como que no es nulo, se enseña eso.
       if (tipoDe(s) || s.info || s.clase === "modulo" || t === s.tipo) this.anotarSimbolo(e, s);
-      else this.anotar(e, () => `${s.clase} ${s.original}: ${describir(t)}`, s.lugar);
+      else this.anotar(e, () => `${s.clase} ${s.original}: ${describir(t)}`, s.lugar, s.doc);
     }
     return t;
   }
@@ -1243,7 +1272,7 @@ export class Comprobador {
       if (tipo) {
         if (!tipo.desde) { this.sueltos(e); return this.error(`«${tipo.nombre}» no tiene «desde»`, fn.pos, "Se define dentro de la estructura: desde(texto: Texto) { … }"); }
         const { desde } = tipo;
-        this.anotar(fn, () => describirFuncion(desde), desde.lugar);
+        this.anotarFuncion(fn, desde);
         const r = this.conFirma(e, tipo.desde);
         fn.nombre = "$desde";
         this.llama(tipo.desde);
@@ -1254,19 +1283,19 @@ export class Comprobador {
       if (t.c === "modulo" && t.exporta.get(fn.nombre)?.def) { fn.sim = t.exporta.get(fn.nombre); this.anotarSimbolo(fn, fn.sim!); return this.construir(e, fn.sim!.def!, esperado); }
       if ((t.c === "estructura" || t.c === "interfaz") && t.def.metodos.has(fn.nombre)) {
         const info = t.def.metodos.get(fn.nombre)!;
-        this.anotar(fn, () => describirFuncion(info), info.lugar);
+        this.anotarFuncion(fn, info);
         const r = this.conFirma(e, info, genericosDe(t));
         this.llama(info);
         e.plan = { c: "metodo", info, obj: fn.obj, nombre: fn.nombre, args: r.args };
         return r.tipo;
       }
       const propio = metodosDe(t)?.get(fn.nombre);
-      if (propio && t.c !== "cualquiera") this.anotar(fn, () => describirFuncion(propio));
+      if (propio && t.c !== "cualquiera") this.anotarFuncion(fn, propio);
       if (propio && t.c !== "cualquiera") return this.metodoPropio(e, fn, t, propio);
       const ampliado = t.c === "cualquiera" || t.c === "modulo" || tieneMiembro(t, fn.nombre) ? undefined : this.ampliacionDe(t, fn.nombre, fn.pos);
       if (ampliado) {
         const { info, js } = ampliado.a;
-        this.anotar(fn, () => describirFuncion(info), info.lugar);
+        this.anotarFuncion(fn, info);
         const r = this.conFirma(e, info, ampliado.tipos);
         this.llama(info);
         e.plan = { c: "ampliado", info, js, obj: fn.obj, args: r.args };
@@ -1363,7 +1392,9 @@ export class Comprobador {
       const suyos = "args" in r && r.def === esperado.def ? r.args : esperado.c === "interfaz" ? argsDeInterfaz(r, esperado.def) : undefined;
       suyos?.forEach((x, i) => { const y = esperado.args[i]; if (y.c !== "cualquiera" && !tieneLibres(y)) deducir(x, y, m); });
     }
-    const revisar = (a: Argumento, p: { original: string; tipo: Tipo }) => {
+    const { marca } = this.ayuda;
+    const revisar = (a: Argumento, p: { nombre: string; original: string; tipo: Tipo }) => {
+      if (marca && a.valor.k === "texto" && a.valor.partes.some((x) => typeof x === "string" && x.includes(marca))) this.ayuda.enTexto?.(info.nombre, p.nombre);
       const meta = sustituir(p.tipo, m);
       const t = this.expr(a.valor, meta);
       deducir(p.tipo, t, m);

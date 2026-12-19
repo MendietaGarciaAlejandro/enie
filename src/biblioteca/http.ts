@@ -73,8 +73,8 @@ export function crearServidor(entorno: () => EntornoServidor): Biblioteca {
   return {
     firmas: `
 /* Lo que alguien ha pedido. */
-estructura Peticion {
-  metodo: Texto
+estructura Petición {
+  método: Texto
   ruta: Texto
   /* Lo que va tras «?» en la dirección. */
   consulta: Mapa<Texto>
@@ -91,16 +91,19 @@ estructura Respuesta {
   estado: Número
 }
 /* atender("GET /tareas") { p => … }. Lo que devuelve el bloque es la respuesta: un texto, o cualquier otra cosa en JSON. */
-función atender(que: Texto, bloque: (Peticion) => Cualquiera)
+función atender(que: Texto, bloque: (Petición) => Cualquiera)
 /* Se ejecuta antes de atender cualquier petición, exista o no. Si devuelve una respuesta, es la que se da: así se cierra el paso. */
-función antes_de_atender(bloque: (Peticion) => Respuesta?)
+función antes_de_atender(bloque: (Petición) => Respuesta?)
+/* Una Respuesta a medida */
 función responder(contenido: Cualquiera, estado: Número = 200, tipo: Texto? = nulo, cabeceras: Mapa<Texto>? = nulo): Respuesta
+/* Contesta con un error: devolver rechazar(404, "No existe") */
 función rechazar(estado: Número, motivo: Texto): Respuesta
-función redirigir(direccion: Texto): Respuesta
+/* Manda a otra dirección */
+función redirigir(dirección: Texto): Respuesta
 /* Los archivos de una carpeta, como la que crea «enie web». */
 función servir_carpeta(ruta: Texto, carpeta: Texto)
 /* Una página escrita en Ñ con ñ/web. */
-función servir_pagina(ruta: Texto, programa: Texto)
+función servir_página(ruta: Texto, programa: Texto)
 /* Empieza a atender. Con «red», también a otros equipos. */
 suspende función escuchar(puerto: Número = 8080, red: Lógico = falso)
 `,

@@ -67,10 +67,12 @@ export function crearMidi(motor: () => MotorMusical, puerto: PuertoMidi): Biblio
   });
   return {
     firmas: `
+/* Los nombres de lo que hay conectado */
 función salidas_midi(): Lista<Texto>
+/* Los nombres de lo que hay conectado */
 función entradas_midi(): Lista<Texto>
 /* Manda una nota, o varias a la vez, a un aparato o a otro programa. Sin salida, a la primera que haya. */
-función midi(tono: Cualquiera, duracion: Número = 1, volumen: Número = 0.7, canal: Número = 1, salida: Texto? = nulo)
+función midi(tono: Cualquiera, duración: Número = 1, volumen: Número = 0.7, canal: Número = 1, salida: Texto? = nulo)
 /* Mueve un mando de otro aparato; el valor va de 0 a 1. */
 función mandar_control(control: Número, valor: Número, canal: Número = 1, salida: Texto? = nulo)
 /* Manda un mensaje tal cual, como una lista de números de 0 a 255. */

@@ -486,6 +486,53 @@ test("el tutorial: se sigue paso a paso, y el programa de quien lo usa no se toc
   await s.parar();
 });
 
+test("la ayuda al escribir: sugiere, completa y explica, y no estorba", { timeout: 60_000 }, async () => {
+  const s = await servir(join(raiz, "interfaz/principal.enie"));
+  await ir(s.url);
+  assert.deepEqual(await ev(`
+    localStorage.clear(); const r = {}, c = () => document.getElementById("codigo"), caja = () => document.querySelector(".sugerencias"), nota = () => document.querySelector(".nota-ayuda"), ve = () => !caja().hidden;
+    await hasta(() => c(), "que se abra");
+    const pon = async (t) => { c().focus(); c().value = t; c().setSelectionRange(t.length, t.length); c().dispatchEvent(new Event("input", { bubbles: true })); await ya(); };
+    const teclea = (t) => { for (const x of t) document.execCommand("insertText", false, x); };
+    const tecla = (key, mas = {}) => { const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...mas }); c().dispatchEvent(e); return e.defaultPrevented; };
+    const nombres = () => [...caja().querySelectorAll("li")].map((x) => x.textContent), marcada = () => caja().querySelector('[aria-selected="true"]').textContent, I = 'usar "ñ/música"\\n';
+    const fin = () => c().value.slice(c().value.indexOf("\\n") + 1).slice(0), donde = () => c().value.slice(0, c().selectionStart).split("\\n").at(-1);
+    // Con una letra no sale nada; con dos, sí. Intro elige, y el cursor queda entre los paréntesis.
+    await pon(I); teclea("e"); r.una = ve(); teclea("s"); r.dos = [ve(), nombres().slice(0, 2), caja().querySelector(".detalle").textContent.includes("Deja pasar"), c().getAttribute("aria-activedescendant") === caja().querySelector("li").id];
+    const cajaEn = caja().getBoundingClientRect(), campoEn = c().getBoundingClientRect(); r.cerca = cajaEn.top > campoEn.top && cajaEn.left >= campoEn.left && cajaEn.right <= innerWidth && cajaEn.bottom <= innerHeight;
+    tecla("Enter"); r.intro = [ve(), fin(), donde()];
+    // Deshacer quita lo que se ha completado de una vez.
+    document.execCommand("undo"); r.deshace = fin();
+    // Con las flechas se recorre, Escape cierra, y el tabulador elige.
+    await pon(I); teclea("to"); const antes = marcada(); tecla("ArrowDown"); r.baja = marcada() !== antes; tecla("ArrowUp"); r.sube = marcada() === antes; r.esc = [tecla("Escape"), ve()];
+    tecla(" ", { ctrlKey: true }); r.aMano = ve(); tecla("Tab"); r.tab = fin();
+    // Un en_vivo llega con su bloque.
+    await pon(I + "si verdadero {\\n    "); teclea("en_v"); tecla("Tab"); r.bloque = [fin(), donde()];
+    // En un texto, lo que vale ahí.
+    await pon(I + "nota(Do4, sinte: "); teclea('"'); r.comillas = [ve(), nombres().includes("piano"), nombres().includes("nota")]; teclea("camp"); tecla("Tab"); r.texto = fin();
+    // Quien ya ha escrito el nombre entero y pulsa Intro quiere otra línea.
+    await pon(I + "constante nube = 1\\nconstante nubes = 2\\nvariable x = "); teclea("nube"); r.entero = [ve(), tecla("Enter"), ve(), c().value.endsWith("= nube\\n")];
+    // No sale al inventar un nombre, ni en un comentario, ni al seguir una lección o cambiar de programa.
+    await pon(I + "constante "); teclea("not"); r.nuevo = ve(); await pon(I + "// "); teclea("nota"); r.comentario = ve();
+    await pon(I); teclea("no"); const salia = ve(); document.getElementById("aprender").click(); await ya(); await ya(); r.leccion = [salia, ve()]; document.getElementById("aprender").click(); await ya();
+    // Los métodos, tras el punto; y al borrar se vuelve a filtrar.
+    await pon('constante l = [1]\\nmostrar(l'); teclea("."); r.punto = [ve(), nombres().includes("longitud")]; teclea("inv"); const pocos = nombres().length; document.execCommand("delete"); document.execCommand("delete"); r.borra = [pocos, nombres().length > pocos, ve()]; tecla("Escape");
+    // Una ventana oculta no avisa de que se ha desplazado: se le dice.
+    // Abajo del todo, el editor se desplaza al escribir, y la lista va con él. Y un móvil puede poner la palabra de golpe.
+    await pon(I + "mostrar(1)\\n".repeat(60)); const marco = c().closest(".editor"), desplaza = (y) => { marco.scrollTop = y; marco.dispatchEvent(new Event("scroll")); }; document.execCommand("insertText", false, "toc"); desplaza(marco.scrollHeight);
+    const linea = [...document.querySelectorAll("#pintado *")].at(-1).getBoundingClientRect(), lista = caja().getBoundingClientRect(); r.abajo = [ve(), nombres()[0], Math.min(Math.abs(lista.top - linea.bottom), Math.abs(lista.bottom - linea.top)) < 60]; desplaza(0); r.lejos = ve();
+    // F1 explica lo que hay en el cursor. Y con el ratón encima, también.
+    await pon(I + "esperar(1)"); c().setSelectionRange(I.length + 2, I.length + 2); tecla("F1"); r.f1 = nota().textContent.includes("Deja pasar esos pulsos"); tecla("Shift"); r.calla = nota().textContent;
+    const p = document.getElementById("pintado").getBoundingClientRect(), alto = parseFloat(getComputedStyle(document.getElementById("pintado")).lineHeight);
+    c().dispatchEvent(new PointerEvent("pointermove", { clientX: p.left + 30, clientY: p.top + 10 + alto * 1.5, pointerType: "mouse", bubbles: true })); await hasta(() => nota().textContent.includes("Deja pasar"), "que lo explique con el ratón"); c().dispatchEvent(new PointerEvent("pointerleave")); r.sale = nota().textContent;
+    return r;`), {
+    una: false, dos: [true, ["esperar", "esperar_a"], true, true], cerca: true, intro: [false, "esperar()", "esperar("], deshace: "es", baja: true, sube: true, esc: [true, false], aMano: true, tab: "tocar()",
+    bloque: ['si verdadero {\n    en_vivo "" {\n        \n    }', '    en_vivo "'], comillas: [true, true, false], texto: 'nota(Do4, sinte: "campana', entero: [true, true, false, true], nuevo: false, comentario: false, leccion: [true, false],
+    punto: [true, true], borra: [1, true, true], abajo: [true, "tocar", true], lejos: false, f1: true, calla: "", sale: "",
+  });
+  await s.parar();
+});
+
 test("elegir, soltar y descargar archivos", { timeout: 60_000 }, async () => {
   writeFileSync(join(dir, "archivos.enie"), `usar "ñ/web"
 variable visto = ""

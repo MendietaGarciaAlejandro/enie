@@ -6,14 +6,14 @@ export const FIRMAS_ENIE = `
 /* Algo que ha fallado en un programa, y dónde. */
 estructura Fallo {
   mensaje: Texto
-  linea: Número?
+  línea: Número?
   columna: Número?
   pista: Texto?
 }
 /* Una nota o un golpe. Los tiempos, en segundos del reloj de segundo(). */
 estructura Sonado {
   cuando: Número
-  duracion: Número
+  duración: Número
   volumen: Número
   tono: Número?
   muestra: Texto?
@@ -26,48 +26,57 @@ estructura SonidoPropio {
   instrumentos: Lista<Texto>
 }
 /* Un paso del tutorial. En los textos, lo que va entre acentos graves es código. */
-estructura Leccion {
-  titulo: Texto
-  explicacion: Lista<Texto>
-  codigo: Texto
+estructura Lección {
+  título: Texto
+  explicación: Lista<Texto>
+  código: Texto
   reto: Texto
-  solucion: Texto
+  solución: Texto
 }
+/* Los añadidos, como lista de SonidoPropio */
 función sonidos_propios(): Lista<SonidoPropio>
 /* Añade archivos de audio o bancos .sf2, y los recuerda para la próxima vez. Dice cómo se usa cada uno. */
 suspende función añadir_sonidos(archivos: Lista<Cualquiera>, al_mostrar: (Texto) => Nada, al_fallar: (Fallo) => Nada)
+/* Los añadidos, como lista de SonidoPropio */
 función quitar_sonido(sonido: SonidoPropio)
-función oir_sonido(sonido: SonidoPropio, instrumento: Texto? = nulo)
+/* Los añadidos, como lista de SonidoPropio */
+función oír_sonido(sonido: SonidoPropio, instrumento: Texto? = nulo)
 /* Graba lo que suena hasta terminar_grabación(), y lo guarda en un WAV. Devuelve su nombre, vacío si se cancela, o nulo si no ha sonado nada. */
 suspende función grabar(): Texto?
-función terminar_grabacion()
+/* grabar espera hasta que se termina, guarda un WAV y devuelve su nombre */
+función terminar_grabación()
 /* Los segundos que lleva la grabación; nulo si no se está grabando. */
 función grabando(): Número?
 /* Ejecuta un programa. Si ya sonaba otro, lo cambia sin parar la música. */
-suspende función ejecutar(codigo: Texto, al_mostrar: (Texto) => Nada, al_fallar: (Fallo) => Nada)
+suspende función ejecutar(código: Texto, al_mostrar: (Texto) => Nada, al_fallar: (Fallo) => Nada)
+/* Para el programa y calla todo lo que suene */
 función detener_programa()
 /* El código ordenado. Si tiene un error, lo cuenta y lo devuelve como estaba. */
-función dar_formato(codigo: Texto, al_fallar: (Fallo) => Nada): Texto
+función dar_formato(código: Texto, al_fallar: (Fallo) => Nada): Texto
+/* Los programas de ejemplo */
 función ejemplos(): Lista<Texto>
+/* Los programas de ejemplo */
 función ejemplo(nombre: Texto): Texto
 /* El tutorial que enseña Ñ desde cero. */
-función lecciones(): Lista<Leccion>
+función lecciones(): Lista<Lección>
 /* Los en_vivo que suenan. */
 función bucles(): Lista<Texto>
 /* El pulso que se está oyendo, sin decimales; nulo si no suena nada. */
 función pulso_que_suena(): Número?
 /* El segundo que se está oyendo. */
 función segundo(): Número
+/* El reloj de lo que se oye */
 función pulso_en(segundo: Número): Número
+/* El reloj de lo que se oye */
 función segundo_de(pulso: Número): Número
 /* Lo que ha sonado en los últimos segundos y lo que está a punto de sonar. */
 función sonados(): Lista<Sonado>
 /* La onda que sale por los altavoces, de -1 a 1. */
 función onda(puntos: Número = 256): Lista<Número>
 /* Un editor con colores. Ilumina lo que suena y marca las líneas que se indiquen. Si cambia «documento», es otro texto: se empieza por el principio y no se puede deshacer hasta el anterior. */
-función campo_de_codigo(nombre: Texto, valor: Texto, lineas_mal: Lista<Número> = [], documento: Número = 0, bloque: (Texto) => Nada)
+función campo_de_código(nombre: Texto, valor: Texto, líneas_mal: Lista<Número> = [], documento: Número = 0, bloque: (Texto) => Nada)
 /* Pone el cursor en un sitio del editor. */
-función ir_a(linea: Número, columna: Número = 1)
+función ir_a(línea: Número, columna: Número = 1)
 `;
 
 /** Fuera de una página solo sirve para comprobar los programas que la usan. */
