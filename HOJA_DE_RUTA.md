@@ -2,7 +2,7 @@
 
 **Meta:** un lenguaje en español para aprender a programar y acabar creando aplicaciones reales. La primera es Ñ en vivo, una app para hacer música en directo con el propio lenguaje.
 
-**Estado:** versión 0.1, diciembre de 2026. El lenguaje, el editor musical y la app de Windows funcionan. Faltan Android, las apps de Mac y Linux, y escribir la interfaz en Ñ.
+**Estado:** versión 0.1, diciembre de 2026. El lenguaje, el editor musical y la app de Windows funcionan, con la interfaz escrita en Ñ. Faltan Android y las apps de Mac y Linux.
 
 Las fases van en orden de prioridad y no llevan fechas. Cada una termina cuando se cumple su «Hecho cuando».
 
@@ -104,14 +104,14 @@ De los dos proyectos se toman ideas, no código: Strudel usa la licencia AGPL, q
 - [ ] `ñ/datos` con PostgreSQL y MySQL
 - [x] Compilar un proyecto de Ñ como página web
 - [ ] Compilarlo como app
-- [ ] Reescribir la interfaz de Ñ en vivo con el propio lenguaje
+- [x] Reescribir la interfaz de Ñ en vivo con el propio lenguaje
   - [x] Escribir, ejecutar, ver las notas, la salida y los ejemplos
   - [x] Tus sonidos y grabar
   - [x] La app de escritorio, que ya usa la interfaz nueva
-  - [ ] Que sustituya a la actual en la web
+  - [x] La web, que sustituye a la anterior
 - [ ] Un pequeño programa de gestión de ejemplo: clientes, facturas y PDF
 
-**Hecho cuando** la interfaz de Ñ en vivo está escrita en Ñ. Ese es el objetivo original del proyecto.
+**Hecho cuando** la interfaz de Ñ en vivo está escrita en Ñ. Ese era el objetivo original del proyecto, y está cumplido.
 
 ## Fase 4: llegar a más gente
 

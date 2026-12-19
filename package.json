@@ -12,9 +12,8 @@
   },
   "scripts": {
     "enie": "node src/cli.ts",
-    "web": "node web/servidor.ts",
-    "interfaz": "node src/cli.ts web interfaz/principal.enie",
-    "web:construir": "node web/construir.ts",
+    "web": "node src/cli.ts web interfaz/principal.enie --puerto=4321",
+    "web:construir": "node src/cli.ts web interfaz/principal.enie sitio",
     "tipos": "tsc",
     "pruebas": "node --test \"pruebas/*.test.ts\"",
     "escritorio": "node escritorio/construir.ts && electron .",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { situar, tramosDe } from "../web/vista.ts";
+import { situar, tramosDe } from "../web/luces.ts";
 import { escenario } from "./ayuda.ts";
 
 /** Lo que se ilumina con cada sonido: `segundo bucle: trozo | trozo`. */

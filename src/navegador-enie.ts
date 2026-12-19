@@ -5,7 +5,7 @@ import { Grabadora, nombreDeGrabacion } from "../web/grabar.ts";
 import { PuertoWeb } from "../web/midi.ts";
 import { SonidosPropios, type Propio } from "../web/propios.ts";
 import { arrancarReloj } from "../web/reloj.ts";
-import { Luces, tramosDe, type ConTramos } from "../web/vista.ts";
+import { Luces, tramosDe, type ConTramos } from "../web/luces.ts";
 import { matematicas, tiempo } from "./biblioteca/comun.ts";
 import { FIRMAS_ENIE } from "./biblioteca/enie.ts";
 import { crearMidi } from "./biblioteca/midi.ts";

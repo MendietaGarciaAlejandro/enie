@@ -1,9 +1,10 @@
-// Ñ en vivo en una página. Para abrirla: npm run interfaz
+// Ñ en vivo en una página. Para abrirla: npm run web
 usar "ñ/web"
 usar "ñ/enie"
 usar "./editor"
 
-abrir_código(guardado("código") ?? ejemplo("Primer ritmo"))
+// Sin tilde lo guardaba la versión anterior, la que no estaba escrita en Ñ.
+abrir_código(guardado("código") ?? guardado("codigo") ?? ejemplo("Primer ritmo"))
 al_cambiar_código { guardar("código", código_actual()) }
 al_soltar(nuevos_sonidos)
 

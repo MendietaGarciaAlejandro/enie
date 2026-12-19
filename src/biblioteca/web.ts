@@ -458,7 +458,10 @@ función guardado(nombre: Texto): Cualquiera
           } catch { throw new ErrorEjecucion("Este navegador no deja guardar, o no queda sitio"); }
           return null;
         },
-        guardado(nombre: string) { try { return deJson($, localStorage.getItem(`enie:${nombre}`) ?? "null"); } catch { return null; } },
+        guardado(nombre: string) {
+          let t: string | null = null;
+          try { t = localStorage.getItem(`enie:${nombre}`); return deJson($, t ?? "null"); } catch { return t; /* no lo guardó «guardar»: se da tal cual */ }
+        },
       };
     },
   };

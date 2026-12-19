@@ -340,6 +340,10 @@ test("la interfaz de Ñ en vivo, escrita en Ñ", { timeout: 120_000 }, async () 
   // Recuerda el código y si se ven las notas.
   await ir(s.url);
   assert.deepEqual(await ev(`await hasta(() => document.getElementById("codigo"), "que se vea"); const r = [document.getElementById("codigo").value.includes("Producto"), $$("#notas").length]; localStorage.clear(); return r;`), [true, 0]);
+  // Lo que se escribió en la versión anterior, que no guardaba en JSON, también se recupera.
+  await ev(`localStorage.setItem("enie:codigo", 'mostrar("de antes")'); localStorage.setItem("enie:ver-notas", "no");`);
+  await ir(s.url);
+  assert.deepEqual(await ev(`await hasta(() => document.getElementById("codigo"), "que se vea"); const r = [document.getElementById("codigo").value, !!document.getElementById("enie-error")]; localStorage.clear(); return r;`), ['mostrar("de antes")', false]);
   // A quien pide menos movimiento no se le enseñan las notas pasando, ni el botón para verlas.
   await ir(s.url, true);
   assert.deepEqual(await ev(`await hasta(() => document.getElementById("notas"), "que se vea"); return ["notas", "ver-notas", "codigo"].map((i) => document.getElementById(i).offsetHeight > 0);`), [false, false, true]);

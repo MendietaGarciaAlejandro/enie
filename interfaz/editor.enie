@@ -17,7 +17,7 @@ variable código = ""
 variable documento = 0
 variable avisar_cambio: () => Nada = () => {}
 variable salida: Lista<Línea> = []
-variable ver_notas: Lógico = guardado("ver-notas") ?? verdadero
+variable ver_notas: Lógico = guardado("notas-a-la-vista") ?? verdadero
 
 función anotar(l: Línea) {
     salida.agregar(l)
@@ -91,7 +91,7 @@ función barra(menús: () => Nada) {
         grupo {
             botón("Ver notas") {
                 ver_notas = no ver_notas
-                guardar("ver-notas", ver_notas)
+                guardar("notas-a-la-vista", ver_notas)
             }
                 .atributo("id", "ver-notas")
                 .atributo("aria-pressed", "{si ver_notas entonces "true" sino "false"}")

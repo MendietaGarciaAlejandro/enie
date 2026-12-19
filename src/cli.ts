@@ -18,7 +18,8 @@ const AYUDA = `Ñ 0.1
   enie probar [archivo o carpeta]        pasa las pruebas escritas con ñ/pruebas
   enie formatear [archivo o carpeta]     ordena el código; con --comprobar, solo dice cuál lo necesita
   enie compilar programa.enie [salida]   crea un archivo .mjs que funciona con Node, sin Ñ
-  enie web programa.enie [carpeta]       abre una página hecha con ñ/web; con carpeta, la crea para publicarla`;
+  enie web programa.enie [carpeta]       abre una página hecha con ñ/web; con carpeta, la crea para publicarla;
+                                         con --puerto=4321 se elige dónde se abre`;
 
 const nombre = (id: string) => relative(process.cwd(), id) || id;
 const conExtension = (r: string) => (existsSync(r) || r.endsWith(".enie") ? r : `${r}.enie`);
@@ -132,8 +133,8 @@ async function web(entrada: string, carpeta?: string) {
     try { await crearSitio(compilar(entrada, entornoWeb), resolve(carpeta)); console.log(`Página creada en ${nombre(resolve(carpeta))}`); } catch (e) { mostrarErrores(e); }
     return;
   }
-  const { puerto } = await servirSitio(compilarWeb(entrada), dirname(entrada), Number(process.env.PORT ?? 4300));
-  console.log(`${nombre(entrada)}: http://localhost:${puerto}\nSe recarga al guardar. Para terminar, Ctrl + C`);
+  const abierta = await servirSitio(compilarWeb(entrada), dirname(entrada), puerto);
+  console.log(`${nombre(entrada)}: http://localhost:${abierta.puerto}\nSe recarga al guardar. Para terminar, Ctrl + C`);
 }
 
 function mostrarErrores(e: unknown) {
@@ -159,7 +160,9 @@ ${p.modulos.map((m, i) => `[${JSON.stringify(`m${i}:${m.id}`)}, function* ($, $m
   console.log(`Creado ${nombre(salida)}`);
 }
 
-const args = process.argv.slice(2).filter((a) => a !== "--comprobar"), soloComprobar = process.argv.includes("--comprobar");
+const args = process.argv.slice(2).filter((a) => a !== "--comprobar" && !a.startsWith("--puerto=")), soloComprobar = process.argv.includes("--comprobar");
+const puerto = Number(process.argv.find((a) => a.startsWith("--puerto="))?.slice(9) ?? process.env.PORT ?? 4300);
+if (!(Number.isInteger(puerto) && puerto >= 0 && puerto <= 65535)) { console.error("Error: el puerto tiene que ser un número entre 0 y 65535"); process.exit(1); }
 const orden = ["ejecutar", "revisar", "compilar", "probar", "formatear", "web"].includes(args[0]) ? args.shift()! : "ejecutar";
 if (orden === "probar" || orden === "formatear") args[0] ??= ".";
 if (!args.length || args[0] === "--ayuda" || args[0] === "--help") console.log(AYUDA);
