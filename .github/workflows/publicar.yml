@@ -73,11 +73,16 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: apps
           merge-multiple: true
       - name: Publicar en Releases
-        run: gh release create "$GITHUB_REF_NAME" apps/* --repo "$GITHUB_REPOSITORY" --title "Ñ ${GITHUB_REF_NAME#v}" --generate-notes
+        run: |
+          # Las notas son la parte de CAMBIOS.md que habla de esta versión.
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{ dentro = ($2 == v); next } dentro' CAMBIOS.md > notas.md
+          if ! grep -q . notas.md; then echo "::error::CAMBIOS.md no dice nada de ${GITHUB_REF_NAME#v}"; exit 1; fi
+          gh release create "$GITHUB_REF_NAME" apps/* --title "Ñ ${GITHUB_REF_NAME#v}" --notes-file notas.md
         env:
           GH_TOKEN: ${{ github.token }}

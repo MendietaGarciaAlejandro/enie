@@ -585,7 +585,7 @@ Solo atiende a tu equipo; a toda la red, con `escuchar(8080, red: verdadero)`. N
 
 ## Publicar una versión
 
-GitHub pasa las pruebas en Windows, Mac y Linux con cada cambio que se sube. Para publicar, cambia `version` en `package.json`, guarda el commit y sube una etiqueta con el mismo número:
+GitHub pasa las pruebas en Windows, Mac y Linux con cada cambio que se sube. Para publicar, cambia `version` en `package.json`, cuenta lo nuevo en [CAMBIOS.md](CAMBIOS.md), guarda el commit y sube una etiqueta con el mismo número:
 
 ```
 git tag v0.1.0
