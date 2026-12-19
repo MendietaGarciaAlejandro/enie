@@ -7,6 +7,7 @@ import { compilar, type Entorno, type Programa } from "./nucleo/compilador.ts";
 import { dibujarError, ErroresCompilacion, ErrorEnie } from "./nucleo/errores.ts";
 import { formatear } from "./nucleo/formateador.ts";
 import { correrPruebas } from "./biblioteca/pruebas.ts";
+import { cambiarContrasena } from "./contrasena.ts";
 import { cargar, localizar } from "./ejecucion/ejecutor.ts";
 import { AUSENTES_WEB, crearSitio, prepararPagina, servirSitio, type Compilar } from "./sitio.ts";
 import { BIBLIOTECAS, iniciar, pruebas, servidor } from "./terminal.ts";
@@ -20,7 +21,8 @@ const AYUDA = `Ñ ${version}
   enie formatear [archivo o carpeta]     ordena el código; con --comprobar, solo dice cuál lo necesita
   enie compilar programa.enie [salida]   crea un archivo .mjs que funciona con Node, sin Ñ
   enie web programa.enie [carpeta]       abre una página hecha con ñ/web; con carpeta, la crea para publicarla;
-                                         con --puerto=4321 se elige dónde se abre`;
+                                         con --puerto=4321 se elige dónde se abre
+  enie contraseña datos.db [nombre]      pone otra contraseña a quien la haya olvidado, en un programa con ñ/usuarios`;
 
 const nombre = (id: string) => relative(process.cwd(), id) || id;
 const conExtension = (r: string) => (existsSync(r) || r.endsWith(".enie") ? r : `${r}.enie`);
@@ -164,10 +166,15 @@ ${p.modulos.map((m, i) => `[${JSON.stringify(`m${i}:${m.id}`)}, function* ($, $m
 const args = process.argv.slice(2).filter((a) => a !== "--comprobar" && !a.startsWith("--puerto=")), soloComprobar = process.argv.includes("--comprobar");
 const puerto = Number(process.argv.find((a) => a.startsWith("--puerto="))?.slice(9) ?? process.env.PORT ?? 4300);
 if (!(Number.isInteger(puerto) && puerto >= 0 && puerto <= 65535)) { console.error("Error: el puerto tiene que ser un número entre 0 y 65535"); process.exit(1); }
-const orden = ["ejecutar", "revisar", "compilar", "probar", "formatear", "web"].includes(args[0]) ? args.shift()! : "ejecutar";
+const orden = ["ejecutar", "revisar", "compilar", "probar", "formatear", "web", "contraseña"].includes(args[0]?.normalize("NFC")) ? args.shift()!.normalize("NFC") : "ejecutar";
 if (orden === "probar" || orden === "formatear") args[0] ??= ".";
 if (!args.length || args[0] === "--ayuda" || args[0] === "--help") console.log(AYUDA);
-else {
+else if (orden === "contraseña") {
+  const virtual = resolve("contraseña.enie"), conEste = (codigo: string): Entorno => ({ ...entorno, leer: (id) => (id === virtual ? codigo : fuente(id)) });
+  try {
+    await cambiarContrasena(resolve(args[0]), args[1], { entrada: process.stdin, salida: process.stdout }, (codigo) => ejecutar(compilar(virtual, conEste(codigo))));
+  } catch (e) { console.error(`Error: ${(e as Error).message}`); process.exitCode = 1; }
+} else {
   const entrada = resolve(args[0]);
   if (!existsSync(entrada)) { console.error(`Error: no encuentro el archivo ${args[0]}`); process.exit(1); }
   if (orden === "probar") await probar(entrada);

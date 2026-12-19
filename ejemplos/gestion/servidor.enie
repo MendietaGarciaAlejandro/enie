@@ -45,6 +45,8 @@ estructura CambioDeContraseña {
     nueva: Texto
 }
 
+estructura ContraseñaNueva { nueva: Texto }
+
 atender("GET /quien") { p =>
     constante yo = cuentas.quién(p)
     devolver Acceso(si yo == nulo entonces nulo sino Persona(yo.id, yo.nombre, yo.administrador), no cuentas.hay_alguna())
@@ -80,6 +82,14 @@ atender("POST /usuarios") { p =>
     devolver administrando(p) {
         constante n: CuentaNueva = p.datos()
         cuentas.crear(n.nombre, n.contraseña)
+    }
+}
+// Para quien la haya olvidado. La propia se cambia en /clave, que pide la de ahora.
+atender("POST /usuarios/:id/clave") { p =>
+    devolver administrando(p) {
+        constante c: ContraseñaNueva = p.datos()
+        si cuentas.quién(p)?.id == número(p) { lanzar "Para cambiar la tuya hace falta la de ahora" }
+        cuentas.cambiar_contraseña(número(p), c.nueva)
     }
 }
 atender("DELETE /usuarios/:id") { p => devolver administrando(p) { cuentas.borrar(número(p)) } }

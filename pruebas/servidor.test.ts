@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { PassThrough } from "node:stream";
 import { after, test } from "node:test";
+import { preguntador } from "../src/contrasena.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "enie servidor-")), procesos: ChildProcess[] = [];
 after(() => { for (const p of procesos) p.kill("SIGKILL"); rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); });
@@ -264,4 +266,55 @@ mostrar("»", c.todas().mapear(u => u.nombre).unir())`);
     "» Ya hay alguien que se llama ANA", "» Tiene que quedar alguien que administre", "» Esa cuenta ya no existe", "» Ana",
   ]);
   s.parar();
+});
+
+// ── enie contraseña ──
+
+const cambiar = (args: string[], escribe: string[] = []) => {
+  const r = spawnSync(process.execPath, [resolve(import.meta.dirname, "../src/cli.ts"), "contraseña", ...args], { cwd: dir, encoding: "utf8", input: escribe.map((l) => `${l}\n`).join("") });
+  return [r.status, (r.stdout + r.stderr).trim()] as [number, string];
+};
+test("enie contraseña: quien la ha olvidado vuelve a entrar, con el servidor en marcha", async () => {
+  const s = await conCuentas("olvido"), a = await s.entrar("Íñigo", "cañas y barro");
+  // Sin nombre, enseña quién hay y pregunta.
+  const [bien, dicho] = cambiar(["olvido.db"], ["íñigo", "recién estrenada", "recién estrenada"]);
+  assert.equal(bien, 0, dicho);
+  assert.match(dicho, /Ana\n {2}Íñigo \(administra\)\nHecho: Íñigo ya puede entrar/);
+  assert.ok(!dicho.includes("estrenada"));
+  assert.equal((await s.yo(a.galleta))[0], 401);
+  assert.deepEqual([(await s.entrar("Íñigo", "cañas y barro")).estado, (await s.entrar("Íñigo", "recién estrenada")).estado, (await s.entrar("Ana", "otra clave larga")).estado], [401, 200, 200]);
+  // Lo que no vale no cambia nada.
+  for (const [args, escribe, error] of [
+    [["olvido.db", "Ana"], ["corta", "corta"], /la contraseña tiene que tener al menos 10 letras\. No se ha cambiado nada/], [["olvido.db", "Ana"], ["una muy larga", "otra muy larga"], /no son iguales/],
+    [["olvido.db", "Ana"], [], /al menos 10/], [["olvido.db", "Eva"], [], /no hay nadie que se llame «Eva»/], [["no-existe.db"], [], /no encuentro la base de datos no-existe\.db/],
+  ] as [string[], string[], RegExp][]) {
+    const [mal, porque] = cambiar(args, escribe);
+    assert.equal(mal, 1, porque);
+    assert.match(porque, error);
+  }
+  assert.ok(!existsSync(join(dir, "no-existe.db")));
+  assert.equal((await s.entrar("Ana", "otra clave larga")).estado, 200);
+  s.parar();
+});
+test("enie contraseña: lo que no es una base de datos con cuentas", () => {
+  const { DatabaseSync } = process.getBuiltinModule("node:sqlite"), bd = new DatabaseSync(join(dir, "vacía.db"));
+  bd.exec("CREATE TABLE x (a)");
+  bd.close();
+  writeFileSync(join(dir, "texto.db"), "esto no es una base de datos, aunque se llame así");
+  assert.match(cambiar(["vacía.db"])[1], /en vacía\.db no hay cuentas de ñ\/usuarios/);
+  assert.match(cambiar(["texto.db"])[1], /texto\.db no es una base de datos que se pueda leer/);
+});
+test("en una terminal, la contraseña no se ve al escribirla", async () => {
+  const entrada = Object.assign(new PassThrough(), { isTTY: true }), salida = new PassThrough();
+  let visto = "";
+  salida.on("data", (d) => { visto += d; });
+  const p = preguntador({ entrada, salida });
+  const secreta = p.preguntar("Clave: ", true);
+  entrada.write("pan con tomate\r");
+  assert.equal(await secreta, "pan con tomate");
+  const nombre = p.preguntar("Nombre: ");
+  entrada.write("Ana\r");
+  assert.equal(await nombre, "Ana");
+  p.cerrar();
+  assert.ok(visto.includes("Clave: ") && visto.includes("Ana") && !/pan|tomate/.test(visto), JSON.stringify(visto));
 });

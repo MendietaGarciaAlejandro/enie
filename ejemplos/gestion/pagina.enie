@@ -13,6 +13,9 @@ variable nombre = ""
 variable contraseña = ""
 variable nueva = ""
 variable clave_suya = ""
+// A quién se le está poniendo otra contraseña.
+variable olvidadizo: Número? = nulo
+variable otra_clave = ""
 variable personas: Lista<Persona> = []
 
 // ── Lo que se está escribiendo ──
@@ -96,6 +99,8 @@ función empezar() {
     contraseña = ""
     nueva = ""
     clave_suya = ""
+    olvidadizo = nulo
+    otra_clave = ""
     listo = verdadero
     preparar_pantalla(ruta())
 }
@@ -219,6 +224,15 @@ función ver_entrada() {
     botón(si acceso.sin_cuentas entonces "Crear la cuenta" sino "Entrar") { entrar() }.desactivado(ocupado).clase("principal")
 }
 
+función poner_otra_contraseña(p: Persona) {
+    intentándolo {
+        personas = pedir("/usuarios/{p.id}/clave", "POST", { nueva: otra_clave })
+        olvidadizo = nulo
+        otra_clave = ""
+        aviso = "{p.nombre} ya puede entrar con su contraseña nueva."
+    }
+}
+
 función ver_cuenta(yo: Persona) {
     fila {
         título(yo.nombre)
@@ -235,6 +249,10 @@ función ver_cuenta(yo: Persona) {
         fila {
             texto(si p.administrador entonces "{p.nombre} (administra)" sino p.nombre)
             si p.id != yo.id {
+                botón("Otra contraseña") {
+                    olvidadizo = si olvidadizo == p.id entonces nulo sino p.id
+                    otra_clave = ""
+                }.ayuda("Poner otra contraseña a {p.nombre}").atributo("aria-expanded", "{si olvidadizo == p.id entonces "true" sino "false"}")
                 botón("Quitar") {
                     si confirmar("¿Quitar a {p.nombre}? No podrá volver a entrar.") {
                         intentándolo { personas = pedir("/usuarios/{p.id}", "DELETE") }
@@ -242,6 +260,12 @@ función ver_cuenta(yo: Persona) {
                 }.ayuda("Quitar a {p.nombre}")
             }
         }.clave(p.id)
+        si olvidadizo == p.id {
+            fila {
+                campo_secreto("Contraseña nueva para {p.nombre}", otra_clave, "new-password") { x => otra_clave = x }
+                botón("Guardar") { poner_otra_contraseña(p) }.desactivado(ocupado)
+            }.clase("línea").clave("clave {p.id}")
+        }
     }
     fila {
         campo("Nombre", nombre) { x => nombre = x }.atributo("autocomplete", "off")

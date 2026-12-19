@@ -40,6 +40,7 @@ node src/cli.ts revisar ejemplos/hola.enie    buscar errores sin ejecutar
 node src/cli.ts probar ejemplos               pasar las pruebas que haya en una carpeta
 node src/cli.ts formatear ejemplos            ordenar el código; con --comprobar no cambia nada
 node src/cli.ts compilar ejemplos/hola.enie   crear un .mjs que funciona con Node, sin Ñ
+node src/cli.ts contraseña gestion.db         poner otra contraseña a quien la haya olvidado
 node src/cli.ts web ejemplos/tareas.enie      ver una página hecha en Ñ; con una carpeta detrás, crearla para publicarla
 npm run escritorio                            app de escritorio
 npm run escritorio:instalador                 la app para este sistema, en instaladores/
@@ -622,6 +623,14 @@ atender("POST /salir") { p => devolver cuentas.salir(p) }
 ```
 
 Así todo está cerrado menos lo que se nombra, también lo que añadas después. La página entra con `pedir("/entrar", "POST", { nombre: …, "contraseña": … })`, y desde ahí el navegador se identifica solo. En la base de datos no quedan ni las contraseñas ni nada con lo que se pueda entrar.
+
+**Si alguien olvida su contraseña**, quien administra puede ponerle otra con `cuentas.cambiar_contraseña`. Si la olvida quien administra, se cambia en el equipo donde está la base de datos, aunque el servidor esté en marcha:
+
+```
+node src/cli.ts contraseña datos.db
+```
+
+No pide la de antes, porque quien puede tocar ese archivo ya puede hacer lo que quiera con él: guárdalo donde solo llegues tú.
 
 **Lo que se manda no va cifrado.** En tu equipo da igual, pero en una red o en internet alguien podría leer la contraseña por el camino: ponle delante algo que dé `https`, como Caddy, y déjalo atendiendo solo a tu equipo.
 

@@ -295,16 +295,20 @@ test("el programa de gestión: clientes, borradores, emitir y cobrar", { timeout
     const r = {}, ve = (t) => hasta(() => document.body.innerText.includes(t), "que se vea «" + t + "»"); window.confirm = () => true;
     location.hash = "cuenta"; await ve("Begoña (administra)");
     escribir("Nombre", "Luis"); escribir("Su contraseña", "pan con aceite"); await ya(); boton("Añadir").click(); await hasta(() => boton("Quitar a Luis"), "que lo añada");
+    // Si a Luis se le olvida, quien administra le pone otra.
+    boton("Poner otra contraseña a Luis").click(); await hasta(() => boton("Guardar"), "que la pida"); escribir("Contraseña nueva para Luis", "corta"); await ya(); boton("Guardar").click(); await ve("al menos 10 letras"); escribir("Contraseña nueva para Luis", "pan con queso"); await ya(); boton("Guardar").click(); await ve("Luis ya puede entrar"); r.cerrado = !boton("Guardar");
     escribir("La de ahora", "no es esta"); escribir("La nueva", "pan con jamón"); await ya(); boton("Cambiar").click(); await ve("La contraseña de ahora no es esa");
     escribir("La de ahora", "pan con tomate"); await ya(); boton("Cambiar").click(); await ve("Contraseña cambiada");
     boton("Salir").click(); await ve("Entrar"); r.fuera = [!!document.querySelector("nav"), document.body.innerText.includes("Luis"), campo("Contraseña").value];
     escribir("Nombre", "Luis"); escribir("Contraseña", "otra cosa"); await ya(); boton("Entrar").click(); await ve("no son correctos");
-    escribir("Contraseña", "pan con aceite"); await ya(); boton("Entrar").click(); await hasta(() => document.querySelector("h1").textContent === "Luis", "que entre Luis"); r.luis = [!!boton("Añadir"), $$("nav a").at(-1).textContent];
-    return r;`), { fuera: [false, false, ""], luis: [false, "Luis"] });
-  const luis = await entra("Luis", "pan con aceite");
-  for (const [ruta, method] of [["/usuarios", "GET"], ["/usuarios", "POST"], ["/usuarios/1", "DELETE"]]) assert.equal((await fetch(url + ruta, { method, headers: { cookie: luis } })).status, 403, ruta);
+    escribir("Contraseña", "pan con queso"); await ya(); boton("Entrar").click(); await hasta(() => document.querySelector("h1").textContent === "Luis", "que entre Luis"); r.luis = [!!boton("Añadir"), $$("nav a").at(-1).textContent];
+    return r;`), { cerrado: true, fuera: [false, false, ""], luis: [false, "Luis"] });
+  const luis = await entra("Luis", "pan con queso");
+  for (const [ruta, method] of [["/usuarios", "GET"], ["/usuarios", "POST"], ["/usuarios/1", "DELETE"], ["/usuarios/1/clave", "POST"]]) assert.equal((await fetch(url + ruta, { method, headers: { cookie: luis } })).status, 403, ruta);
   // Si le quitan el paso mientras lo tiene abierto, la página vuelve a pedir que entre.
   const bego = await entra("Begoña", "pan con jamón");
+  const suya = await fetch(`${url}/usuarios/1/clave`, { method: "POST", body: '{"nueva":"sin la de ahora"}', headers: { cookie: bego } });
+  assert.deepEqual([suya.status, (await suya.json()).error], [400, "Para cambiar la tuya hace falta la de ahora"]);
   assert.equal((await fetch(`${url}/usuarios/2`, { method: "DELETE", headers: { cookie: bego } })).status, 200);
   assert.match(await ev(`location.hash = "empresa"; await hasta(() => document.querySelector("h1").textContent === "Mis datos", "sus datos"); boton("Guardar").click(); await hasta(() => boton("Entrar"), "que haya que entrar"); return document.querySelector("[role=alert]").textContent;`), /Hay que entrar/);
   s.p.kill("SIGKILL");

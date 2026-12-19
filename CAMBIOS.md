@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- `enie contraseña datos.db` pone otra contraseña a quien la haya olvidado, también a quien administra.
 - Ayuda al escribir en Ñ en vivo: sugiere lo que vale en cada sitio, también los instrumentos, los efectos y las escalas, y explica cada cosa con el ratón o con F1. También cuenta tus funciones, con el comentario que tengan encima.
 - Un tutorial dentro de Ñ en vivo: 17 lecciones cortas, con música, que enseñan Ñ desde cero. Se abre con el botón «Aprender».
 

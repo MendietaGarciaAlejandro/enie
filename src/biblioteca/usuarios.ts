@@ -20,6 +20,9 @@ async function scrypt(clave: string, sal: Buffer, n: number, r: number, p: numbe
   } finally { aLaVez--; }
 }
 
+/** Dos nombres que solo cambian en las mayúsculas, o en cómo se escriben por dentro las tildes, son el mismo. */
+export const unificado = (t: string): string => t.normalize("NFC").trim().toLowerCase();
+
 const fallos = new Map<string, { veces: number; hasta: number }>();
 
 export const usuarios: Biblioteca = {
@@ -45,7 +48,7 @@ función acierto(quien: Texto)
     },
     clave_al_azar: () => cripto().randomBytes(32).toString("base64url"),
     huella: (t: string) => cripto().createHash("sha256").update(t).digest("base64url"),
-    unificado: (t: string) => t.normalize("NFC").trim().toLowerCase(),
+    unificado,
     intento(quien: string) {
       const t = Date.now();
       if (fallos.size > 10_000) for (const [k, f] of fallos) if (f.hasta < t) fallos.delete(k);
