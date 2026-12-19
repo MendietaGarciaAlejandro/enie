@@ -211,23 +211,23 @@ export function crearMusica(motor: () => MotorMusical): Biblioteca {
   };
   return {
     firmas: `
-${Object.keys(NOTAS).map((n) => `constante ${n}: Numero`).join("\n")}
+${Object.keys(NOTAS).map((n) => `constante ${n}: Número`).join("\n")}
 ${MUESTRAS.map((n) => `constante ${n}: Texto`).join("\n")}
-función tempo(pulsos_por_minuto: Numero)
-suspende función esperar(pulsos: Numero)
+función tempo(pulsos_por_minuto: Número)
+suspende función esperar(pulsos: Número)
 /* El tono es una nota (Do4), una lista de notas que suenan a la vez o nulo (silencio). */
-función nota(tono: Cualquiera, duracion: Numero = 1, volumen: Numero = 0.7, sinte: Texto = "triangulo")
+función nota(tono: Cualquiera, duracion: Número = 1, volumen: Número = 0.7, sinte: Texto = "triangulo")
 /* Con «pulsos», la muestra se ajusta para durar justo eso. */
-función tocar(muestra: Texto, volumen: Numero = 1, velocidad: Numero = 1, desde: Numero = 0, hasta: Numero = 1, pulsos: Numero? = nulo)
-función pulsos_de(muestra: Texto): Numero
-suspende función con_efecto(efecto: Texto, cantidad: Numero = 0.5, mezcla: Numero? = nulo, pulsos: Numero = 0.75, bloque: () => Nada)
+función tocar(muestra: Texto, volumen: Número = 1, velocidad: Número = 1, desde: Número = 0, hasta: Número = 1, pulsos: Número? = nulo)
+función pulsos_de(muestra: Texto): Número
+suspende función con_efecto(efecto: Texto, cantidad: Número = 0.5, mezcla: Número? = nulo, pulsos: Número = 0.75, bloque: () => Nada)
 función en_vivo(nombre: Texto, bloque: () => Nada)
 función detener(nombre: Texto)
-función vuelta(): Numero
-función pulso(): Numero
+función vuelta(): Número
+función pulso(): Número
 función elegir<T>(lista: Lista<T>): T
-función acorde(raiz: Numero, tipo: Texto = "mayor"): Lista<Numero>
-función escala(raiz: Numero, tipo: Texto = "mayor", octavas: Numero = 1): Lista<Numero>
+función acorde(raiz: Número, tipo: Texto = "mayor"): Lista<Número>
+función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lista<Número>
 `,
     crear: () => {
       const m = motor();

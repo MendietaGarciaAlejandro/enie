@@ -9,7 +9,7 @@ export const archivos: Biblioteca = {
   firmas: `
 función leer(ruta: Texto): Texto
 función escribir(ruta: Texto, contenido: Texto)
-función existe(ruta: Texto): Logico
+función existe(ruta: Texto): Lógico
 `,
   crear: () => ({
     leer: (r: string) => { if (!existsSync(r)) throw new ErrorEjecucion(`No existe el archivo ${r}`); return readFileSync(r, "utf8"); },
@@ -22,7 +22,7 @@ export const datos: Biblioteca = {
   firmas: `
 estructura Conexion {
   función consultar(consulta: SQL): Lista<Cualquiera>
-  función ejecutar(consulta: SQL): Numero
+  función ejecutar(consulta: SQL): Número
   suspende función transaccion(bloque: () => Nada)
   función cerrar()
 }

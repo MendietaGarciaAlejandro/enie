@@ -55,7 +55,7 @@ test("tempo, acordes, silencios y vuelta", async () => {
 
 test("las funciones del usuario también llevan el ritmo", async () => {
   const e = escenario();
-  e.evaluar(`función frase(ns: Lista<Numero>) { para n en ns { nota(n)\n esperar(0.5) } }\nen_vivo "f" { frase([Do4, Re4])\n [Mi4, Fa4].mapear(n => { nota(n)\n esperar(0.5)\n devolver n }) }`);
+  e.evaluar(`función frase(ns: Lista<Número>) { para n en ns { nota(n)\n esperar(0.5) } }\nen_vivo "f" { frase([Do4, Re4])\n [Mi4, Fa4].mapear(n => { nota(n)\n esperar(0.5)\n devolver n }) }`);
   assert.deepEqual(await e.hasta(1.05), ["0 60", "0.25 62", "0.5 64", "0.75 65", "1 60"]);
 });
 

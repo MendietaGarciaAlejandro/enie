@@ -166,7 +166,7 @@ export class Comprobador {
     if (t.tupla) return { c: "tupla", partes: t.tupla.map((p) => this.tipo(p)) };
     if (t.params) return { c: "funcion", params: t.params.map((p) => this.tipo(p)), retorno: this.tipo(t.retorno) };
     if (t.nombre === "Lista" || t.nombre === "Mapa" || t.nombre === "Secuencia") {
-      if (t.args.length > 1) return this.error(`${t.original} lleva un solo tipo`, t.pos, "Las claves de un Mapa siempre son Texto: Mapa<Numero>");
+      if (t.args.length > 1) return this.error(`${t.original} lleva un solo tipo`, t.pos, "Las claves de un Mapa siempre son Texto: Mapa<Número>");
       return { c: t.nombre === "Lista" ? "lista" : t.nombre === "Mapa" ? "mapa" : "secuencia", de: this.tipo(t.args[0]) };
     }
     if (t.modulo) {
@@ -184,7 +184,7 @@ export class Comprobador {
     return this.error(`No conozco el tipo «${t.original}»`, t.pos, this.quiza(t.nombre, tipos) ?? (/^\p{Lu}$/u.test(t.nombre) ? `Si es un genérico, decláralo antes: función f<${t.nombre}>(…) o ampliar<${t.nombre}> …` : undefined));
   }
 
-  /** `Caja<Numero>`. Como en Lista, lo que no se indica es Cualquiera. */
+  /** `Caja<Número>`. Como en Lista, lo que no se indica es Cualquiera. */
   private conArgs(tipo: TipoDefinido, t: TipoEscrito): Tipo {
     const { genericos, nombre } = tipo.def, n = t.args.length;
     if (n && !genericos.length) return this.error(`«${nombre}» no lleva tipos entre < >`, t.pos);
@@ -316,7 +316,7 @@ export class Comprobador {
     return this.conGenericos(s.genericos, ids, () => {
       const tipo = this.tipo(s.tipo);
       if (tipo.c === "generico" || tipo.c === "cualquiera" || tipo.c === "nada" || tipo.c === "sql") {
-        if (tipo.c !== "cualquiera" || s.tipo.nombre === "Cualquiera") this.error(`No se puede ampliar ${describir(tipo)}`, s.tipo.pos, "Elige un tipo concreto, como Texto o Lista<Numero>");
+        if (tipo.c !== "cualquiera" || s.tipo.nombre === "Cualquiera") this.error(`No se puede ampliar ${describir(tipo)}`, s.tipo.pos, "Elige un tipo concreto, como Texto o Lista<Número>");
       }
       const libre = ids.findIndex((g) => !menciona(tipo, g));
       if (libre >= 0) this.error(`«${s.genericos[libre]}» no aparece en ${describir(tipo)}`, s.tipo.pos, "Si solo la usa un método, ponla en él: función f<T>(…)");
@@ -347,7 +347,7 @@ export class Comprobador {
   private operador(f: Funcion, tipo: Tipo, genericos: string[], js: string, metodo: boolean, hermanos: Operador[]): Operador {
     const info = this.firma(f), simbolo = f.nombre!.slice("operador ".length), [p] = info.params;
     const pos = f.pos;
-    if (info.params.length > 1 || (!p && simbolo !== "-")) this.error(`El operador ${simbolo} recibe un solo valor`, pos, `Por ejemplo: operador ${simbolo}(otro: Numero)`);
+    if (info.params.length > 1 || (!p && simbolo !== "-")) this.error(`El operador ${simbolo} recibe un solo valor`, pos, `Por ejemplo: operador ${simbolo}(otro: Número)`);
     else if (p && !f.params[0].tipo) this.error(`Indica el tipo de «${p.original}»`, f.params[0].pos, "Así Ñ sabe cuándo usar este operador");
     else if (f.params[0]?.defecto) this.error("El valor de un operador no puede omitirse", f.params[0].pos);
     else if (nativo(simbolo, tipo, p?.tipo)) this.error(`${describir(tipo)} ya tiene este operador`, pos, "Los operadores del lenguaje no se pueden cambiar");
@@ -488,7 +488,7 @@ export class Comprobador {
       if (!menor) return;
       this.inmediatas.push({ info: o.info, pos: f.pos, que: "El operador <" });
       if (o.info.params[0] && f.params[0].tipo && !iguales(o.info.params[0].tipo, este)) this.error(`El operador < compara con ${describir(este)}, no con ${describir(o.info.params[0].tipo)}`, f.params[0].pos);
-      pendientes.push(() => { if (asignable(this.retornoDe(o.info), LOGICO) !== "si") this.error("El operador < tiene que devolver Logico", f.pos); });
+      pendientes.push(() => { if (asignable(this.retornoDe(o.info), LOGICO) !== "si") this.error("El operador < tiene que devolver Lógico", f.pos); });
     });
     const escrito = s.metodos.find((m) => m.nombre === "a_texto" && m.cuerpo);
     if (escrito) {
@@ -605,7 +605,7 @@ export class Comprobador {
     else if (obligaSino) this.error("Este «según» puede quedarse sin valor", s.pos, "Añade un caso «sino»");
   }
 
-  /** Al saber que un Fuente<Numero> es una Caja, se sabe que es una Caja<Numero>. */
+  /** Al saber que un Fuente<Número> es una Caja, se sabe que es una Caja<Número>. */
   private concretar(def: DefEstructura, base: Tipo): Tipo {
     const abierto: Tipo = { c: "estructura", def, args: def.genericos.map((nombre) => ({ c: "generico", nombre, libre: true })) };
     const m = new Map<string, Tipo>();
@@ -715,7 +715,7 @@ export class Comprobador {
           c.retornos.push(c.retornos.length && c.retornos[0].c !== "nada" ? NULO : NADA);
           return;
         }
-        if (c.declarado?.c === "nada") { this.error(`«${c.info.nombre}» no devuelve nada`, s.pos, "Indica lo que devuelve después de los paréntesis: función f(): Numero"); this.expr(s.valor); return; }
+        if (c.declarado?.c === "nada") { this.error(`«${c.info.nombre}» no devuelve nada`, s.pos, "Indica lo que devuelve después de los paréntesis: función f(): Número"); this.expr(s.valor); return; }
         const esperado = c.declarado;
         // `x => f(x)` vale aunque f no devuelva nada.
         const t = esperado ? this.valor(s.valor, esperado, "lo que devuelve la función") : this.expr(s.valor);
@@ -865,7 +865,7 @@ export class Comprobador {
     if (t.c === "nulable" && asignable(t.de, tipo) !== "no") pista = "Puede ser nulo: compruébalo antes con «si … != nulo», o da una alternativa con ??";
     else if (meta.c === "decimal" && t.c === "numero") pista = "Conviértelo con Decimal(…)";
     else if (meta.c === "texto" && t.c !== "nada") pista = 'Conviértelo con Texto(…) o ponlo dentro de un texto: "{…}"';
-    else if (meta.c === "numero" && (t.c === "texto" || t.c === "decimal")) pista = "Conviértelo con Numero(…)";
+    else if (meta.c === "numero" && (t.c === "texto" || t.c === "decimal")) pista = "Conviértelo con Número(…)";
     else if (meta.c === "sql") pista = "Escribe la consulta entre comillas aquí mismo: así los valores viajan seguros";
     this.error(`${que[0].toUpperCase() + que.slice(1)} tiene que ser ${describir(tipo)}, pero es ${describir(t)}`, e.pos, pista);
   }
@@ -1028,7 +1028,7 @@ export class Comprobador {
     if (propio) return propio;
     const verbo: Record<string, string> = { "+": "sumar", "-": "restar", "*": "multiplicar", "/": "dividir", "%": "calcular el resto de", "**": "elevar" };
     const pista = a.c === "nulable" || b.c === "nulable" ? "Puede ser nulo: compruébalo antes, o da una alternativa con ??"
-      : !comparar && ("args" in a || "args" in b) ? `Puedes definirlo en ${describir(a)}: operador ${op}(otro: ${describir(b)}) { … }` : comparar && a.c === "estructura" && iguales(a, b) ? `Puedes definirlo en ${describir(a)}: operador <(otro: ${describir(b)}): Logico { … }` : mezcla(a, b);
+      : !comparar && ("args" in a || "args" in b) ? `Puedes definirlo en ${describir(a)}: operador ${op}(otro: ${describir(b)}) { … }` : comparar && a.c === "estructura" && iguales(a, b) ? `Puedes definirlo en ${describir(a)}: operador <(otro: ${describir(b)}): Lógico { … }` : mezcla(a, b);
     return this.error(`No se puede ${comparar ? "comparar" : verbo[op]} ${describir(a)} ${comparar ? "con" : "y"} ${describir(b)}`, e.pos, pista);
   }
 
@@ -1252,7 +1252,7 @@ function nativo(op: string, a: Tipo, b?: Tipo): boolean {
 }
 /**
  * Si algo definido para `tipo` (con `genericos`) sirve para un valor de tipo `t`, qué son ahí esos genéricos.
- * Gana el más concreto: Lista<Numero> antes que Lista<T>, y una estructura antes que su interfaz.
+ * Gana el más concreto: Lista<Número> antes que Lista<T>, y una estructura antes que su interfaz.
  */
 function encaja(tipo: Tipo, genericos: string[], t: Tipo): { m: Map<string, Tipo>; abrir: Map<string, Tipo>; puntos: number } | undefined {
   const abrir = new Map<string, Tipo>(genericos.map((g) => [g, { c: "generico", nombre: g, libre: true }])), m = new Map<string, Tipo>();

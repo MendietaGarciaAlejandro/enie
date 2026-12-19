@@ -21,7 +21,7 @@ export function crearPruebas(anotar: (p: Prueba) => void): Biblioteca {
   return {
     firmas: `
 función prueba(nombre: Texto, bloque: () => Nada)
-función comprobar(condicion: Logico, mensaje: Texto = "")
+función comprobar(condicion: Lógico, mensaje: Texto = "")
 /* Comprueba que el bloque falla y, si se indica, que el error contiene ese texto. */
 suspende función comprobar_error(texto: Texto = "", bloque: () => Nada)
 `,

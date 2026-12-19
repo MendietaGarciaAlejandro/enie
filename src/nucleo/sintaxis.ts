@@ -444,7 +444,7 @@ class Analizador {
       this.pedir(")", "en el tipo");
       if (!this.es("=>") && params.length === 1) return this.si("?") ? { ...params[0], nulable: true } : params[0];
       if (!this.es("=>") && params.length) return { pos, nombre: "", original: "", args: [], tupla: params, nulable: this.si("?") };
-      this.pedir("=>", "en el tipo de la función", "Por ejemplo: (Numero) => Texto");
+      this.pedir("=>", "en el tipo de la función", "Por ejemplo: (Número) => Texto");
       return { pos, nombre: "", original: "", args: [], nulable: false, params, retorno: this.tipo() };
     }
     let n = this.nombre("un tipo"), modulo: Nombre | undefined;

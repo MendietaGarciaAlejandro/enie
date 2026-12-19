@@ -3,10 +3,10 @@ import { test } from "node:test";
 import { correr, errores } from "./ayuda.ts";
 
 const F = `usar "ñ/fechas"\n`;
-const VER = `estructura V { a: Numero\n b: Numero
+const VER = `estructura V { a: Número\n b: Número
  operador <(o: V) { devolver este.a < o.a o (este.a == o.a y este.b < o.b) }
  función a_texto() { devolver "{este.a}.{este.b}" }
- desde(t: Texto) { constante [a, b] = t.dividir(".")\n devolver V(Numero(a), Numero(b)) } }\n`;
+ desde(t: Texto) { constante [a, b] = t.dividir(".")\n devolver V(Número(a), Número(b)) } }\n`;
 const da = (nombre: string, fuente: string, sale: string[], otros?: Record<string, string>) =>
   test(nombre, async () => assert.deepEqual(await correr(fuente, otros), sale));
 const falla = (nombre: string, fuente: string, ...patrones: RegExp[]) =>
@@ -40,7 +40,7 @@ variable d = fecha(1800, 1, 1)
 mientras d < fecha(2200, 1, 1) {
   constante j = nuevo(js.Date, d.dias * 86400000)
   constante iso: Texto = j.toISOString()
-  constante semana: Numero = j.getUTCDay()
+  constante semana: Número = j.getUTCDay()
   si "{d}" != iso.parte(0, 10) o d.dia_semana() % 7 != semana o Fecha.desde("{d}") != d o fecha(d.año(), d.mes(), d.dia()) != d { mal.agregar("{d}") }
   d += 37
 }
@@ -75,10 +75,10 @@ función f() {
 f()`, ["No existe el 30 de febrero de 2026", "No existe el mes 13 de 2026", "«ayer» no es una fecha como 2026-12-31", "«2026-1x-01» no es una fecha como 2026-12-31", "No existe la hora 25:00", "! 5: No existe el 31 de abril de 2026"]);
 
 falla("no se mezclan", `${F}mostrar(hoy() + hoy())\nmostrar(hoy() < hora(1, 2))\nmostrar(hoy() == "2026-01-01")`, /sumar Fecha y Fecha/, /comparar Fecha con Hora/, /Nunca serán iguales/);
-falla("comparar sin definirlo", `estructura S { x: Numero }\nmostrar(S(1) < S(2))`, /comparar S con S \| .*operador <\(otro: S\): Logico/);
-falla("operador < mal definido", `estructura S { x: Numero\n operador <(o: Numero) { devolver verdadero } }\nestructura T { operador <(o: T) { devolver 1 } }`, /compara con S, no con Numero/, /tiene que devolver Logico/);
+falla("comparar sin definirlo", `estructura S { x: Número }\nmostrar(S(1) < S(2))`, /comparar S con S \| .*operador <\(otro: S\): Lógico/);
+falla("operador < mal definido", `estructura S { x: Número\n operador <(o: Número) { devolver verdadero } }\nestructura T { operador <(o: T) { devolver 1 } }`, /compara con S, no con Número/, /tiene que devolver Lógico/);
 falla("los demás salen de <", `estructura S { operador >(o: S) { devolver falso } }`, /\| Define solo </);
 falla("< solo dentro", `ampliar Texto { operador <(o: Texto) { devolver falso } }`, /solo se define dentro de la estructura/);
-falla("a_texto y desde mal definidos", `estructura A { función a_texto() { devolver 1 } }\nestructura B { desde(t: Texto) { devolver B() } }\nestructura C { función a_texto() { devolver "" }\n desde(n: Numero) { devolver 3 } }\nmostrar(A.desde("x"))`,
+falla("a_texto y desde mal definidos", `estructura A { función a_texto() { devolver 1 } }\nestructura B { desde(t: Texto) { devolver B() } }\nestructura C { función a_texto() { devolver "" }\n desde(n: Número) { devolver 3 } }\nmostrar(A.desde("x"))`,
   /2: .*hace falta también «a_texto»/, /4: «desde» recibe un solo valor/, /5: «A» no tiene «desde»/, /1: «a_texto» no recibe nada y devuelve Texto/);
 falla("no pueden esperar", `usar "ñ/tiempo"\nestructura A { operador <(o: A) { dormir(1)\n devolver falso }\n función a_texto() { dormir(1)\n devolver "" } }`, /El operador < no puede esperar/, /«a_texto» no puede esperar/);

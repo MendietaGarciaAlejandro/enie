@@ -130,7 +130,7 @@ const paso = (nombre: string, f: () => Promise<void>) => test(nombre, { timeout:
 const cancion = join(carpeta, "canción.enie"), copia = join(carpeta, "copia.enie");
 
 paso("abre un programa que usa base de datos, archivos, módulos y Node", async () => {
-  archivo("util.enie", `exportar función doble(x: Numero) { devolver x * 2 }\nexportar función mala() { lanzar "ay" }\n`);
+  archivo("util.enie", `exportar función doble(x: Número) { devolver x * 2 }\nexportar función mala() { lanzar "ay" }\n`);
   archivo("canción.enie", [
     `usar "ñ/datos"`, `usar "ñ/archivos"`, `usar "./util"`, `usar "js:node:os" como os`,
     `constante bd = abrir("t.db")`, `bd.ejecutar("CREATE TABLE t (a TEXT)")`, `bd.ejecutar("INSERT INTO t VALUES ({"hola"})")`,

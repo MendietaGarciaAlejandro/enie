@@ -22,7 +22,7 @@ prueba "otra" { comprobar(no (1 < 2)) }`, ["✓ bien", "✗ igual | 5: Esperaba 
 
 da("compara como el lenguaje", `usar "ñ/fechas"
 constante d: Decimal = 1.50
-constante n: Numero? = nulo
+constante n: Número? = nulo
 prueba "a" { comprobar(d == 1.5)\n comprobar(d > 1.4)\n comprobar(n == nulo)\n comprobar(fecha(2026, 1, 1) < fecha(2026, 1, 2))\n comprobar("ñ" < "o") }`, ["✓ a"]);
 
 da("cada valor se calcula una vez", `variable n = 0
@@ -46,7 +46,7 @@ test("al ejecutar el programa no se pasan", async () => {
   assert.deepEqual(await correr(`${P}prueba "a" { mostrar("no") }\nmostrar("sí")`), ["sí"]);
 });
 test("error: comprobar necesita una condición", () => {
-  assert.match(errores(`${P}comprobar(1)\ncomprobar(1 == "1")`).join("\n"), /2: .*tiene que ser Logico, pero es Numero.*\n3: Nunca serán iguales/);
+  assert.match(errores(`${P}comprobar(1)\ncomprobar(1 == "1")`).join("\n"), /2: .*tiene que ser Lógico, pero es Número.*\n3: Nunca serán iguales/);
 });
 
 test("enie probar recorre carpetas y avisa con su código de salida", async () => {

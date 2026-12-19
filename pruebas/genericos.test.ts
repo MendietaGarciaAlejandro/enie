@@ -22,25 +22,25 @@ da("el tipo pedido decide", `${CAJA}${OPCION}constante d: Caja<Decimal> = Caja(0
 mostrar(d.valor + 0.2 == 0.3)
 constante o: Opción<Decimal> = Opción.Algo(1.10)
 según o { Algo(v) => mostrar(v + 1.1)\n Nada => mostrar("nada") }
-función f(): Caja<Lista<Numero>> { devolver Caja([]) }
+función f(): Caja<Lista<Número>> { devolver Caja([]) }
 constante l = f()
 l.valor.agregar(1)
 mostrar(l)`, ["verdadero", "2.20", "Caja(valor: [1])"]);
 
-da("un caso sin datos vale para cualquier tipo", `${OPCION}función buscar(n: Numero): Opción<Numero> { si n > 0 { devolver Opción.Algo(n) }\n devolver Opción.Nada }
-función ver(o: Opción<Numero>) { devolver según o { Algo(v) => v + 1\n Nada => 0 } }
+da("un caso sin datos vale para cualquier tipo", `${OPCION}función buscar(n: Número): Opción<Número> { si n > 0 { devolver Opción.Algo(n) }\n devolver Opción.Nada }
+función ver(o: Opción<Número>) { devolver según o { Algo(v) => v + 1\n Nada => 0 } }
 mostrar(ver(buscar(1)), ver(buscar(-1)), ver(Opción.Nada))
 constante os = [Opción.Nada, Opción.Algo(4), Opción.Nada]
 mostrar(os.mapear(o => ver(o)).sumar(), Opción.Algo(1) == Opción.Algo(1), buscar(0) == Opción.Nada)`, ["2 0 0", "5 verdadero verdadero"]);
 
 da("interfaces genéricas", `interfaz Fuente<T> { función leer(): T\n función dos(): Lista<T> { devolver [este.leer(), este.leer()] } }
 estructura Fija<T>: Fuente<T> { x: T\n función leer() { devolver este.x } }
-estructura Cuenta: Fuente<Numero> { n: Numero = 0\n función leer() { este.n += 1\n devolver este.n } }
-función suma(f: Fuente<Numero>) { devolver f.dos().sumar() }
+estructura Cuenta: Fuente<Número> { n: Número = 0\n función leer() { este.n += 1\n devolver este.n } }
+función suma(f: Fuente<Número>) { devolver f.dos().sumar() }
 mostrar(suma(Fija(5)), suma(Cuenta()), Fija("a").dos()[0].mayusculas())
 función primera<T>(fs: Lista<Fuente<T>>): T { devolver fs[0].leer() }
 mostrar(primera([Fija(1), Cuenta()]) + 1)
-función ver(f: Fuente<Numero>) { devolver según f { Fija(x) => x + 1\n sino => f.leer() } }
+función ver(f: Fuente<Número>) { devolver según f { Fija(x) => x + 1\n sino => f.leer() } }
 mostrar(ver(Fija(1)), ver(Cuenta()))`, ["10 3 A", "2", "2 1"]);
 
 da("varios tipos, y una T dentro de otra T", `estructura Par<A, B> { a: A\n b: B\n función girar(): Par<B, A> { devolver Par(este.b, este.a) } }
@@ -59,20 +59,20 @@ constante a: Caja<Decimal> = js.JSON.parse("\\{\\"valor\\": 1.5\\}")
 mostrar(a.valor + 1.5)
 constante b: Lista<Opción<Caja<Decimal>>> = js.JSON.parse("[\\"Nada\\", \\{\\"caso\\": \\"Algo\\", \\"valor\\": \\{\\"valor\\": 2\\}\\}]")
 mostrar(b)
-constante c: Caja<Numero> = js.JSON.parse("\\{\\"valor\\": \\"x\\"\\}")`,
-["3.0", "[Nada, Algo(valor: Caja(valor: 2))]", '! 12: En «valor» de Caja: Esperaba Numero, pero el valor es Texto ("x")']);
+constante c: Caja<Número> = js.JSON.parse("\\{\\"valor\\": \\"x\\"\\}")`,
+["3.0", "[Nada, Algo(valor: Caja(valor: 2))]", '! 12: En «valor» de Caja: Esperaba Número, pero el valor es Texto ("x")']);
 
-da("entre módulos", `usar "./c" como c\nconstante x: c.Caja<Numero> = c.nueva(4)\nmostrar(x.dar() + 1, c.Caja("a").dar())`, ["5 a"],
+da("entre módulos", `usar "./c" como c\nconstante x: c.Caja<Número> = c.nueva(4)\nmostrar(x.dar() + 1, c.Caja("a").dar())`, ["5 a"],
   { "./c": `exportar ${CAJA}exportar función nueva<T>(x: T): Caja<T> { devolver Caja(x) }` });
 
-falla("no se mezclan tipos", `${CAJA}constante c: Caja<Texto> = Caja(1)\nfunción f(c: Caja<Numero>) { }\nf(Caja("a"))`,
-  /4: «valor» tiene que ser Texto, pero es Numero/, /6: .*(Numero, pero es Texto|Caja<Numero>, pero es Caja<Texto>)/);
-falla("lo que sale conserva su tipo", `${CAJA}mostrar(Caja("a").valor + 1)\nmostrar(Caja(1).con(x => "{x}").valor * 2)`, /sumar Texto y Numero/, /multiplicar Texto y Numero/);
-falla("no es lo mismo una caja que puede tener nulos", `${CAJA}función f(c: Caja<Numero?>) { }\nconstante c = Caja(1)\nf(c)`, /Caja<Numero\?>, pero es Caja<Numero>/);
-falla("de T no se sabe nada", `estructura S<T> { x: T\n función f() { devolver este.x + 1 } }`, /sumar T y Numero/);
-falla("número de tipos", `${CAJA}estructura P { }\nfunción f(a: Caja<Numero, Texto>, b: P<Numero>) { }`, /«Caja» lleva 1 tipo entre < >, no 2/, /«P» no lleva tipos/);
+falla("no se mezclan tipos", `${CAJA}constante c: Caja<Texto> = Caja(1)\nfunción f(c: Caja<Número>) { }\nf(Caja("a"))`,
+  /4: «valor» tiene que ser Texto, pero es Número/, /6: .*(Número, pero es Texto|Caja<Número>, pero es Caja<Texto>)/);
+falla("lo que sale conserva su tipo", `${CAJA}mostrar(Caja("a").valor + 1)\nmostrar(Caja(1).con(x => "{x}").valor * 2)`, /sumar Texto y Número/, /multiplicar Texto y Número/);
+falla("no es lo mismo una caja que puede tener nulos", `${CAJA}función f(c: Caja<Número?>) { }\nconstante c = Caja(1)\nf(c)`, /Caja<Número\?>, pero es Caja<Número>/);
+falla("de T no se sabe nada", `estructura S<T> { x: T\n función f() { devolver este.x + 1 } }`, /sumar T y Número/);
+falla("número de tipos", `${CAJA}estructura P { }\nfunción f(a: Caja<Número, Texto>, b: P<Número>) { }`, /«Caja» lleva 1 tipo entre < >, no 2/, /«P» no lleva tipos/);
 falla("T solo existe dentro", `${CAJA}constante x: T = 1`, /No conozco el tipo «T»/);
-falla("cumplir una interfaz con otro tipo", `interfaz F<T> { función leer(): T }\nestructura A: F<Numero> { función leer() { devolver "a" } }\nestructura B: F<Texto> { }`,
-  /3: .*le falta, para cumplir «F»: función leer\(\): Texto/, /2: .*«leer» devuelve Numero, no Texto/);
-falla("usar una fuente de otro tipo", `interfaz F<T> { función leer(): T }\nestructura A: F<Numero> { función leer() { devolver 1 } }\nconstante f: F<Texto> = A()`, /F<Texto>, pero es A/);
+falla("cumplir una interfaz con otro tipo", `interfaz F<T> { función leer(): T }\nestructura A: F<Número> { función leer() { devolver "a" } }\nestructura B: F<Texto> { }`,
+  /3: .*le falta, para cumplir «F»: función leer\(\): Texto/, /2: .*«leer» devuelve Número, no Texto/);
+falla("usar una fuente de otro tipo", `interfaz F<T> { función leer(): T }\nestructura A: F<Número> { función leer() { devolver 1 } }\nconstante f: F<Texto> = A()`, /F<Texto>, pero es A/);
 falla("genérico repetido", `estructura A<T, T> { }`, /«T» está repetido/);

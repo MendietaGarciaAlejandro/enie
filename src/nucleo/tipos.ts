@@ -80,9 +80,9 @@ export const nulable = (de: Tipo): Tipo => (de.c === "nulable" || de.c === "nulo
 
 export function describir(t: Tipo): string {
   switch (t.c) {
-    case "numero": return "Numero";
+    case "numero": return "Número";
     case "texto": return "Texto";
-    case "logico": return "Logico";
+    case "logico": return "Lógico";
     case "decimal": return "Decimal";
     case "nulo": return "nulo";
     case "nada": return "Nada";

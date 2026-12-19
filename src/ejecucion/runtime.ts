@@ -7,7 +7,7 @@ type Clase = { new (...a: any[]): any; $nombre: string; $campos: [string, string
 interface Interfaz { id: string; nombre: string; metodos: object }
 /**
  * Tipo con el que se comprueba un valor: "numero", ["lista", "texto"], "#modulo#Factura"…
- * `Caja<Numero>` es ["tipo", "#modulo#Caja", ["numero"]], y dentro de Caja, T es ["generico", 0].
+ * `Caja<Número>` es ["tipo", "#modulo#Caja", ["numero"]], y dentro de Caja, T es ["generico", 0].
  */
 type Forma = null | string | ["lista" | "mapa" | "nulable", Forma] | ["tupla", Forma[]] | ["tipo", string, Forma[]] | ["generico", number];
 
@@ -114,7 +114,7 @@ export function tipoDe(v: unknown): string {
 function nombreTipo(v: unknown): string {
   if (v instanceof Caso) return v.enumeracion.nombre;
   const t = tipoDe(v);
-  const n: Record<string, string> = { numero: "Numero", texto: "Texto", logico: "Logico", decimal: "Decimal", lista: "una Lista", tupla: "una tupla", mapa: "un Mapa", nulo: "nulo", funcion: "una función" };
+  const n: Record<string, string> = { numero: "Número", texto: "Texto", logico: "Lógico", decimal: "Decimal", lista: "una Lista", tupla: "una tupla", mapa: "un Mapa", nulo: "nulo", funcion: "una función" };
   return n[t] ?? (v as any).constructor?.$nombre ?? "un objeto";
 }
 
@@ -295,7 +295,7 @@ export interface OpcionesRuntime {
 /** Crea el objeto `$` que usa el código generado. */
 export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
   const clases = new Map<string, Clase>(), enumeraciones = new Map<string, DatosEnumeracion>(), interfaces = new Map<string, Interfaz>();
-  /** Filas de una base de datos: ahí un Logico se guarda como 0 o 1. */
+  /** Filas de una base de datos: ahí un Lógico se guarda como 0 o 1. */
   const filas = new WeakSet<object>();
 
   /** Comprueba que un valor de tipo Cualquiera es lo que se espera, y lo adapta si se puede. */
@@ -354,7 +354,7 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
     if (t === forma) return v;
     if (forma === "decimal" && (t === "numero" || t === "texto")) { const d = Decimal.leer(String(v)); if (d) return d; }
     if (forma === "logico" && deFila && (v === 0 || v === 1)) return v === 1;
-    const nombres: Record<string, string> = { numero: "Numero", texto: "Texto", logico: "Logico", decimal: "Decimal", nulo: "nulo" };
+    const nombres: Record<string, string> = { numero: "Número", texto: "Texto", logico: "Lógico", decimal: "Decimal", nulo: "nulo" };
     return fallo(`Esperaba ${nombres[forma]}, pero el valor es ${nombreTipo(v)}${v == null || typeof v === "object" ? "" : ` (${aTexto(v, true)})`}`);
   }
 
@@ -415,7 +415,7 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
       }
       if (t === "decimal" && (typeof v === "string" || typeof v === "number")) { const d = Decimal.leer(String(v)); if (d) return d; }
       if (t === "logico") { if (v === "verdadero" || v === 1) return true; if (v === "falso" || v === 0) return false; }
-      return fallo(`No se puede convertir ${aTexto(v, true)} a ${{ numero: "Numero", decimal: "Decimal", logico: "Logico" }[t]}`);
+      return fallo(`No se puede convertir ${aTexto(v, true)} a ${{ numero: "Número", decimal: "Decimal", logico: "Lógico" }[t]}`);
     },
     indice(o: any, i: any): unknown {
       if (o == null) return fallo("Se intentó usar [ ] con un valor nulo");

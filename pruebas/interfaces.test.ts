@@ -5,10 +5,10 @@ import { correr, errores } from "./ayuda.ts";
 const ANIMAL = `interfaz Animal {
   nombre: Texto
   función sonido(): Texto
-  función hablar(veces: Numero = 1): Texto { devolver "{este.nombre}: {este.sonido().repetido(veces)}" }
+  función hablar(veces: Número = 1): Texto { devolver "{este.nombre}: {este.sonido().repetido(veces)}" }
 }
 estructura Gato: Animal { nombre: Texto\n función sonido() { devolver "miau" } }
-estructura Perro: Animal { nombre: Texto\n raza: Texto = "mil leches"\n función sonido() { devolver "guau" }\n función hablar(veces: Numero = 1) { devolver "{este.nombre} ladra {veces}" } }
+estructura Perro: Animal { nombre: Texto\n raza: Texto = "mil leches"\n función sonido() { devolver "guau" }\n función hablar(veces: Número = 1) { devolver "{este.nombre} ladra {veces}" } }
 `;
 const da = (nombre: string, fuente: string, sale: string[], otros?: Record<string, string>) =>
   test(nombre, async () => assert.deepEqual(await correr(fuente, otros), sale));
@@ -39,7 +39,7 @@ constante z = js.Object.assign(Gato("q"))
 según z { Gato(n) => mostrar(n)\n sino => mostrar("?") }`, ["nadie x corre mil leches g", "q"]);
 
 da("si una se pausa, todas pueden llamarse igual", `usar "ñ/tiempo"
-interfaz Fuente { función leer(): Numero\n función doble() { devolver este.leer() * 2 } }
+interfaz Fuente { función leer(): Número\n función doble() { devolver este.leer() * 2 } }
 estructura Lenta: Fuente { función leer() { dormir(0.002)\n devolver 1 } }
 estructura Fija: Fuente { función leer() { devolver 5 } }
 para f en [Lenta(), Fija()] { mostrar(f.leer(), f.doble()) }
@@ -58,19 +58,19 @@ exportar función lee(x: ConNombre) { devolver "{x.nombre}!" }` });
 da("una implementación de otro módulo que se pausa", `usar "./i"\nusar "ñ/tiempo"
 estructura L: Fuente { función leer() { dormir(0.002)\n devolver 7 } }
 mostrar(suma([L(), L()]))`, ["14"],
-  { "./i": `exportar interfaz Fuente { función leer(): Numero }
+  { "./i": `exportar interfaz Fuente { función leer(): Número }
 exportar función suma(fs: Lista<Fuente>) { variable t = 0\n para f en fs { t += f.leer() }\n devolver t }` });
 
 da("un valor de fuera se comprueba", `usar "js" como js\n${ANIMAL}constante a: Animal = js.JSON.parse("\\{\\}")`, ["! 13: Esperaba Animal, pero el valor es un Mapa"]);
 
-falla("falta lo prometido", `${ANIMAL}estructura Pez: Animal { edad: Numero }`, /12: A «Pez» le falta, para cumplir «Animal»: nombre: Texto; función sonido\(\): Texto/);
-falla("campo de otro tipo", `${ANIMAL}estructura Pez: Animal { nombre: Numero\n función sonido() { devolver "" } }`, /«nombre» es Texto, no Numero/);
-falla("método que no encaja", `interfaz I { función f(a: Numero): Texto }
+falla("falta lo prometido", `${ANIMAL}estructura Pez: Animal { edad: Número }`, /12: A «Pez» le falta, para cumplir «Animal»: nombre: Texto; función sonido\(\): Texto/);
+falla("campo de otro tipo", `${ANIMAL}estructura Pez: Animal { nombre: Número\n función sonido() { devolver "" } }`, /«nombre» es Texto, no Número/);
+falla("método que no encaja", `interfaz I { función f(a: Número): Texto }
 estructura A: I { función f(a: Texto) { devolver "" } }
-estructura B: I { función f(a: Numero) { devolver 1 } }
+estructura B: I { función f(a: Número) { devolver 1 } }
 estructura C: I { función f() { devolver "" } }
-estructura D: I { función f(a: Numero, b: Numero) { devolver "" } }`,
-  /2: En «I», «f» recibe Numero, no Texto/, /3: En «I», «f» devuelve Texto, no Numero/, /4: En «I», «f» también recibe «a»/, /5: En «I», «f» no recibe «b» \| Quítalo/);
+estructura D: I { función f(a: Número, b: Número) { devolver "" } }`,
+  /2: En «I», «f» recibe Número, no Texto/, /3: En «I», «f» devuelve Texto, no Número/, /4: En «I», «f» también recibe «a»/, /5: En «I», «f» no recibe «b» \| Quítalo/);
 falla("una estructura que no cumple", `${ANIMAL}estructura Pez { nombre: Texto }\nconstante a: Animal = Pez("x")`, /tiene que ser Animal, pero es Pez/);
 falla("usar lo que la interfaz no promete", `${ANIMAL}función f(a: Animal) { devolver a.raza }`, /«Animal» no tiene «raza»/);
 falla("dos métodos heredados iguales", `interfaz A { función f() { devolver 1 } }\ninterfaz B { función f() { devolver 2 } }\nestructura S: A, B { }`, /«f» viene de «A» y de «B» \| Escríbelo en «S»/);
@@ -78,5 +78,5 @@ falla("una interfaz no se crea", `${ANIMAL}mostrar(Animal)\nmostrar(Animal("x"))
 falla("cumplir algo que no es interfaz", `${ANIMAL}estructura Pez: Gato { }`, /«Gato» no es una interfaz/);
 falla("un caso imposible", `${ANIMAL}estructura Pez { nombre: Texto }\nfunción f(a: Animal) { según a { Pez => mostrar(1) } }`, /«Pez» no cumple «Animal»/);
 falla("según sobre una interfaz necesita sino", `${ANIMAL}función f(a: Animal) { devolver según a { Gato => 1\n Perro => 2 } }`, /puede quedarse sin valor/);
-falla("campo con valor en la interfaz", `interfaz I { a: Numero = 1 }`, /no llevan valor/);
+falla("campo con valor en la interfaz", `interfaz I { a: Número = 1 }`, /no llevan valor/);
 falla("tipo de un módulo que no existe", `usar "ñ/datos" como d\nfunción f(c: d.Conexio) { }`, /no tiene el tipo «Conexio» \| ¿Querías decir «Conexion»\?/);

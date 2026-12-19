@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { correr, errores, escenario } from "./ayuda.ts";
 
-const N = `función desde(n: Numero): Secuencia<Numero> { mientras verdadero { producir n\n n += 1 } }\n`;
+const N = `función desde(n: Número): Secuencia<Número> { mientras verdadero { producir n\n n += 1 } }\n`;
 const da = (nombre: string, fuente: string, sale: string[], otros?: Record<string, string>) =>
   test(nombre, async () => assert.deepEqual(await correr(fuente, otros), sale));
 const falla = (nombre: string, fuente: string, ...patrones: RegExp[]) =>
@@ -34,7 +34,7 @@ da("recursivas, en métodos y con genéricos", `estructura Arbol<T> { valor: T\n
  función recorrer(): Secuencia<T> { producir este.valor\n para r en este.ramas { para v en r.recorrer() { producir v } } } }
 mostrar(Arbol(1, [Arbol(2, [Arbol(3)]), Arbol(4)]).recorrer().a_lista())`, ["[1, 2, 3, 4]"]);
 
-da("se deduce lo que producen, y pueden acabar antes", `función s(n: Numero) { producir n\n si n > 1 { devolver }\n producir n + 1 }
+da("se deduce lo que producen, y pueden acabar antes", `función s(n: Número) { producir n\n si n > 1 { devolver }\n producir n + 1 }
 para x en s(1) { mostrar(x + 1) }
 mostrar(s(2).a_lista())
 constante f = (t: Texto) => { producir t\n producir t }
@@ -44,15 +44,15 @@ mostrar(ds.reducir(Decimal(0), (a, b) => a + b))`, ["2", "3", "[2]", "1", "0.3"]
 
 da("el lector da un valor cada vez", `constante l = [1, 2].secuencia().lector()\nmostrar(l(), l(), l(), l())`, ["1 2 nulo nulo"]);
 
-da("llaman a funciones que reciben", `${N}función m(s: Secuencia<Numero>, f: (Numero) => Numero): Secuencia<Numero> { para x en s { producir f(x) } }
-función d(x: Numero) { devolver x * 2 }
+da("llaman a funciones que reciben", `${N}función m(s: Secuencia<Número>, f: (Número) => Número): Secuencia<Número> { para x en s { producir f(x) } }
+función d(x: Número) { devolver x * 2 }
 mostrar(m(desde(1), d).tomar(2).a_lista(), m(desde(1), x => x + 1).tomar(2).a_lista())
-función l(f: (Numero) => Numero) { producir [1, 2].mapear(x => f(x))\n producir según f(1) { 2 => [f(5)]\n sino => [] } }
+función l(f: (Número) => Número) { producir [1, 2].mapear(x => f(x))\n producir según f(1) { 2 => [f(5)]\n sino => [] } }
 mostrar(l(d).a_lista())`, ["[2, 4] [2, 3]", "[[2, 4], [10]]"]);
 
 da("recorrerla sí puede pausarse", `usar "ñ/tiempo"\n${N}para n en desde(1).tomar(2) { dormir(0.002)\n mostrar(n) }
-función e(x: Numero): Numero { dormir(0.002)\n devolver x }
-función p(f: (Numero) => Numero) { producir f(1) }
+función e(x: Número): Número { dormir(0.002)\n devolver x }
+función p(f: (Número) => Número) { producir f(1) }
 mostrar(p(e).a_lista())`, ["1", "2", "! 8: Una secuencia no puede esperar mientras calcula sus valores"]);
 
 da("errores dentro, y limpieza al dejarla a medias", `función s() { intentar { producir 1\n producir 2 } finalmente { mostrar("fin") } }
@@ -61,7 +61,7 @@ función m() { producir 1\n lanzar "uy" }
 intentar { mostrar(m().a_lista()) } capturar e { mostrar(e) }`, ["fin", "1", "uy"]);
 
 da("una interfaz con una secuencia y otra que se pausa", `usar "ñ/tiempo"
-interfaz F { función dar(): Secuencia<Numero> }
+interfaz F { función dar(): Secuencia<Número> }
 estructura A: F { función dar() { producir 1 } }
 estructura B: F { función dar() { dormir(0.002)\n devolver [2] } }
 para f en [A(), B()] { mostrar(f.dar().a_lista()) }`, ["[1]", "[2]"]);
@@ -80,6 +80,6 @@ test("una melodía infinita en un en_vivo", async () => {
 falla("esperar dentro", `usar "ñ/tiempo"\nfunción lento() { dormir(1) }\nfunción s() { producir 1\n lento() }\nfunción t() { [1].secuencia().mapear(x => { dormir(1)\n devolver x }) }`,
   /3: «s» produce una secuencia y no puede esperar, pero llama a «lento» \| .*al recorrerla/, /5: Las funciones de una secuencia no pueden esperar/);
 falla("devolver un valor", `función s() { producir 1\n devolver 2 }`, /no devuelve un valor \| .*escribe solo «devolver»/);
-falla("otro tipo", `función s(): Numero { producir 1 }\nfunción t(): Secuencia<Numero> { producir "a" }`, /«s» usa «producir», así que devuelve una Secuencia, no Numero/, /lo que se produce tiene que ser Numero/i);
+falla("otro tipo", `función s(): Número { producir 1 }\nfunción t(): Secuencia<Número> { producir "a" }`, /«s» usa «producir», así que devuelve una Secuencia, no Número/, /lo que se produce tiene que ser Número/i);
 falla("fuera de una función", `producir 1`, /«producir» solo se usa dentro de una función/);
-falla("no es una lista", `${N}mostrar(desde(1).longitud())\nmostrar(desde(1)[0])\nconstante l: Lista<Numero> = desde(1)`, /no tiene «longitud» \| .*a_lista\(\)/, /No se puede usar \[ \]/, /Lista<Numero>, pero es Secuencia<Numero>/);
+falla("no es una lista", `${N}mostrar(desde(1).longitud())\nmostrar(desde(1)[0])\nconstante l: Lista<Número> = desde(1)`, /no tiene «longitud» \| .*a_lista\(\)/, /No se puede usar \[ \]/, /Lista<Número>, pero es Secuencia<Número>/);
