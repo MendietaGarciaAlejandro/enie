@@ -148,8 +148,6 @@ h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg
 #pulsos li.ya { background: radial-gradient(circle at 50% 22%, #fff, transparent 45%), #3fd14f; box-shadow: 0 0 9px 2px #5dff70; }
 #pulsos li.ya:first-child { background: radial-gradient(circle at 50% 22%, #fff, transparent 45%), #ffa21f; box-shadow: 0 0 9px 2px #ffb84d; }
 .transporte { display: flex; align-items: center; gap: .6rem; }
-/* El hueco a la derecha deja el botón grande en el centro. */
-.transporte::after { content: ""; width: 2.5rem; }
 .transporte button { display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid #02060a; }
 .transporte svg { fill: #fff; filter: drop-shadow(0 1px 1px #000a); }
 #tocar {
@@ -158,14 +156,18 @@ h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg
   box-shadow: 0 0 0 2px #a9c6dc, 0 0 0 3px #0a1a28, 0 0 14px #2f9bffb3;
 }
 #tocar svg { width: 2.1rem; }
-#parar {
+#parar, #grabar {
   width: 2.5rem; height: 2.5rem;
   background: radial-gradient(75% 48% at 50% 18%, #ffffffb3, #ffffff26 75%, transparent 77%), radial-gradient(70% 55% at 50% 100%, #7f9db5, transparent), radial-gradient(circle, #46596a, #151e27 75%);
   box-shadow: 0 0 0 1px #8fa5b6;
 }
-#parar svg { width: 1.4rem; }
+#parar svg, #grabar svg { width: 1.4rem; }
 #tocar:hover { filter: brightness(1.15); box-shadow: 0 0 0 2px #d8f1ff, 0 0 0 3px #0a1a28, 0 0 22px 4px #57c4ff; }
-#parar:hover { filter: brightness(1.2); box-shadow: 0 0 0 1px #d8f1ff, 0 0 12px 2px #57c4ff; }
+#grabar svg { fill: #ff5b4a; }
+#grabar[aria-pressed="true"] { background: radial-gradient(75% 48% at 50% 18%, #ffffffb3, #ffffff26 75%, transparent 77%), radial-gradient(circle, #ff3b28, #8d0f04 78%); box-shadow: 0 0 0 1px #ffc4bd, 0 0 14px 3px #ff4a38; }
+#grabar[aria-pressed="true"] svg { fill: #fff; }
+#tiempo { font-variant-numeric: tabular-nums; color: #ffb4aa; }
+#parar:hover, #grabar:not([aria-pressed="true"]):hover { filter: brightness(1.2); box-shadow: 0 0 0 1px #d8f1ff, 0 0 12px 2px #57c4ff; }
 .transporte button:active { filter: brightness(.85); }
 .transporte button:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 .atajos { display: flex; flex-direction: column; gap: .15rem; margin: 0; justify-self: end; font-size: .8125rem; }
@@ -213,6 +215,5 @@ body.soltar::after { content: "Suelta aquí tus sonidos"; position: fixed; inset
   .crece { flex: 1 0 9rem; }
   .mandos { grid-template-columns: 1fr auto; padding: .35rem .75rem; }
   .atajos { display: none; }
-  .transporte::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #notas, #ver-notas { display: none; } #bucles li::after { animation: none !important; } }

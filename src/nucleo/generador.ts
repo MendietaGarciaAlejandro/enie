@@ -40,7 +40,7 @@ const COMPARACIONES = new Set(["==", "!=", "<", ">", "<=", ">="]);
 const PRIMITIVOS = new Set(["numero", "texto", "logico"]);
 const OPERACIONES: Record<string, string> = { "+": "sumar", "-": "restar", "*": "multiplicar", "/": "dividir", "%": "resto", "**": "elevar" };
 /** Lo que suena, y lo que pone en marcha un bucle. */
-const SUENAN = new Set(["nota", "tocar", "en_vivo", "sonar"]);
+const SUENAN = new Set(["nota", "tocar", "midi", "en_vivo", "sonar"]);
 const txt = (s: string) => JSON.stringify(s);
 /** `constructor` es una palabra normal en español, pero no en una clase de JavaScript. */
 export const nombreMetodo = (n: string) => (n === "constructor" ? "constructor$" : n);

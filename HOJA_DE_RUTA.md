@@ -87,8 +87,9 @@ Es la prioridad actual. Tan completa como Sonic Pi y Strudel, con las dos formas
 - [x] Ver la música: notas, ondas y qué parte del código suena
 
 ### Conexión con el exterior
-- [ ] MIDI y OSC, de entrada y de salida
-- [ ] Grabar lo que suena en un archivo de audio
+- [x] MIDI, de entrada y de salida
+- [ ] OSC, de entrada y de salida
+- [x] Grabar lo que suena en un archivo de audio
 - [ ] Sincronizar el tempo con otros programas
 
 **Hecho cuando** una pieza real de Sonic Pi y otra de Strudel se pueden reescribir en Ñ sin perder nada.

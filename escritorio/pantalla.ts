@@ -105,6 +105,12 @@ iniciar({
     return completa.endsWith(".enie") || existsSync(completa) ? completa : `${completa}.enie`;
   },
   cargarJs: async (n) => createRequire(join(carpeta(), "x.js"))(n),
+  async guardarAudio(audio, nombre) {
+    const r: string | undefined = await ipcRenderer.invoke("elegir-guardar-audio", join(carpeta(), nombre));
+    if (!r) return false;
+    writeFileSync(r, new Uint8Array(await audio.arrayBuffer()));
+    return true;
+  },
   // Las rutas de un programa se cuentan desde su carpeta.
   antesDeEjecutar() { grabarSesion(); process.chdir(carpeta()); },
   soltar(f) {

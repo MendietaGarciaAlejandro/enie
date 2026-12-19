@@ -75,6 +75,7 @@ export async function medirTodo(): Promise<Medida[]> {
   await nota("seno largo", { sinte: "seno" }, 69, 3);
   for (const sinte of ["sierra", "electrico", "guitarra", "acido"]) await cambiar(`${sinte} sube`, { sinte }, [[0.15, { tono: 69 }, 0]], 64);
   await cambiar("se calla", { sinte: "seno" }, [[0.15, { volumen: 0 }, 0.05]]);
+  await medir("se suelta", 0.6, 440, (a) => a.nota(INICIO, 69, 3, { ...NOTA, sinte: "seno" }), { en: 0.2, haz: (_, s) => s.soltar!() }).then((m) => r.push(m));
   await cambiar("aparece", { sinte: "seno", volumen: 0 }, [[0.15, { volumen: 0.7 }, 0.05]]);
   await cambiar("se arrepiente", { sinte: "seno" }, [[0.15, { volumen: 0 }, 0.4], [0.25, { volumen: 0.7 }, 0.05]]);
   await cambiar("se va a la derecha", { sinte: "seno" }, [[0.15, { lado: 1 }, 0.05]]);

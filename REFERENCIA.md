@@ -1024,6 +1024,20 @@ En todos, `x` puede ser un valor, una lista o un patrón: `.volumen([0.8, 0.4])`
 
 **Por dentro.** `Patrón` tiene un solo campo, `consultar`: una función que recibe un trozo de tiempo y devuelve una lista de `Evento`. Con ella se pueden escribir transformaciones nuevas en un `ampliar`; las de la biblioteca están en [patrones.ts](src/biblioteca/patrones.ts).
 
+### ñ/midi
+
+Incluye todo lo de `ñ/patrones`. Está explicada en el [README](README.md#midi). Los canales van de 1 a 16.
+
+| Función | Qué hace |
+|---|---|
+| `midi(tono, duración = 1, volumen = 0.7, canal = 1, salida = nulo)` | Manda una nota o una lista de notas |
+| `patrón.por_midi(canal = 1, salida = nulo)` | El patrón entero suena en el otro aparato |
+| `nota_de_golpe(muestra)` | Qué nota MIDI es cada percusión: `"bombo"` es 36 |
+| `mandar_control(control, valor, canal = 1, salida = nulo)` | Mueve un mando; el valor va de 0 a 1 |
+| `control(control, si_falta = 0)` | Dónde está un mando de tu teclado, de 0 a 1 |
+| `teclado(entrada = nulo, canal = nulo) { tono, fuerza => … }` | Se ejecuta con cada tecla. Las notas sin duración acaban al soltarla |
+| `salidas_midi()`, `entradas_midi()` | Los nombres de lo que hay conectado |
+
 ## Palabras del lenguaje
 
 No pueden ser nombres de variables ni de funciones:

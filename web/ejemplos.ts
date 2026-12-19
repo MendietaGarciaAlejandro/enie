@@ -279,6 +279,30 @@ sonar("acordes", acordes("<la3:menor7 fa3:mayor7>")
     .volumen(0.35)
     .efecto("coro"))
 `,
+  "MIDI": `// MIDI: toca otros aparatos y programas, o usa tu teclado para tocar aquí.
+usar "ñ/midi"
+
+tempo(100)
+mostrar("Salidas: {salidas_midi()}")
+mostrar("Entradas: {entradas_midi()}")
+
+// Tu teclado: cada tecla suena mientras la tienes pulsada. El mando 74 abre el filtro.
+teclado { tono, fuerza =>
+    nota(tono, volumen: fuerza, sinte: "supersierra", corte: 400 + control(74, 0.4) * 6000)
+}
+
+// Esto no suena en Ñ: va a la primera salida, si hay algún aparato o programa conectado.
+si no salidas_midi().está_vacía() {
+    sonar("piano", notas("<[la3,do4,mi4] [fa3,la3,do4]>(3,8)")
+        .por_midi(1))
+    sonar("percusión", golpes("bombo palmas [~ bombo] palmas, charles*8")
+        .volumen(0.5)
+        .por_midi(10))
+}
+
+sonar("bajo", notas("<la1 fa1>*2")
+    .sinte("sub"))
+`,
   "Solo lenguaje": `// Ñ también sirve para todo lo demás.
 estructura Producto {
     nombre: Texto

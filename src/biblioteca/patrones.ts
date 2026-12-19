@@ -313,15 +313,22 @@ exportar estructura Sonido {
     final: Número = 1
     semitonos: Número = 0
     encajado: Lógico = falso
+    // Si está, se encarga de que suene en otro sitio: recibe el sonido y los pulsos que dura.
+    por: ((Sonido, Número) => Nada)? = nulo
 
     función copia(): Sonido {
         devolver Sonido(
             este.tono, este.muestra, este.sinte, este.volumen, este.largo, este.velocidad, este.efectos,
             este.ataque, este.caída, este.sostén, este.relajación, este.corte, este.resonancia, este.lado, este.vibrato,
-            este.principio, este.final, este.semitonos, este.encajado
+            este.principio, este.final, este.semitonos, este.encajado, este.por
         )
     }
     función sonar(pulsos: Número, puestos: Número = 0) {
+        constante por = este.por
+        si por != nulo {
+            por(este, pulsos)
+            devolver
+        }
         si puestos < este.efectos.longitud() {
             constante (nombre, cantidad) = este.efectos[puestos]
             con_efecto(nombre, cantidad) { este.sonar(pulsos, puestos + 1) }

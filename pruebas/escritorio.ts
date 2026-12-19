@@ -160,6 +160,49 @@ paso("toca música y la para", async () => {
   await hasta(async () => (await luces()) === "", "que se apague la luz");
 });
 
+paso("graba lo que suena en un WAV", async () => {
+  const destino = join(carpeta, "grabación.wav"), pulsado = () => app.pagina.ev(`${$("grabar")}.getAttribute("aria-pressed")`);
+  await app.responder("showSaveDialog", { canceled: false, filePath: destino });
+  // Lo que sonaba antes tarda 40 ms en apagarse, y no tiene que entrar en la grabación.
+  await app.pagina.ev(`window.fallos = []; addEventListener("error", (e) => fallos.push(e.message)); new Promise((r) => setTimeout(r, 250))`);
+  await app.pagina.ev(`${$("grabar")}.click()`);
+  await hasta(async () => (await pulsado()) === "true", "que empiece a grabar");
+  await app.ejecutar();
+  await hasta(() => app.pagina.ev(`${$("tiempo")}.textContent === "0:02"`), "que pasen dos segundos");
+  await app.pagina.ev(`${$("grabar")}.click()`);
+  await hasta(async () => (await app.salida()).includes("Grabación guardada"), "que la guarde");
+  await app.parar();
+  assert.equal(await pulsado(), "false");
+  assert.deepEqual(await app.pagina.ev("fallos"), []);
+  const b = readFileSync(destino), muestras = new Int16Array(b.buffer.slice(b.byteOffset + 44, b.byteOffset + b.length));
+  assert.equal(b.toString("latin1", 0, 4) + b.toString("latin1", 8, 12), "RIFFWAVE");
+  assert.equal(b.readUInt32LE(40), b.length - 44);
+  const segundos = muestras.length / 2 / b.readUInt32LE(24);
+  assert.ok(segundos > 1.9 && segundos < 4, `dura ${segundos}`);
+  // Suena desde el principio, sin el silencio de antes, y no está callado.
+  assert.ok(muestras.subarray(0, 4000).some((v) => Math.abs(v) > 500));
+});
+
+paso("toca y recibe MIDI", async () => {
+  // Puede que no haya MIDI, pero no porque la app lo prohíba.
+  assert.notEqual(await app.pagina.ev(`navigator.requestMIDIAccess().then(() => "bien", (e) => e.name)`), "NotAllowedError");
+  // Aparatos de mentira: en las máquinas de GitHub no hay ninguno.
+  await app.pagina.ev(`window.mandado = []; window.tecla = { name: "Teclado" }; navigator.requestMIDIAccess = async () => ({
+    inputs: new Map([["a", tecla]]), outputs: new Map([["b", { name: "Sinte", send: (d, t) => mandado.push([...d, t - performance.now()]) }]]) }); 1`);
+  const antes = await app.texto();
+  await app.poner(`usar "ñ/midi"\nmostrar(salidas_midi(), entradas_midi())\nmidi(Do4, 1, 1)\nteclado { tono, _ => nota(tono) }`);
+  await app.ejecutar();
+  await hasta(async () => (await app.salida()).includes("[\"Sinte\"] [\"Teclado\"]"), "que vea los aparatos");
+  const [[estado, tono, fuerza, espera]] = await hasta(() => app.pagina.ev("mandado.length > 1 && mandado"), "que mande la nota");
+  assert.deepEqual([estado, tono, fuerza], [0x90, 60, 127]);
+  assert.ok(espera >= 0 && espera < 1000, `se manda para dentro de ${espera} ms`);
+  await app.pagina.ev(`tecla.onmidimessage({ data: new Uint8Array([0x90, 64, 100]) })`);
+  await hasta(() => app.pagina.ev(`[...CSS.highlights.get("suena")].join() === "nota(tono)"`), "que suene la tecla");
+  await app.pagina.ev(`tecla.onmidimessage({ data: new Uint8Array([0x80, 64, 0]) })`);
+  await app.parar();
+  await app.poner(antes);
+});
+
 paso("guarda conservando los saltos de línea del archivo", async () => {
   await hasta(async () => (await app.titulo()).startsWith("● canción.enie"), "que marque los cambios");
   await app.menu("Guardar");

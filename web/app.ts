@@ -9,6 +9,14 @@ iniciar({
   ausentes: { "ñ/archivos": enEscritorio, "ñ/datos": enEscritorio },
   leer: () => undefined,
   resolver: (_, ruta) => ruta,
+  async guardarAudio(audio, nombre) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(audio);
+    a.download = nombre;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    return true;
+  },
   cargarJs: () => Promise.reject(new Error("en la web solo se puede usar \"js\"")),
 }, () => {
   try { localStorage.setItem(GUARDADO, editor.texto); } catch { /* sin almacenamiento */ }

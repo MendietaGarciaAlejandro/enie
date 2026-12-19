@@ -446,6 +446,28 @@ con_efecto("paso_bajo", corte: 300) { filtro =>
 | `tremolo`, `puerta` | cuánto baja el volumen, suave o de golpe (`pulsos`: cada cuánto) |
 | `vaiven` | cuánto va de un lado a otro (`pulsos`: cada vuelta) |
 
+### Grabar
+
+El botón rojo graba lo que suena en un WAV. Empieza con el primer sonido y, al pulsarlo otra vez, lo guarda. Como máximo, una hora.
+
+### MIDI
+
+Con `usar "ñ/midi"`, Ñ toca otros aparatos y programas, y tu teclado toca Ñ. En la web hace falta Chrome o Edge, y dar permiso.
+
+```
+usar "ñ/midi"
+
+midi(Do4, 2, canal: 3)                                   // a la primera salida que haya
+sonar("batería", golpes("bombo caja").por_midi(10))      // un patrón entero
+mandar_control(74, 0.5)                                  // mueve un mando del otro aparato
+
+teclado { tono, fuerza =>                                // suena mientras tienes la tecla pulsada
+    nota(tono, volumen: fuerza, sinte: "piano", corte: 500 + control(74) * 5000)
+}
+```
+
+`salidas_midi()` y `entradas_midi()` dicen lo que hay conectado. Se elige una con parte de su nombre: `midi(Do4, salida: "yamaha")`. Para mandar notas a otro programa del mismo equipo hace falta un cable virtual, como loopMIDI en Windows o el IAC de Mac.
+
 ## Publicar una versión
 
 GitHub pasa las pruebas en Windows, Mac y Linux con cada cambio que se sube. Para publicar, cambia `version` en `package.json`, guarda el commit y sube una etiqueta con el mismo número:

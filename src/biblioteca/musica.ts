@@ -14,7 +14,7 @@ export interface Efecto {
 export interface CambioEfecto { cuando: number; segundos: number; efecto: Efecto }
 /** Lo que se puede cambiar de una nota o de un golpe que ya suena. */
 export interface Ajuste { tono?: number; velocidad?: number; volumen?: number; corte?: number; resonancia?: number; lado?: number }
-export interface Cambiable { cambiar(cuando: number, ajuste: Ajuste, segundos: number): void }
+export interface Cambiable { cambiar(cuando: number, ajuste: Ajuste, segundos: number): void; /** La apaga, como al levantar el dedo de una tecla. */ soltar?(): void }
 /** Cómo suena una muestra: `desde` y `hasta` (de 0 a 1) eligen un trozo; con velocidad negativa va al revés. `estirar` la alarga sin cambiar su tono. */
 export interface Golpe { volumen: number; velocidad: number; estirar: number; desde: number; hasta: number; lado: number; corte: number | null; resonancia: number; efectos: Efecto[] }
 /**
@@ -57,12 +57,14 @@ export interface OpcionesMotor {
 
 interface Version { bloque: unknown; efectos: Efecto[]; semilla: string; lugar: Lugar }
 interface Bucle { nombre: string; actual?: Version; previo?: Version; siguiente?: Version; version: unknown; termina: boolean; vuelta: number; hilo?: Hilo }
+/** Lo que se ejecuta al pulsar las teclas de un teclado MIDI. */
+interface Teclado { entrada: string | null; canal: number | null; bloque: unknown; version: unknown; datos: Record<symbol, unknown> }
 interface Pendiente { pulso: number; hilo: Hilo; seguir: () => void }
 /** Desde `pulso`, que suena en `seg`, el tempo es `bpm`. */
 interface Tramo { pulso: number; seg: number; bpm: number }
 
 const PULSO = Symbol("pulso"), VERSION = Symbol("version"), VUELTA = Symbol("vuelta"), EFECTOS = Symbol("efectos");
-const SEMILLA = Symbol("semilla"), CUENTAS = Symbol("cuentas"), RECIBIDOS = Symbol("recibidos"), SINCRONIZADO = Symbol("sincronizado"), LUGAR = Symbol("lugar");
+const SEMILLA = Symbol("semilla"), CUENTAS = Symbol("cuentas"), RECIBIDOS = Symbol("recibidos"), SINCRONIZADO = Symbol("sincronizado"), LUGAR = Symbol("lugar"), SOLTAR = Symbol("soltar");
 interface Aviso { id: number; pulso: number; valor: unknown }
 const COMPAS = 4;
 
@@ -73,6 +75,7 @@ const COMPAS = 4;
 export class MotorMusical {
   salida: Salida;
   bucles = new Map<string, Bucle>();
+  private teclados = new Map<string, Teclado>();
   private anticipo: number;
   private alFallar: OpcionesMotor["alFallar"];
   private alSonar: OpcionesMotor["alSonar"];
@@ -118,6 +121,7 @@ export class MotorMusical {
     return hilo.fin.then((v) => {
       // Los bucles que ya no están en el programa acaban su vuelta y se van.
       if (this.principal === hilo && !hilo.cancelado) for (const b of this.bucles.values()) if (b.version !== version) this.terminar(b);
+      if (this.principal === hilo && !hilo.cancelado) for (const [k, t] of this.teclados) if (t.version !== version) this.teclados.delete(k);
       return v;
     });
   }
@@ -145,6 +149,7 @@ export class MotorMusical {
     this.principal?.cancelar();
     for (const b of this.bucles.values()) b.hilo?.cancelar();
     this.bucles.clear();
+    this.teclados.clear();
     this.cola = [];
     this.esperando = [];
     this.avisos.clear();
@@ -221,6 +226,24 @@ export class MotorMusical {
     if (que.muestra !== undefined) this.alSonar({ ...comun, muestra: que.muestra });
   }
 
+  teclado(entrada: string | null, canal: number | null, bloque: unknown): void {
+    const datos = Hilo.actual!.datos;
+    this.teclados.set(`${entrada}/${canal}`, { entrada, canal, bloque, version: datos[VERSION], datos: { ...datos } });
+  }
+  /** Se ha pulsado una tecla: suena ya, sin esperar al pulso. Devuelve lo que hay que hacer al soltarla. */
+  tecla(tono: number, fuerza: number, canal: number, entrada: string): (() => void)[] {
+    const fines: (() => void)[] = [];
+    for (const t of this.teclados.values()) {
+      if ((t.canal !== null && t.canal !== canal) || (t.entrada !== null && !entrada.toLowerCase().includes(t.entrada.toLowerCase()))) continue;
+      const hilo = new Hilo(llamar(t.bloque, tono, fuerza), { ...t.datos, [PULSO]: Math.max(0, this.pulsoEn(this.salida.ahora() + 0.005)), [SOLTAR]: fines });
+      hilo.iniciar().fin.catch((e) => this.alFallar("teclado", e, false));
+    }
+    return fines;
+  }
+  /** Si el hilo actual responde a una tecla, que seguirá sonando hasta que se suelte. */
+  get conTecla(): boolean { return !!Hilo.actual?.datos[SOLTAR]; }
+  alSoltar(f: () => void): void { (Hilo.actual?.datos[SOLTAR] as (() => void)[] | undefined)?.push(f); }
+
   /** Efectos activos en el hilo actual, del bloque de fuera al de dentro. */
   get efectos(): Efecto[] { return (Hilo.actual?.datos[EFECTOS] as Efecto[] | undefined) ?? []; }
   *conEfecto(efecto: Efecto, bloque: unknown, control?: unknown): Gen {
@@ -256,7 +279,7 @@ export class MotorMusical {
       if (b.siguiente) { b.previo = b.actual; b.actual = b.siguiente; b.siguiente = undefined; }
       if (datos[SEMILLA] !== b.actual!.semilla) { datos[SEMILLA] = b.actual!.semilla; datos[AZAR] = new Azar(b.actual!.semilla); }
       const antes = this.pulso();
-      Object.assign(datos, { [VUELTA]: b.vuelta++, [EFECTOS]: b.actual!.efectos, [LUGAR]: b.actual!.lugar, [SINCRONIZADO]: false });
+      Object.assign(datos, { [VERSION]: b.version, [VUELTA]: b.vuelta++, [EFECTOS]: b.actual!.efectos, [LUGAR]: b.actual!.lugar, [SINCRONIZADO]: false });
       this.avisar(b.nombre, null);
       try {
         yield* llamar(b.actual!.bloque);
@@ -404,7 +427,7 @@ función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lis
         ...Object.fromEntries(MUESTRAS.map((x) => [x, x])),
         tempo: (bpm: number) => { m.tempo(bpm); return null; },
         esperar: (p: number) => m.esperar(p),
-        nota(tono: unknown, duracion = 1, volumen = 0.7, sinte = "triangulo", ataque: N = null, caida: N = null, sosten: N = null, relajacion: N = null, corte: N = null, resonancia = 0, lado = 0, vibrato = 0) {
+        nota(tono: unknown, duracion?: number, volumen = 0.7, sinte = "triangulo", ataque: N = null, caida: N = null, sosten: N = null, relajacion: N = null, corte: N = null, resonancia = 0, lado = 0, vibrato = 0) {
           sinte = sinTildes(sinte);
           uno(sintes, sinte, "el sintetizador");
           for (const [que, x] of [["El ataque", ataque], ["La caída", caida], ["La relajación", relajacion]] as const) if (x !== null) entre(x, 0, 20, que);
@@ -412,10 +435,12 @@ función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lis
           entre(vibrato, 0, 1, "El vibrato");
           colocado(corte, resonancia, lado);
           const timbre: Timbre = { sinte, volumen, efectos: m.efectos, ataque, caida, sosten, relajacion, corte, resonancia, lado, vibrato };
-          const p = m.pulso(), cuando = m.segundos(p), segs = m.segundos(p + duracion) - cuando;
+          const p = m.pulso(), cuando = m.segundos(p), segs = m.segundos(p + (duracion ?? (m.conTecla ? 64 : 1))) - cuando;
           const voces = (Array.isArray(tono) ? tono : tono == null ? [] : [tono]).map(tonoValido);
           m.suena(cuando, segs, volumen, { tonos: voces });
-          return sonando(m, voces.map((t) => (segs > 0 && volumen >= 0 ? m.salida.nota(cuando, t, segs, timbre) : undefined)), true);
+          const suenan = voces.map((t) => (segs > 0 && volumen >= 0 ? m.salida.nota(cuando, t, segs, timbre) : undefined));
+          if (m.conTecla) for (const v of suenan) m.alSoltar(() => v?.soltar?.());
+          return sonando(m, suenan, true);
         },
         tocar(muestra: string, volumen = 1, velocidad = 1, desde = 0, hasta = 1, pulsos: N = null, lado = 0, corte: N = null, resonancia = 0, trozo: N = null, de = 8, semitonos = 0, mantener_tono = false) {
           muestra = sinTildes(muestra);

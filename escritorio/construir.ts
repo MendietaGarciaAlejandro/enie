@@ -10,7 +10,7 @@ cpSync(`${raiz}web/estilo.css`, `${salida}estilo.css`);
 cpSync(`${raiz}escritorio/icono.png`, `${salida}icono.png`);
 
 // Solo se ejecuta código de la app y el de los programas de Ñ («unsafe-eval»).
-const reglas = "default-src 'self'; script-src 'self' 'unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src *; object-src 'none'";
+const reglas = "default-src 'self'; script-src 'self' 'unsafe-eval' blob:; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src *; object-src 'none'";
 const html = readFileSync(`${raiz}web/index.html`, "utf8")
   .replace('<script type="module" src="app.js"></script>', '<script src="pantalla.js"></script>')
   .replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${reglas}">`);

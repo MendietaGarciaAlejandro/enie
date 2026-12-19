@@ -1,4 +1,5 @@
 import { matematicas, tiempo } from "./biblioteca/comun.ts";
+import { crearMidi, type PuertoMidi } from "./biblioteca/midi.ts";
 import { crearMusica, MotorMusical, MUESTRAS, NOTAS, type Efecto } from "./biblioteca/musica.ts";
 import { crearPruebas, type Prueba } from "./biblioteca/pruebas.ts";
 import { archivos, datos } from "./biblioteca/servidor.ts";
@@ -31,11 +32,17 @@ function obtenerMotor(): MotorMusical {
   }, { alFallar: (bucle, e) => alFallar(e, bucle) });
 }
 
+/** Tampoco tiene MIDI: escribe cada nota que mandaría. */
+const puerto: PuertoMidi = {
+  salidas: () => [], entradas: () => [], alRecibir() {},
+  enviar(c, [estado, tono], salida) { if ((estado & 0xf0) === 0x90) linea(c, `${nombreNota.get(tono) ?? tono} (MIDI, canal ${(estado & 0x0f) + 1}${salida ? `, ${salida}` : ""})`); },
+};
+
 /** Las pruebas del último programa. Al ejecutarlo sin más, se quedan aquí sin pasar. */
 export const pruebas: Prueba[] = [];
 
 export const BIBLIOTECAS: Record<string, Biblioteca> = {
-  "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/archivos": archivos, "ñ/datos": datos, "ñ/motor": crearMusica(obtenerMotor),
+  "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/archivos": archivos, "ñ/datos": datos, "ñ/motor": crearMusica(obtenerMotor), "ñ/motor_midi": crearMidi(obtenerMotor, puerto),
   "ñ/pruebas": crearPruebas((p) => pruebas.push(p)),
 };
 

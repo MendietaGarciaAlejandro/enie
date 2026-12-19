@@ -50,7 +50,8 @@ function crearVentana() {
   });
   for (const e of ["maximize", "unmaximize"] as const) v.on(e as "maximize", () => v.webContents.send("maximizada", v.isMaximized()));
   v.webContents.on("will-navigate", (e) => e.preventDefault());
-  v.webContents.session.setPermissionRequestHandler((_, __, responder) => responder(false));
+  // Electron pide «midiSysex» para cualquier uso de MIDI, aunque la página solo mande notas.
+  v.webContents.session.setPermissionRequestHandler((_, permiso, responder) => responder(permiso === "midi" || permiso === "midiSysex"));
   v.on("close", (e) => { if (sucio) { e.preventDefault(); ordenar("cerrar"); } });
   v.on("closed", () => { if (ventana === v) ventana = undefined; });
   v.on("unresponsive", async () => {
@@ -76,6 +77,10 @@ ipcMain.handle("elegir-abrir", async () => {
 });
 ipcMain.handle("elegir-guardar", async (_, sugerida: string) => {
   const r = await dialog.showSaveDialog(ventana!, { title: "Guardar el programa", defaultPath: sugerida, filters: FILTROS });
+  return r.canceled ? undefined : r.filePath;
+});
+ipcMain.handle("elegir-guardar-audio", async (_, sugerida: string) => {
+  const r = await dialog.showSaveDialog(ventana!, { title: "Guardar la grabación", defaultPath: sugerida, filters: [{ name: "Audio WAV", extensions: ["wav"] }] });
   return r.canceled ? undefined : r.filePath;
 });
 ipcMain.handle("preguntar-guardar", async (_, nombre: string) => {

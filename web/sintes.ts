@@ -150,6 +150,7 @@ export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: Audio
   }
 
   /** Conecta una fuente con su nivel, que puede apagarse antes que la nota. */
+  const fuentes: AudioScheduledSourceNode[] = [];
   const poner = (fuente: AudioScheduledSourceNode, nivel: number, caida?: number, espera = 0) => {
     const n = ctx.createGain();
     n.gain.setValueAtTime(nivel, t);
@@ -157,6 +158,7 @@ export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: Audio
     fuente.connect(n).connect(entrada);
     fuente.start(t + espera);
     fuente.stop(acaba);
+    fuentes.push(fuente);
   };
   let voz = 0;
   const afinables: AudioParam[] = [], tonos: [Deslizador, number][] = [], frecuencias: AudioParam[] = [];
@@ -182,6 +184,7 @@ export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: Audio
     for (const f of frecuencias) cuanto.connect(f);
     m.start(t);
     m.stop(acaba);
+    fuentes.push(m);
   }
   if (r.ruido) {
     const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), suma = ctx.createGain();
@@ -197,6 +200,7 @@ export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: Audio
     n.connect(f).connect(suma).connect(entrada);
     n.start(t, Math.random());
     n.stop(acaba);
+    fuentes.push(n);
   }
   if (r.cuerda) {
     const c = ctx.createBufferSource();
@@ -215,8 +219,15 @@ export function sintetizar(ctx: BaseAudioContext, taller: Taller, destino: Audio
     for (const p of afinables) cuanto.connect(p);
     o.start(t);
     o.stop(acaba);
+    fuentes.push(o);
   }
   return {
+    soltar() {
+      const t2 = Math.max(ctx.currentTime, t + 0.02), fin = t2 + rel;
+      if (fin >= acaba) return;
+      salida.volumen(0, t2, rel);
+      for (const f of fuentes) f.stop(fin + 0.02);
+    },
     cambiar(cuando, a, segundos) {
       const t2 = Math.max(cuando, t);
       if (t2 >= acaba) return;

@@ -107,7 +107,8 @@ test("una nota cambia mientras suena", () => {
 });
 test("los cambios no hacen «clic»", () => {
   const normal = de("seno largo").aspereza;
-  for (const n of ["se calla", "aparece", "se arrepiente", "se va a la derecha", "se filtra"]) assert.ok(de(n).aspereza < normal * 2, `${n}: ${(de(n).aspereza / normal).toFixed(1)} veces más brusco`);
+  assert.ok(de("se suelta").volumen < de("seno largo").volumen * 0.7);
+  for (const n of ["se calla", "se suelta", "aparece", "se arrepiente", "se va a la derecha", "se filtra"]) assert.ok(de(n).aspereza < normal * 2, `${n}: ${(de(n).aspereza / normal).toFixed(1)} veces más brusco`);
 });
 test("cada efecto cambia mientras suena", () => {
   for (const n of Object.keys(EFECTOS_DISPONIBLES)) {

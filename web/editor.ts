@@ -1,4 +1,5 @@
 import { matematicas, tiempo } from "../src/biblioteca/comun.ts";
+import { crearMidi } from "../src/biblioteca/midi.ts";
 import { crearMusica, MotorMusical } from "../src/biblioteca/musica.ts";
 import { correrPruebas, crearPruebas, type Prueba } from "../src/biblioteca/pruebas.ts";
 import { cargar, ejecutarModulos, localizar, type Biblioteca } from "../src/ejecucion/ejecutor.ts";
@@ -10,6 +11,8 @@ import { formatear } from "../src/nucleo/formateador.ts";
 import { CLAVES, sinTildes } from "../src/nucleo/lexico.ts";
 import { Audio } from "./audio.ts";
 import { EJEMPLOS } from "./ejemplos.ts";
+import { Grabadora } from "./grabar.ts";
+import { PuertoWeb } from "./midi.ts";
 import { Vista } from "./vista.ts";
 import { borrar, guardados, guardar, nombreDe, problema } from "./sonidos.ts";
 
@@ -23,6 +26,8 @@ export interface Plataforma {
   /** Módulos de JavaScript, como "node:os". */
   cargarJs(nombre: string): Promise<unknown>;
   antesDeEjecutar?(): void;
+  /** Guarda una grabación donde diga el usuario; devuelve si lo ha hecho. */
+  guardarAudio(audio: Blob, nombre: string): Promise<boolean>;
   /** Un archivo soltado en la ventana; devuelve si se ha hecho cargo de él. */
   soltar?(archivo: File): boolean;
 }
@@ -123,11 +128,12 @@ const motor = new MotorMusical(audio, {
   alSonar: (s) => vista.sono(s),
   alFallar: (bucle, e, sigue) => mostrarFallo(e, programa!, bucle && `En «${bucle}»: `, sigue ? "Sigue sonando la versión anterior" : bucle ? "Este bucle se ha parado" : "Se ha parado la música"),
 });
+const puerto = new PuertoWeb(audio.ctx);
 let programa: Programa | undefined, suelto: Hilo | undefined;
 let pruebas: Prueba[] = [];
 const comunes: Record<string, Biblioteca> = {
   "ñ/pruebas": crearPruebas((x) => pruebas.push(x)),
-  "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/motor": crearMusica(() => motor) };
+  "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/motor": crearMusica(() => motor), "ñ/motor_midi": crearMidi(() => motor, puerto) };
 
 /** Un reloj aparte, porque el navegador frena los temporizadores de las pestañas ocultas. */
 function arrancarReloj(tic: () => void) {
@@ -159,6 +165,9 @@ async function ejecutar() {
     if (x === "js") continue;
     try { externos[x] = await plataforma.cargarJs(x.slice(3)); } catch (e) { mostrarError(`No se pudo cargar "${x}": ${(e as Error).message}`); return; }
   }
+  if (p.bibliotecas.includes("ñ/motor_midi")) {
+    try { await puerto.preparar(); } catch (e) { mostrarError(`No se puede usar MIDI: ${(e as Error).message}`); return; }
+  }
   plataforma.antesDeEjecutar?.();
 
   programa = p;
@@ -182,7 +191,32 @@ async function ejecutar() {
     await probar();
   } catch (e) { mostrarFallo(e, p); }
 }
-function parar() { suelto?.cancelar(); motor.parar(); audio.callar(); vista.callar(); }
+function parar() { suelto?.cancelar(); motor.parar(); audio.callar(); puerto.callar(); vista.callar(); }
+
+// ── Grabar ─────────────────────────────────────────────────────
+
+const grabadora = new Grabadora(audio.ctx, audio.analizador), marcador = $("tiempo"), botonGrabar = $("grabar");
+function pintarGrabacion() {
+  const si = grabadora.grabando, s = Math.floor(grabadora.segundos);
+  botonGrabar.setAttribute("aria-pressed", String(si));
+  botonGrabar.title = si ? "Terminar la grabación y guardarla" : "Grabar lo que suena";
+  marcador.textContent = si ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "";
+}
+botonGrabar.onclick = async () => {
+  if (grabadora.grabando) { grabadora.terminar(); pintarGrabacion(); return; }
+  try {
+    await audio.ctx.resume();
+    const { archivo } = await grabadora.empezar(), reloj = setInterval(pintarGrabacion, 250);
+    pintarGrabacion();
+    const b = await archivo;
+    clearInterval(reloj);
+    pintarGrabacion();
+    if (!b) { escribir("No se ha grabado nada, porque no ha sonado nada"); return; }
+    const d = new Date(), dos = (n: number) => String(n).padStart(2, "0");
+    const nombre = `Ñ ${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}.${dos(d.getMinutes())}.${dos(d.getSeconds())}.wav`;
+    if (await plataforma.guardarAudio(b, nombre)) escribir(`Grabación guardada: ${nombre}`);
+  } catch (e) { pintarGrabacion(); mostrarError(`No se ha podido grabar: ${(e as Error).message}`); }
+};
 
 $("tocar").onclick = ejecutar;
 $("parar").onclick = parar;
