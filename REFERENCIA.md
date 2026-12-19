@@ -1084,6 +1084,9 @@ Páginas escritas en Ñ. Se abren con `enie web programa.enie`; se explica en el
 | `volver_al_campo()` | Devuelve el cursor al último campo en que se escribió |
 | `estilos(selector, propiedades, pantalla = "")` | CSS: `estilos(".aviso", { color: "red", font_weight: 600 })` |
 | `ruta()` | Lo que va tras `#` en la dirección, para tener varias pantallas |
+| `cambiar_ruta(ruta)` | Va a otra, como si se pulsara un enlace |
+| `al_cambiar_ruta { ruta => … }` | Se ejecuta al momento y cada vez que cambia, para preparar lo que enseña cada pantalla. Sí puede esperar |
+| `confirmar(pregunta)` | Pregunta, y da `verdadero` si se acepta |
 | `guardar(nombre, valor)`, `guardado(nombre)` | Recuerda algo en ese navegador; si no está, `nulo` |
 | `pedir_archivos(tipos = "")` | Deja elegir archivos y espera: `pedir_archivos(".txt,image/*")`. Si se cancela, la lista está vacía |
 | `al_soltar { archivos => … }`, `soltando()` | Qué hacer con los archivos que se sueltan en la página, y si hay alguno encima |

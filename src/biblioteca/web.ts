@@ -243,6 +243,12 @@ función soltando(): Lógico
 función descargar(nombre: Texto, contenido: Texto)
 /* Lo que va tras «#» en la dirección: enlace("Ayuda", "#ayuda"). */
 función ruta(): Texto
+/* Va a otra ruta, como si se pulsara un enlace: el botón de volver regresa a la de antes. */
+función cambiar_ruta(nueva: Texto)
+/* Se ejecuta ahora y cada vez que cambia la ruta: aquí se prepara lo que enseña cada pantalla. */
+función al_cambiar_ruta(bloque: (Texto) => Nada)
+/* Pregunta algo y espera la respuesta: verdadero si se acepta. */
+función confirmar(pregunta: Texto): Lógico
 /* Guarda algo en este navegador. Con nulo, lo borra. */
 función guardar(nombre: Texto, valor: Cualquiera)
 función guardado(nombre: Texto): Cualquiera
@@ -283,6 +289,8 @@ función guardado(nombre: Texto): Cualquiera
       /** Lo que hace el programa cuando pasa algo. Puede esperar, y mientras tanto la página sigue viva. */
       const reaccionar = (b: unknown, ...valores: unknown[]) => { new Hilo($.llamar(b, ...valores), datos?.() ?? {}).iniciar().fin.catch(fallar); };
       let propia = false;
+      // Una dirección escrita a mano puede no estar bien: se da tal cual.
+      const ruta = () => { const r = location.hash.slice(1); try { return decodeURIComponent(r); } catch { return r; } };
       /** Dibuja los lienzos en cada imagen. Si uno falla, se deja hasta que la página cambie. */
       const fallidos = new WeakMap<HTMLCanvasElement, unknown>();
       const animar = () => {
@@ -450,7 +458,10 @@ función guardado(nombre: Texto): Cualquiera
         },
         soltando: () => encima,
         descargar: (nombre: string, contenido: string) => { descargar(nombre, new Blob([contenido], { type: "text/plain;charset=utf-8" })); return null; },
-        ruta: () => decodeURIComponent(location.hash.slice(1)),
+        ruta,
+        cambiar_ruta: (r: string) => { location.hash = encodeURI(r); return null; },
+        al_cambiar_ruta(b: unknown) { addEventListener("hashchange", () => reaccionar(b, ruta())); reaccionar(b, ruta()); return null; },
+        confirmar: (pregunta: string) => confirm(pregunta),
         guardar(nombre: string, valor: unknown) {
           try {
             if (valor == null) localStorage.removeItem(`enie:${nombre}`);

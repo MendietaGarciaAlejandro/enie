@@ -1,0 +1,118 @@
+// Para pasarlas: node src/cli.ts probar ejemplos/gestion/pruebas.enie
+usar "ñ/pruebas"
+usar "./modelo"
+usar "./datos"
+
+función nueva_base(): Conexión {
+    constante bd = abrir(":memoria:")
+    preparar(bd)
+    devolver bd
+}
+constante ANA = Cliente(nombre: "Ana Peña", nif: "12345678Z", dirección: "Calle Mayor, 1")
+
+función con_líneas(id_cliente: Número, líneas: Lista<Línea>): Factura {
+    devolver Factura(cliente: Cliente(id: id_cliente), líneas: líneas)
+}
+
+prueba "el IVA se calcula por tipos, sin perder céntimos" {
+    constante f = con_líneas(1, [
+        Línea("Pan", 3, 0.35, 4),
+        Línea("Queso", 1, 10.05, 10),
+        Línea("Vino", 2, 7.77),
+        Línea("Copas", 1, 0.1),
+    ])
+    comprobar(f.tramos().mapear(t => "{t.iva} {t.base} {t.cuota()}") == ["21 15.64 3.28", "10 10.05 1.01", "4 1.05 0.04"])
+    comprobar(f.base() == 26.74)
+    comprobar(f.total() == 31.07)
+    // Línea a línea saldría 0.03: 0.0105 son 0.01 cada vez.
+    constante tres = con_líneas(1, [Línea("a", 1, 0.07), Línea("b", 1, 0.07), Línea("c", 1, 0.07)])
+    comprobar(tres.cuota() == 0.04)
+}
+
+prueba "las cantidades se escriben y se leen como aquí" {
+    comprobar(euros(1234567.5) == "1.234.567,50 €")
+    comprobar(euros(-999.999) == "-1.000,00 €")
+    comprobar(euros(0) == "0,00 €")
+    constante leídas = ["12", "12,5", "12.50", "1.234,56", " 3 € ", "1.234", "doce", "", "1,2,3", "-5", ","].mapear(leer_cantidad)
+    comprobar(leídas == [Decimal(12), Decimal("12.5"), Decimal("12.5"), Decimal("1234.56"), Decimal(3), nulo, nulo, nulo, nulo, nulo, nulo])
+}
+
+prueba "reconoce los NIF" {
+    para n en ["12345678Z", "X1234567L", "Y1234567X", "B12345674", "A58818501", "Q2826000H"] { comprobar(nif_válido(n), n) }
+    para n en ["12345678A", "X1234567A", "B12345675", "1234", "", "ABCDEFGHI", "12345678z"] { comprobar(no nif_válido(n), n) }
+}
+
+prueba "los clientes se guardan, se cambian y se borran" {
+    constante bd = nueva_base()
+    constante id = guardar_cliente(bd, ANA)
+    guardar_cliente(bd, Cliente(nombre: "álvaro; DROP TABLE clientes"))
+    guardar_cliente(bd, Cliente(id, "Ana Peña Ruiz", ANA.nif))
+    comprobar(clientes(bd).mapear(c => c.nombre).contiene("Ana Peña Ruiz"))
+    comprobar(clientes(bd).longitud() == 2)
+    comprobar_error("Falta el nombre") { guardar_cliente(bd, Cliente(nombre: "  ")) }
+    comprobar_error("no es correcto") { guardar_cliente(bd, Cliente(nombre: "Luis", nif: "12345678A")) }
+    comprobar_error("ya no existe") { guardar_cliente(bd, Cliente(id: 99, nombre: "Nadie")) }
+    borrar_cliente(bd, id)
+    comprobar(clientes(bd).longitud() == 1)
+}
+
+prueba "un borrador se guarda entero y se puede cambiar" {
+    constante bd = nueva_base()
+    constante ana = guardar_cliente(bd, ANA)
+    constante id = guardar_factura(bd, con_líneas(ana, [Línea("Horas", 2.5, 40), Línea("Libro", 1, 12.35, 4)]))
+    constante f = buscar_factura(bd, id)
+    comprobar(f.líneas == [Línea("Horas", 2.5, 40), Línea("Libro", 1, 12.35, 4)])
+    comprobar(f.número == nulo y f.cliente.nombre == "Ana Peña")
+    guardar_factura(bd, Factura(id: id, cliente: f.cliente, líneas: [Línea("Una", 1, 1)], plazo: 15))
+    comprobar(buscar_factura(bd, id).líneas.longitud() == 1)
+    comprobar(buscar_factura(bd, id).plazo == 15)
+    comprobar_error("sin concepto") { guardar_factura(bd, con_líneas(ana, [Línea(" ", 1, 1)])) }
+    comprobar_error("mayor que cero") { guardar_factura(bd, con_líneas(ana, [Línea("Nada", 0, 1)])) }
+    comprobar_error("No existe el IVA") { guardar_factura(bd, con_líneas(ana, [Línea("Raro", 1, 1, 7)])) }
+    comprobar_error("tiene facturas") { borrar_cliente(bd, ana) }
+    borrar_factura(bd, id)
+    comprobar(facturas(bd).está_vacía())
+}
+
+prueba "al emitir, los números van seguidos y la factura ya no cambia" {
+    constante bd = nueva_base()
+    constante ana = guardar_cliente(bd, ANA)
+    constante ids = (1..4).mapear(i => guardar_factura(bd, con_líneas(ana, [Línea("Trabajo {i}", 1, 100)])))
+    emitir(bd, ids[2], fecha(2026, 12, 30))
+    emitir(bd, ids[0], fecha(2026, 12, 31))
+    emitir(bd, ids[1], fecha(2027, 1, 2))
+    comprobar([ids[2], ids[0], ids[1], ids[3]].mapear(i => buscar_factura(bd, i).número) == ["2026-0001", "2026-0002", "2027-0001", nulo])
+    comprobar(facturas(bd).mapear(f => f.id) == [ids[3], ids[1], ids[0], ids[2]])
+    comprobar_error("fecha posterior") { emitir(bd, ids[3], fecha(2026, 12, 31)) }
+
+    constante f = buscar_factura(bd, ids[2])
+    comprobar_error("ya está emitida") { guardar_factura(bd, f) }
+    comprobar_error("ya está emitida") { borrar_factura(bd, f.id) }
+    comprobar_error("ya está emitida") { emitir(bd, f.id, fecha(2027, 2, 1)) }
+    guardar_cliente(bd, Cliente(ana, "Ana se ha mudado", ANA.nif, "Otra calle, 2"))
+    comprobar(buscar_factura(bd, f.id).cliente.dirección == "Calle Mayor, 1")
+    comprobar(buscar_factura(bd, ids[3]).cliente.dirección == "Otra calle, 2")
+}
+
+prueba "no se emite lo que está a medias" {
+    constante bd = nueva_base()
+    constante ana = guardar_cliente(bd, ANA)
+    constante luis = guardar_cliente(bd, Cliente(nombre: "Luis"))
+    constante vacía = guardar_factura(bd, con_líneas(ana, []))
+    constante sin_nif = guardar_factura(bd, con_líneas(luis, [Línea("Algo", 1, 1)]))
+    comprobar_error("ninguna línea") { emitir(bd, vacía, hoy()) }
+    comprobar_error("Falta el NIF de Luis") { emitir(bd, sin_nif, hoy()) }
+}
+
+prueba "cobrar y vencer" {
+    constante bd = nueva_base()
+    constante id = guardar_factura(bd, con_líneas(guardar_cliente(bd, ANA), [Línea("Trabajo", 1, 100)]))
+    comprobar_error("Primero hay que emitirla") { cobrar(bd, id) }
+    emitir(bd, id, fecha(2026, 1, 31))
+    constante f = buscar_factura(bd, id)
+    comprobar(f.vence() == fecha(2026, 3, 2))
+    comprobar(no f.está_vencida(fecha(2026, 3, 2)) y f.está_vencida(fecha(2026, 3, 3)))
+    cobrar(bd, id)
+    comprobar(no buscar_factura(bd, id).está_vencida(fecha(2027, 1, 1)))
+    comprobar_error("Ya estaba cobrada") { cobrar(bd, id) }
+}

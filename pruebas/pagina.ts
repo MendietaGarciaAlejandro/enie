@@ -226,6 +226,55 @@ test("una página y su servidor, en Ñ los dos", { timeout: 60_000 }, async () =
   await s.fin;
 });
 
+test("el programa de gestión: clientes, borradores, emitir y cobrar", { timeout: 60_000 }, async () => {
+  cpSync(join(raiz, "ejemplos/gestion"), join(dir, "gestion"), { recursive: true });
+  const programa = join(dir, "gestion/servidor.enie");
+  writeFileSync(programa, readFileSync(programa, "utf8").replace("escuchar(8080)", "escuchar(0)"));
+  const s = enie("gestion/servidor.enie");
+  for (const t = Date.now(); !/http:\/\/localhost:\d+/.test(s.salida());) { if (Date.now() - t > 20_000) throw new Error(s.salida()); await new Promise((r) => setTimeout(r, 10)); }
+  const url = /http:\/\/localhost:\d+/.exec(s.salida())![0], este = new Date().getFullYear();
+  await ir(url);
+  const r = await ev(`
+    const r = {}, ve = (t) => hasta(() => document.body.innerText.includes(t), "que se vea «" + t + "»"), filas = () => $$("tbody tr").map((f) => [...f.cells].map((c) => c.innerText.trim()).join("|"));
+    const abre = async (t) => { const e = $$("a").find((a) => a.textContent === t); e.click(); await new Promise((r) => setTimeout(r, 50)); }, aviso = () => document.querySelector("[role=alert]")?.textContent;
+    const enLinea = (i, t, v) => { const c = [...$$(".línea")[i].querySelectorAll("label")].find((l) => l.querySelector("span").textContent === t).querySelector("input, select"); if (c.options) { c.value = [...c.options].find((o) => o.textContent === v).value; c.dispatchEvent(new Event("change", { bubbles: true })); } else { c.value = v; c.dispatchEvent(new Event("input", { bubbles: true })); } };
+    window.preguntas = []; window.confirm = (t) => { preguntas.push(t); return acepta; }; let acepta = false;
+    await ve("Empieza por añadir un cliente");
+    await abre("Nueva factura"); await ve("hace falta un cliente"); await abre("Añadir un cliente"); await ve("Nuevo cliente");
+    boton("Guardar").click(); await hasta(aviso, "que avise"); r.sinNombre = aviso();
+    escribir("Nombre", "Ana <b>Peña</b>"); escribir("NIF", "12345678-a"); await ya(); boton("Guardar").click(); await hasta(() => aviso()?.includes("NIF"), "que mire el NIF"); r.nif = aviso();
+    escribir("NIF", "12345678-z"); await ya(); boton("Guardar").click(); await hasta(() => filas().length === 1, "que lo guarde"); r.clientes = filas();
+    // Una factura con dos tipos de IVA. El total se ve mientras se escribe.
+    await abre("Facturas"); await abre("Nueva factura"); await hasta(() => $$(".línea").length === 1, "la primera línea");
+    enLinea(0, "Concepto", "Horas"); enLinea(0, "Cantidad", "2,5"); enLinea(0, "Precio", "40"); await ya(); r.mientras = [campo("Cliente").selectedOptions[0].textContent, document.getElementById("total").textContent];
+    boton("Añadir línea").click(); await hasta(() => $$(".línea").length === 2, "otra línea");
+    enLinea(1, "Concepto", "Libro"); enLinea(1, "Precio", "1.234"); await ya(); boton("Guardar").click(); await hasta(aviso, "que no lo entienda"); r.precio = aviso();
+    enLinea(1, "Precio", "12,35"); enLinea(1, "IVA (%)", "4"); await ya(); r.total = document.getElementById("total").textContent;
+    // Sin dirección no se emite, y lo escrito sigue ahí.
+    boton("Emitir").click(); await hasta(() => aviso()?.includes("dirección"), "que falte la dirección"); r.direccion = aviso(); r.sigue = $$(".línea").length;
+    boton("Guardar").click(); await hasta(() => filas().length === 1 && location.hash === "#facturas", "que vuelva a la lista"); r.borrador = filas();
+    await abre("Clientes"); await abre("Ana <b>Peña</b>"); await hasta(() => $$("label").length, "el cliente"); escribir("Dirección", "Calle Mayor, 1"); await ya(); boton("Guardar").click(); await hasta(() => location.hash === "#clientes", "que lo guarde");
+    await abre("Facturas"); await abre("Borrador"); await hasta(() => $$(".línea").length === 2, "que abra el borrador");
+    boton("Emitir").click(); await new Promise((r) => setTimeout(r, 100)); r.cancelada = [preguntas[0], $$(".línea").length];
+    acepta = true; boton("Emitir").click(); await ve("Factura ${este}-0001"); await ve("Pendiente"); r.lineas = filas(); r.botones = $$("button").map((b) => b.textContent);
+    boton("Marcar como cobrada").click(); await ve("Cobrada"); await hasta(() => !$$("button").length, "que no quede nada que hacer");
+    history.back(); await hasta(() => location.hash === "#facturas", "que el botón de volver funcione"); await ya(); r.lista = filas()[0].split("|").filter((x) => !/^\\d\\d\\//.test(x));
+    return r;`);
+  assert.deepEqual(r, {
+    sinNombre: "Falta el nombre", nif: "El NIF «12345678A» no es correcto", clientes: ["Ana <b>Peña</b>|12345678Z||0,00 €"],
+    mientras: ["Ana <b>Peña</b>", "121,00 €"], precio: "No se entiende el precio «1.234»", total: "133,84 €", direccion: "Falta la dirección de Ana <b>Peña</b>", sigue: 2,
+    borrador: ["Borrador|Ana <b>Peña</b>|||133,84 €|Borrador"], cancelada: ["¿Emitir la factura de Ana <b>Peña</b> por 133,84 €? Después no se puede cambiar.", 2],
+    lineas: ["Horas|2,50|40,00 €|21 %|100,00 €", "Libro|1|12,35 €|4 %|12,35 €"], botones: ["Marcar como cobrada"], lista: [`${este}-0001`, "Ana <b>Peña</b>", "133,84 €", "Cobrada"],
+  });
+  // Al volver a abrirla, en su dirección, está todo. Y el servidor no deja lo que la página no ofrece.
+  await ir(`${url}/?otra#factura/1`);
+  assert.match(await ev(`await hasta(() => document.body.innerText.includes("Cobrada"), "que se abra en la factura"); return document.querySelector("h1").textContent;`), /-0001$/);
+  const borrar = await fetch(`${url}/facturas/1`, { method: "DELETE" });
+  assert.deepEqual([borrar.status, await borrar.json()], [400, { error: `La factura ${este}-0001 ya está emitida, y no se puede cambiar` }]);
+  s.p.kill("SIGKILL");
+  await s.fin;
+});
+
 test("una página suena: los bucles a su tiempo, los botones al momento y los pasos con lo que se oye", { timeout: 60_000 }, async () => {
   cpSync(join(raiz, "ejemplos/caja_de_ritmos.enie"), join(dir, "caja_de_ritmos.enie"));
   const s = await servir("caja_de_ritmos.enie");

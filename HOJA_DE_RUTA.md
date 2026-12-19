@@ -109,7 +109,9 @@ De los dos proyectos se toman ideas, no código.
   - [x] Tus sonidos y grabar
   - [x] La app de escritorio, que ya usa la interfaz nueva
   - [x] La web, que sustituye a la anterior
-- [ ] Un pequeño programa de gestión de ejemplo: clientes, facturas y PDF
+- [ ] Un pequeño programa de gestión de ejemplo
+  - [x] Clientes, borradores, facturas con IVA, cobros y vencimientos
+  - [ ] Los datos de quien factura, y la factura en PDF
 
 **Hecho cuando** la interfaz de Ñ en vivo está escrita en Ñ. Ese era el objetivo original del proyecto, y está cumplido.
 
@@ -118,7 +120,7 @@ De los dos proyectos se toman ideas, no código.
 ### Publicación
 - [x] Pruebas automáticas en GitHub con cada cambio, en Windows, Mac y Linux
 - [x] Pruebas de la app de escritorio dentro del proyecto
-- [ ] Crear allí las apps de los tres sistemas y publicarlas en *Releases*
+- [x] Crear allí las apps de los tres sistemas y publicarlas en *Releases*
 - [x] Licencia: GNU AGPL 3.0, con una excepción para los programas hechos con Ñ
 
 ### Android

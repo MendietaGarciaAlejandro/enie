@@ -1,5 +1,10 @@
 # Cambios
 
+## Sin publicar
+
+- Un programa de gestión de ejemplo, con clientes y facturas.
+- En las páginas, `al_cambiar_ruta`, `cambiar_ruta` y `confirmar`, para programas con varias pantallas.
+
 ## 0.1.0
 
 Primera versión de Ñ, un lenguaje de programación de propósito general con sintaxis en español, y de Ñ en vivo, la app para hacer música en directo con él.

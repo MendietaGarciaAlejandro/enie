@@ -1,0 +1,154 @@
+// De qué trata el programa: clientes, facturas y sus cuentas. Lo usan el servidor y la página.
+exportar usar "ñ/fechas"
+
+exportar constante TIPOS_DE_IVA: Lista<Decimal> = [21, 10, 4, 0]
+
+exportar estructura Cliente {
+    id: Número = 0
+    nombre: Texto = ""
+    nif: Texto = ""
+    dirección: Texto = ""
+    correo: Texto = ""
+
+    función a_texto(): Texto { devolver este.nombre }
+
+    // Lo que está mal, o nulo si se puede guardar.
+    función problema(): Texto? {
+        si este.nombre.recortar() == "" { devolver "Falta el nombre" }
+        si este.nif != "" y no nif_válido(este.nif) { devolver "El NIF «{este.nif}» no es correcto" }
+        si este.correo != "" y no este.correo.contiene("@") { devolver "El correo «{este.correo}» no es correcto" }
+        devolver nulo
+    }
+}
+
+exportar estructura Línea {
+    concepto: Texto
+    cantidad: Decimal
+    precio: Decimal
+    iva: Decimal = 21
+
+    función importe(): Decimal { devolver (este.cantidad * este.precio).redondear(2) }
+}
+
+// Lo que suman las líneas con el mismo IVA.
+exportar estructura Tramo {
+    iva: Decimal
+    base: Decimal
+
+    función cuota(): Decimal { devolver (este.base * este.iva / 100).redondear(2) }
+}
+
+exportar enumeración Estado { Borrador, Emitida, Cobrada }
+
+exportar estructura Factura {
+    id: Número = 0
+    cliente: Cliente
+    líneas: Lista<Línea>
+    plazo: Número = 30
+    estado: Estado = Estado.Borrador
+    // Un borrador no tiene ni número ni fecha: se le dan al emitirla.
+    número: Texto? = nulo
+    fecha: Fecha? = nulo
+
+    // El IVA se calcula sobre lo que suman las líneas de cada tipo, y no línea a línea: así no se acumulan los redondeos.
+    función tramos(): Lista<Tramo> {
+        variable r: Lista<Tramo> = []
+        para t en TIPOS_DE_IVA {
+            constante suyas = este.líneas.filtrar(l => l.iva == t)
+            si no suyas.está_vacía() { r.agregar(Tramo(t, suyas.mapear(l => l.importe()).sumar())) }
+        }
+        devolver r
+    }
+    función base(): Decimal { devolver este.líneas.mapear(l => l.importe()).sumar() }
+    función cuota(): Decimal { devolver este.tramos().mapear(t => t.cuota()).sumar() }
+    función total(): Decimal { devolver este.base() + este.cuota() }
+
+    función vence(): Fecha? {
+        constante f = este.fecha
+        devolver si f == nulo entonces nulo sino f + este.plazo
+    }
+    función está_vencida(día: Fecha): Lógico {
+        constante v = este.vence()
+        devolver este.estado == Estado.Emitida y v != nulo y v < día
+    }
+
+    función problema(): Texto? {
+        si este.plazo < 0 o no este.plazo.es_entero() { devolver "El plazo tiene que ser un número de días" }
+        para l en este.líneas {
+            si l.concepto.recortar() == "" { devolver "Hay una línea sin concepto" }
+            si l.cantidad <= 0 { devolver "La cantidad de «{l.concepto}» tiene que ser mayor que cero" }
+            si l.precio < 0 { devolver "El precio de «{l.concepto}» no puede ser negativo" }
+            si no TIPOS_DE_IVA.contiene(l.iva) { devolver "No existe el IVA del {l.iva} %" }
+        }
+        devolver nulo
+    }
+    // Para emitirla hace falta más que para guardarla: después ya no se puede cambiar.
+    función problema_al_emitir(): Texto? {
+        si este.líneas.está_vacía() { devolver "La factura no tiene ninguna línea" }
+        si este.cliente.nif == "" { devolver "Falta el NIF de {este.cliente.nombre}" }
+        si este.cliente.dirección == "" { devolver "Falta la dirección de {este.cliente.nombre}" }
+        devolver este.problema()
+    }
+}
+
+// ── Escribir y leer cantidades como aquí: 1.234,50 ──
+
+exportar función con_comas(n: Decimal, decimales: Número = 2): Texto {
+    constante [enteros, ...resto] = n.absoluto().fijo(decimales).dividir(".")
+    variable quedan = enteros
+    variable grupos: Lista<Texto> = []
+    mientras quedan.longitud() > 3 {
+        grupos.insertar(0, quedan.parte(-3))
+        quedan = quedan.parte(0, quedan.longitud() - 3)
+    }
+    grupos.insertar(0, quedan)
+    devolver (si n < 0 entonces "-" sino "") + ([grupos.unir(".")] + resto).unir(",")
+}
+// Una cantidad de cosas: 3, pero 2,50.
+exportar función sin_ceros(n: Decimal): Texto { devolver con_comas(n).reemplazar(",00", "") }
+exportar función euros(n: Decimal): Texto { devolver "{con_comas(n)} €" }
+
+// Nulo si no se entiende. «1.234» no vale: podría ser mil y pico o uno con decimales.
+exportar función leer_cantidad(texto: Texto): Decimal? {
+    constante t = texto.reemplazar(" ", "").reemplazar("€", "")
+    constante limpio = si t.contiene(",") entonces t.reemplazar(".", "").reemplazar(",", ".") sino t
+    constante ps = limpio.dividir(".")
+    si ps.longitud() > 2 o ps.alguno(p => p == "" o no son_cifras(p)) { devolver nulo }
+    si ps.longitud() == 2 y ps[1].longitud() > 2 { devolver nulo }
+    devolver Decimal(limpio)
+}
+función son_cifras(t: Texto): Lógico {
+    para c en t { si no "0123456789".contiene(c) { devolver falso } }
+    devolver verdadero
+}
+
+// ── NIF de personas (DNI y NIE) y de empresas ──
+
+exportar función nif_válido(nif: Texto): Lógico {
+    si nif.longitud() != 9 { devolver falso }
+    constante primera = nif[0]
+    constante última = nif[8]
+    constante medio = nif.parte(1, 8)
+    si no son_cifras(medio) { devolver falso }
+    si son_cifras(primera) { devolver última == letra_de_dni(Número(primera + medio)) }
+    si "XYZ".contiene(primera) { devolver última == letra_de_dni(Número("{"XYZ".posición(primera)}{medio}")) }
+    si no "ABCDEFGHJNPQRSUVW".contiene(primera) { devolver falso }
+    // Empresas: las cifras en posición impar se doblan, y se suman las cifras de lo que salga.
+    variable suma = 0
+    para i en 0..6 {
+        constante c = Número(medio[i])
+        constante v = si i % 2 == 0 entonces c * 2 sino c
+        suma += si v > 9 entonces v - 9 sino v
+    }
+    constante control = (10 - suma % 10) % 10
+    devolver última == "{control}" o última == "JABCDEFGHI"[control]
+}
+función letra_de_dni(n: Número): Texto { devolver "TRWAGMYFPDXBNJZSQVHLCKE"[n % 23] }
+
+// Lo que el servidor manda a la página después de cada cambio. «id» es lo que se acaba de guardar.
+exportar estructura Datos {
+    clientes: Lista<Cliente>
+    facturas: Lista<Factura>
+    hoy: Fecha
+    id: Número = 0
+}

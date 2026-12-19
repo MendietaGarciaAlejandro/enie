@@ -1,0 +1,55 @@
+// Un programa de gestión: clientes y facturas con IVA.
+// Para probarlo: node src/cli.ts ejemplos/gestion/servidor.enie
+// Es un ejemplo: no cumple lo que la ley pide a los programas de facturación, y no pregunta quién eres.
+usar "ñ/servidor"
+usar "./modelo"
+usar "./datos"
+
+constante bd = abrir("gestion.db")
+preparar(bd)
+
+// Hace un cambio y contesta con todo como ha quedado, o con el motivo de no hacerlo.
+función cambiar(bloque: () => Número): Cualquiera {
+    intentar {
+        constante id = bloque()
+        devolver todo(id)
+    } capturar e {
+        mostrar("No se ha hecho:", e.mensaje)
+        devolver rechazar(400, e.mensaje)
+    }
+}
+función todo(id: Número = 0): Datos { devolver Datos(clientes(bd), facturas(bd), hoy(), id) }
+función número(p: Petición): Número { devolver Número(p.parte("id")) }
+
+atender("GET /datos") { _ => devolver todo() }
+
+atender("POST /clientes") { p => devolver cambiar { devolver guardar_cliente(bd, p.datos()) } }
+atender("DELETE /clientes/:id") { p =>
+    devolver cambiar {
+        borrar_cliente(bd, número(p))
+        devolver 0
+    }
+}
+
+atender("POST /facturas") { p => devolver cambiar { devolver guardar_factura(bd, p.datos()) } }
+atender("DELETE /facturas/:id") { p =>
+    devolver cambiar {
+        borrar_factura(bd, número(p))
+        devolver 0
+    }
+}
+atender("POST /facturas/:id/emitir") { p =>
+    devolver cambiar {
+        emitir(bd, número(p), hoy())
+        devolver número(p)
+    }
+}
+atender("POST /facturas/:id/cobrar") { p =>
+    devolver cambiar {
+        cobrar(bd, número(p))
+        devolver número(p)
+    }
+}
+
+servir_página("/", "pagina.enie")
+escuchar(8080)

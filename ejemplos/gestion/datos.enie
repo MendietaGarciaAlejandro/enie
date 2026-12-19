@@ -1,0 +1,153 @@
+// Guardar y leer clientes y facturas. Lo que no se puede hacer se explica con «lanzar».
+exportar usar "ñ/datos"
+usar "./modelo"
+
+exportar función preparar(bd: Conexión) {
+    bd.ejecutar("CREATE TABLE IF NOT EXISTS clientes (id INTEGER PRIMARY KEY, nombre TEXT, nif TEXT, dirección TEXT, correo TEXT)")
+    // Al emitirla se copian los datos del cliente: si luego se muda, la factura no cambia.
+    bd.ejecutar("CREATE TABLE IF NOT EXISTS facturas (id INTEGER PRIMARY KEY, cliente INTEGER REFERENCES clientes, plazo INTEGER, estado TEXT, año INTEGER, orden INTEGER, fecha TEXT, nombre TEXT, nif TEXT, dirección TEXT, correo TEXT, UNIQUE (año, orden))")
+    bd.ejecutar("CREATE TABLE IF NOT EXISTS líneas (factura INTEGER REFERENCES facturas, posición INTEGER, concepto TEXT, cantidad TEXT, precio TEXT, iva TEXT)")
+    bd.ejecutar("CREATE INDEX IF NOT EXISTS líneas_de ON líneas (factura)")
+}
+
+// ── Clientes ──
+
+exportar función clientes(bd: Conexión): Lista<Cliente> {
+    constante todos: Lista<Cliente> = bd.consultar("SELECT * FROM clientes")
+    devolver todos.ordenada(c => c.nombre.minúsculas())
+}
+función buscar_cliente(bd: Conexión, id: Número): Cliente {
+    constante encontrados: Lista<Cliente> = bd.consultar("SELECT * FROM clientes WHERE id = {id}")
+    constante c = encontrados.primero()
+    si c == nulo { lanzar "Ese cliente ya no existe" }
+    devolver c
+}
+
+// Si no tiene id, es nuevo. Devuelve su id.
+exportar función guardar_cliente(bd: Conexión, c: Cliente): Número {
+    constante mal = c.problema()
+    si mal != nulo { lanzar mal }
+    si c.id == 0 {
+        devolver bd.consultar("INSERT INTO clientes (nombre, nif, dirección, correo) VALUES ({c.nombre.recortar()}, {c.nif}, {c.dirección.recortar()}, {c.correo}) RETURNING id")[0].id
+    }
+    buscar_cliente(bd, c.id)
+    bd.ejecutar("UPDATE clientes SET nombre = {c.nombre.recortar()}, nif = {c.nif}, dirección = {c.dirección.recortar()}, correo = {c.correo} WHERE id = {c.id}")
+    devolver c.id
+}
+exportar función borrar_cliente(bd: Conexión, id: Número) {
+    constante c = buscar_cliente(bd, id)
+    constante suyas = bd.consultar("SELECT id FROM facturas WHERE cliente = {id}").longitud()
+    si suyas > 0 { lanzar "No se puede borrar a {c.nombre}, porque tiene facturas" }
+    bd.ejecutar("DELETE FROM clientes WHERE id = {id}")
+}
+
+// ── Facturas ──
+
+estructura Fila {
+    id: Número
+    cliente: Número
+    plazo: Número
+    estado: Estado
+    año: Número?
+    orden: Número?
+    fecha: Fecha?
+    nombre: Texto
+    nif: Texto
+    dirección: Texto
+    correo: Texto
+}
+estructura FilaDeLínea {
+    factura: Número
+    concepto: Texto
+    cantidad: Decimal
+    precio: Decimal
+    iva: Decimal
+}
+
+// 2026-0012
+función escribir_número(año: Número, orden: Número): Texto {
+    constante o = "{orden}"
+    devolver "{año}-{"0".repetido(si o.longitud() < 4 entonces 4 - o.longitud() sino 0)}{o}"
+}
+
+// Primero los borradores y después las últimas emitidas.
+exportar función facturas(bd: Conexión): Lista<Factura> {
+    constante filas: Lista<Fila> = bd.consultar("SELECT f.id, f.cliente, f.plazo, f.estado, f.año, f.orden, f.fecha, COALESCE(f.nombre, c.nombre) AS nombre, COALESCE(f.nif, c.nif) AS nif, COALESCE(f.dirección, c.dirección) AS dirección, COALESCE(f.correo, c.correo) AS correo FROM facturas f JOIN clientes c ON c.id = f.cliente ORDER BY f.año IS NOT NULL, f.año DESC, f.orden DESC, f.id DESC")
+    constante todas: Lista<FilaDeLínea> = bd.consultar("SELECT factura, concepto, cantidad, precio, iva FROM líneas ORDER BY factura, posición")
+    constante por_factura: Mapa<Lista<Línea>> = {}
+    para l en todas {
+        constante clave = "{l.factura}"
+        si no por_factura.tiene(clave) { por_factura[clave] = [] }
+        por_factura[clave].agregar(Línea(l.concepto, l.cantidad, l.precio, l.iva))
+    }
+    devolver filas.mapear(f => {
+        constante (año, orden) = (f.año, f.orden)
+        devolver Factura(
+            id: f.id,
+            cliente: Cliente(f.cliente, f.nombre, f.nif, f.dirección, f.correo),
+            líneas: por_factura.obtener("{f.id}") ?? [],
+            plazo: f.plazo,
+            estado: f.estado,
+            número: si año != nulo y orden != nulo entonces escribir_número(año, orden) sino nulo,
+            fecha: f.fecha,
+        )
+    })
+}
+exportar función buscar_factura(bd: Conexión, id: Número): Factura {
+    constante f = facturas(bd).buscar(f => f.id == id)
+    si f == nulo { lanzar "Esa factura ya no existe" }
+    devolver f
+}
+función buscar_borrador(bd: Conexión, id: Número): Factura {
+    constante f = buscar_factura(bd, id)
+    si f.estado != Estado.Borrador { lanzar "La factura {f.número} ya está emitida, y no se puede cambiar" }
+    devolver f
+}
+
+// Si no tiene id, es nueva. De lo que llega solo se usa lo que puede tener un borrador.
+exportar función guardar_factura(bd: Conexión, f: Factura): Número {
+    constante mal = f.problema()
+    si mal != nulo { lanzar mal }
+    buscar_cliente(bd, f.cliente.id)
+    variable id = f.id
+    bd.transacción {
+        si id == 0 {
+            id = bd.consultar("INSERT INTO facturas (cliente, plazo, estado) VALUES ({f.cliente.id}, {f.plazo}, {Estado.Borrador}) RETURNING id")[0].id
+        } sino {
+            buscar_borrador(bd, id)
+            bd.ejecutar("UPDATE facturas SET cliente = {f.cliente.id}, plazo = {f.plazo} WHERE id = {id}")
+            bd.ejecutar("DELETE FROM líneas WHERE factura = {id}")
+        }
+        para (i, l) en (0..<f.líneas.longitud()).mapear(i => (i, f.líneas[i])) {
+            bd.ejecutar("INSERT INTO líneas VALUES ({id}, {i}, {l.concepto.recortar()}, {l.cantidad}, {l.precio}, {l.iva})")
+        }
+    }
+    devolver id
+}
+exportar función borrar_factura(bd: Conexión, id: Número) {
+    buscar_borrador(bd, id)
+    bd.transacción {
+        bd.ejecutar("DELETE FROM líneas WHERE factura = {id}")
+        bd.ejecutar("DELETE FROM facturas WHERE id = {id}")
+    }
+}
+
+// Le da la fecha y el número siguiente de ese año, sin huecos. Desde ahí ya no se puede cambiar ni borrar.
+exportar función emitir(bd: Conexión, id: Número, día: Fecha) {
+    constante f = buscar_borrador(bd, id)
+    constante mal = f.problema_al_emitir()
+    si mal != nulo { lanzar mal }
+    bd.transacción {
+        constante última: Texto? = bd.consultar("SELECT MAX(fecha) AS fecha FROM facturas")[0].fecha
+        si última != nulo y Fecha.desde(última) > día { lanzar "Ya hay una factura con fecha posterior: {última}" }
+        constante año = día.año()
+        constante orden: Número = bd.consultar("SELECT COALESCE(MAX(orden), 0) + 1 AS orden FROM facturas WHERE año = {año}")[0].orden
+        constante c = f.cliente
+        bd.ejecutar("UPDATE facturas SET estado = {Estado.Emitida}, año = {año}, orden = {orden}, fecha = {día}, nombre = {c.nombre}, nif = {c.nif}, dirección = {c.dirección}, correo = {c.correo} WHERE id = {id}")
+    }
+}
+exportar función cobrar(bd: Conexión, id: Número) {
+    constante f = buscar_factura(bd, id)
+    si f.estado != Estado.Emitida { lanzar si f.estado == Estado.Cobrada entonces "Ya estaba cobrada" sino "Primero hay que emitirla" }
+    bd.ejecutar("UPDATE facturas SET estado = {Estado.Cobrada} WHERE id = {id}")
+}
