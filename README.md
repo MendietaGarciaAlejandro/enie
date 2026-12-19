@@ -13,6 +13,8 @@ en_vivo "batería" {
 }
 ```
 
+Lo hecho y lo que viene está en la [hoja de ruta](HOJA_DE_RUTA.md).
+
 ## Empezar
 
 Necesitas Node 24 o posterior.
