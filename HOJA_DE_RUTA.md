@@ -39,48 +39,59 @@ Está hecho o configurado, pero nadie lo ha probado todavía:
 - [ ] Crear y probar el `.AppImage` en Linux
 - [ ] Usar PostgreSQL o MySQL con sus librerías de npm
 
-## Fase 1: una base fiable
+## Fase 1: el lenguaje
 
-- [x] Pruebas automáticas en GitHub con cada cambio, en Windows, Mac y Linux
-- [ ] Crear allí las apps de los tres sistemas y publicarlas en *Releases*
-- [x] Pruebas de la app de escritorio dentro del proyecto
-- [ ] Elegir una licencia antes de hacer público el repositorio
+Es la prioridad actual. Las bibliotecas se apoyan en él, así que va primero.
 
-**Hecho cuando** cada versión se publica sola, probada en los tres sistemas.
-
-## Fase 2: Android
-
-- [ ] Llevar la versión web a Android con Capacitor
-- [ ] Adaptar el editor al teclado táctil, con accesos a `{ }`, `" "` y `( )`
-- [ ] Medir el retraso del sonido en móviles reales
-- [ ] Abrir, guardar y compartir archivos `.enie`
-
-**Hecho cuando** se puede escribir y tocar una canción entera desde el móvil.
-
-## Fase 3: un instrumento para tocar en directo
-
-- [ ] Entrada y salida MIDI
-- [ ] Grabar lo que suena en un archivo de audio
-- [ ] Ajustar un sonido al tempo sin cambiar su tono
-- [ ] Controlar el ataque, la caída y el filtro de cada sintetizador
-- [ ] Autocompletado y ayuda dentro del editor
-- [ ] Un tutorial musical que enseñe Ñ desde cero
-
-**Hecho cuando** alguien que no conoce Ñ completa el tutorial y toca su propia pieza.
-
-## Fase 4: completar el lenguaje
-
-- [ ] Enumeraciones y una instrucción para elegir entre varios casos
+### Tipos
+- [ ] Enumeraciones con datos y `según` para elegir entre casos
 - [ ] Interfaces: lo que comparten varias estructuras
 - [ ] Genéricos también en las estructuras
+
+### Expresividad
+- [ ] Añadir métodos a tipos que ya existen, para encadenar: `patrón.rápido(2).al_revés()`
+- [ ] Operadores propios para las estructuras
+- [ ] Secuencias que se calculan sobre la marcha, incluso infinitas
+- [ ] Tuplas, y separar listas y estructuras en variables
 - [ ] Fechas y horas
+
+### Herramientas
 - [ ] Pruebas escritas en Ñ
-- [ ] Extensión de VS Code: colores, errores y autocompletado
 - [ ] Formateador de código
+- [ ] Extensión de VS Code: colores, errores y autocompletado
+- [ ] Referencia completa del lenguaje
 
-**Hecho cuando** un programa de miles de líneas en Ñ se puede mantener con comodidad.
+**Hecho cuando** una biblioteca grande, como la de música, se puede escribir entera en Ñ.
 
-## Fase 5: aplicaciones en Ñ
+## Fase 2: la biblioteca de música
+
+Tan completa como Sonic Pi y Strudel, con las dos formas de hacer música: bucles paso a paso y patrones que se transforman.
+
+### Lo que hace grande a Sonic Pi
+- [ ] Muchos más sintetizadores y efectos, con todos sus parámetros
+- [ ] Cambiar un sonido o un efecto mientras suena
+- [ ] Bucles que se avisan y se esperan entre sí
+- [ ] Azar repetible: la misma semilla da la misma música
+- [ ] Listas circulares y ritmos euclidianos
+- [ ] Cortar, estirar y ajustar muestras al tempo sin cambiar su tono
+
+### Lo que hace grande a Strudel
+- [ ] Una notación breve para escribir ritmos y melodías en un texto
+- [ ] Patrones por ciclos que se combinan: acelerar, invertir, desplazar, apilar, alternar
+- [ ] Señales continuas para mover cualquier parámetro
+- [ ] Bancos de sonidos e instrumentos
+- [ ] Ver la música: notas, ondas y qué parte del código suena
+
+### Conexión con el exterior
+- [ ] MIDI y OSC, de entrada y de salida
+- [ ] Grabar lo que suena en un archivo de audio
+- [ ] Sincronizar el tempo con otros programas
+
+**Hecho cuando** una pieza real de Sonic Pi y otra de Strudel se pueden reescribir en Ñ sin perder nada.
+
+De los dos proyectos se toman ideas, no código: Strudel usa la licencia AGPL, que obligaría a Ñ a usarla también.
+
+## Fase 3: el resto de bibliotecas
 
 - [ ] `ñ/web`: interfaces y servidor
 - [ ] `ñ/datos` con PostgreSQL y MySQL
@@ -90,10 +101,23 @@ Está hecho o configurado, pero nadie lo ha probado todavía:
 
 **Hecho cuando** la interfaz de Ñ en vivo está escrita en Ñ. Ese es el objetivo original del proyecto.
 
-## Fase 6: comunidad
+## Fase 4: llegar a más gente
 
+### Publicación
+- [x] Pruebas automáticas en GitHub con cada cambio, en Windows, Mac y Linux
+- [x] Pruebas de la app de escritorio dentro del proyecto
+- [ ] Crear allí las apps de los tres sistemas y publicarlas en *Releases*
+- [ ] Elegir una licencia antes de hacer público el repositorio
+
+### Android
+- [ ] Llevar la versión web a Android con Capacitor
+- [ ] Adaptar el editor al teclado táctil, con accesos a `{ }`, `" "` y `( )`
+- [ ] Medir el retraso del sonido en móviles reales
+
+### Comunidad
+- [ ] Autocompletado y ayuda dentro del editor
+- [ ] Un tutorial musical que enseñe Ñ desde cero
 - [ ] Web del lenguaje, con el editor para probarlo sin instalar nada
-- [ ] Documentación completa y ejemplos comentados
 - [ ] Forma de compartir canciones y bibliotecas
 - [ ] Pedir que GitHub reconozca Ñ; exige que lo usen cientos de repositorios de personas distintas
 
