@@ -1,0 +1,36 @@
+// Facturas con fecha de vencimiento, guardadas en una base de datos.
+usar "ñ/datos"
+usar "ñ/fechas"
+
+estructura Factura {
+    cliente: Texto
+    total: Decimal
+    emitida: Fecha
+    plazo: Número = 30
+
+    función vence(): Fecha { devolver este.emitida + este.plazo }
+}
+
+constante bd = abrir(":memoria:")
+bd.ejecutar("CREATE TABLE facturas (cliente TEXT, total TEXT, emitida TEXT, plazo INTEGER)")
+para f en [
+    Factura("Librería Ñandú", 120.50, fecha(2026, 11, 2)),
+    Factura("Peña e Hijos", 300, fecha(2026, 12, 1), 60),
+    Factura("Taller Begoña", 89.90, fecha(2026, 10, 30), 15),
+] {
+    bd.ejecutar("INSERT INTO facturas VALUES ({f.cliente}, {f.total}, {f.emitida}, {f.plazo})")
+}
+
+constante día = fecha(2026, 12, 19)
+constante facturas: Lista<Factura> = bd.consultar("SELECT * FROM facturas")
+
+mostrar("A {día.escrita()}, {día.nombre_día()}:")
+para f en facturas.ordenada(f => f.vence()) {
+    constante quedan = f.vence() - día
+    constante estado = según quedan {
+        0 => "vence hoy"
+        _ si quedan < 0 => "venció hace {-quedan} días"
+        sino => "vence en {quedan} días"
+    }
+    mostrar("{f.cliente.rellenar(16)} {f.vence().formato("DD/MM/AAAA")}  {estado}")
+}

@@ -165,6 +165,20 @@ variable b = 2
 (a, b) = (b, a)
 mostrar(tono, duración, primera, demás, x, altura, a, b)
 
+// Una estructura puede decir cómo se ordena, cómo se escribe y cómo se lee de un texto.
+// Así funciona con <, >, ordenada(), mostrar(), JSON y bases de datos.
+estructura Versión {
+    mayor: Número
+    menor: Número
+    operador <(otra: Versión) { devolver este.mayor < otra.mayor o (este.mayor == otra.mayor y este.menor < otra.menor) }
+    función a_texto() { devolver "{este.mayor}.{este.menor}" }
+    desde(texto: Texto) {
+        constante [a, b] = texto.dividir(".")
+        devolver Versión(Número(a), Número(b))
+    }
+}
+mostrar(Versión.desde("1.10") > Versión(1, 9))
+
 // Según: elige por el caso, y el compilador avisa si falta alguno.
 mostrar(según pago {
     Efectivo => "en efectivo"
@@ -200,7 +214,8 @@ La app de escritorio y la orden `enie` los tienen todos; el navegador, solo algu
 |---|---|---|
 | `ñ/musica` | `nota`, `tocar`, `con_efecto`, `esperar`, `tempo`, `en_vivo`, `vuelta`, `elegir`, `acorde`, `escala` | sí |
 | `ñ/matematicas` | `PI`, `raiz`, `seno`, `minimo`, `maximo`, `azar`, `azar_entero`… | sí |
-| `ñ/tiempo` | `dormir`, `ahora`, `hoy`, `hilo` | sí |
+| `ñ/tiempo` | `dormir`, `ahora`, `hilo` | sí |
+| `ñ/fechas` | `Fecha`, `Hora`, `Momento`, `hoy`, `fecha`, `hora`… Escrita en Ñ | sí |
 | `ñ/archivos` | `leer`, `escribir`, `existe` | no |
 | `ñ/datos` | SQLite: `abrir`, `consultar`, `ejecutar`, `transaccion` | no |
 
@@ -214,6 +229,22 @@ usar "js" como js                // js.document, js.Date…
 ```
 
 En `ñ/datos`, los valores entre llaves de una consulta viajan aparte del SQL, así que no hay inyección posible. El compilador rechaza las consultas hechas juntando textos.
+
+## Fechas
+
+```
+usar "ñ/fechas"
+
+constante emitida = fecha(2026, 12, 19)
+constante vence = emitida + 30                 // días
+mostrar(vence, vence.escrita(), vence.formato("DD/MM/AA"))
+mostrar(vence - emitida, vence > emitida, emitida.más_meses(2).fin_de_mes())
+
+constante cita = fecha(2026, 12, 21).a_las(hora(9, 30))
+mostrar(cita + minutos(45), cita.fecha().nombre_día())
+```
+
+Una `Fecha` se guarda en la base de datos y en JSON como `2026-12-19`, y se lee de vuelta al pedir ese tipo. No hay husos horarios: se usa la hora del equipo.
 
 ## Música
 

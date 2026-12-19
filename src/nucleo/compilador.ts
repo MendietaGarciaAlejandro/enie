@@ -1,4 +1,5 @@
 import type { Sent } from "./arbol.ts";
+import { FECHAS } from "../biblioteca/fechas.ts";
 import { Comprobador, propagar, type Exportados } from "./comprobador.ts";
 import { ErroresCompilacion, ErrorEnie, parecido } from "./errores.ts";
 import { generar, type CodigoModulo, type Opciones } from "./generador.ts";
@@ -17,6 +18,9 @@ export interface Entorno {
 }
 export interface Modulo extends CodigoModulo { id: string }
 export interface Programa { modulos: Modulo[]; entrada: string; externos: string[]; bibliotecas: string[] }
+
+/** Bibliotecas escritas en Ñ: se compilan con el programa, como un archivo más. */
+const ESCRITAS: Record<string, string> = { "ñ/fechas": FECHAS };
 
 const firmasListas = new Map<string, Exportados>();
 function exportaBiblioteca(id: string, firmas: string): Exportados {
@@ -55,10 +59,15 @@ export function compilar(entrada: string, entorno: Entorno, opciones: Opciones =
         hechos.set(nombre, exportaBiblioteca(nombre, entorno.firmas[nombre]));
         continue;
       }
+      if (Object.hasOwn(ESCRITAS, nombre)) {
+        s.id = nombre;
+        if (!hechos.has(nombre)) modulo(nombre, ESCRITAS[nombre]);
+        continue;
+      }
       const ausente = entorno.ausentes?.[nombre];
       if (ausente) fallo(id, new ErrorEnie(`"${s.modulo}" no está disponible aquí`, s.pos, ausente));
       if (!s.modulo.startsWith(".")) {
-        const p = parecido(nombre, Object.keys(entorno.firmas));
+        const p = parecido(nombre, [...Object.keys(entorno.firmas), ...Object.keys(ESCRITAS)]);
         fallo(id, new ErrorEnie(`No existe el módulo "${s.modulo}"`, s.pos, p ? `¿Querías decir "${p}"?` : `Para usar un archivo tuyo: usar "./${s.modulo}"`));
       }
       s.id = entorno.resolver(id, s.modulo);

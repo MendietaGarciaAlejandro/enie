@@ -45,6 +45,8 @@ export interface DefEstructura {
   campos: ParametroTipo[];
   metodos: Map<string, InfoFuncion>;
   operadores: Operador[];
+  /** Cómo se crea a partir de un texto: `Fecha.desde("2026-12-31")`. */
+  desde?: InfoFuncion;
   /** Sus tipos genéricos, con un identificador único: `T@7`. */
   genericos: string[];
   /** Las interfaces que cumple, y con qué tipos. */

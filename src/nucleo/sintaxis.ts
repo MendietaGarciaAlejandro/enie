@@ -254,14 +254,20 @@ class Analizador {
     if (this.si(":")) do cumple.push(this.tipo()); while (this.si(","));
     const abre = this.pedir("{", "para empezar la estructura");
     const campos: Parametro[] = [], metodos: Funcion[] = [], operadores: Funcion[] = [];
+    let desde: Funcion | undefined;
     this.aislado(0, () => {
       while (!this.si("}")) {
         if (this.t.tipo === "fin") throw new ErrorEnie("Falta cerrar la estructura", abre.pos, "Añade una } al final");
         const suspende = this.nativo && this.esPalabra("suspende");
         if (suspende) this.tomar();
         if (this.es("funcion")) metodos.push(Object.assign(this.funcion(true), { suspende }));
-        else if (this.esOperador()) operadores.push(this.operador());
-        else {
+        else if (this.esOperador()) operadores.push(this.operador(true));
+        else if (this.esPalabra("desde") && this.es("(", this.sig)) {
+          const t = this.tomar();
+          if (desde) throw new ErrorEnie("«desde» está repetido", t.pos);
+          const params = this.parametros(), retorno = this.si(":") ? this.tipo() : undefined;
+          desde = { k: "funcion", pos: t.pos, nombre: "desde", original: "desde", genericos: [], params, retorno, cuerpo: this.bloque("el «desde»") };
+        } else {
           const c = this.nombre("un campo");
           this.pedir(":", `después del campo «${c.original}»`, `Indica su tipo: ${c.original}: Texto`);
           const tipo = this.tipo();
@@ -270,14 +276,17 @@ class Analizador {
         if (!this.si(",")) this.finSentencia();
       }
     });
-    return { k: "estructura", ...n, genericos, campos, metodos, operadores, cumple, exportar: this.nativo };
+    return { k: "estructura", ...n, genericos, campos, metodos, operadores, desde, cumple, exportar: this.nativo };
   }
   /** `operador` solo es especial delante de un símbolo: también puede ser el nombre de un campo. */
   esOperador(): boolean { return this.esPalabra("operador") && this.sig.tipo === "simbolo" && ![":", "(", ".", "="].includes(this.sig.valor); }
-  operador(): Funcion {
+  operador(enEstructura = false): Funcion {
     this.tomar();
     const t = this.tomar(), pos = t.pos;
-    if (!["+", "-", "*", "/", "%", "**"].includes(t.valor)) throw new ErrorEnie(`No se puede definir el operador ${t.valor}`, pos, "Se pueden definir +, -, *, /, % y **");
+    if (t.valor === "<" && !enEstructura) throw new ErrorEnie("El operador < solo se define dentro de la estructura", pos);
+    if (!["+", "-", "*", "/", "%", "**", "<"].includes(t.valor)) {
+      throw new ErrorEnie(`No se puede definir el operador ${t.valor}`, pos, [">", "<=", ">="].includes(t.valor) ? "Define solo <, y los demás salen de él" : "Se pueden definir +, -, *, /, %, ** y <");
+    }
     const params = this.parametros(), n = `operador ${t.valor}`;
     const retorno = this.si(":") ? this.tipo() : undefined;
     return { k: "funcion", pos, nombre: n, original: n, genericos: [], params, retorno, cuerpo: this.bloque("el operador") };

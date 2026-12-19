@@ -28,16 +28,17 @@ export const tiempo: Biblioteca = {
   firmas: `
 suspende función dormir(segundos: Numero)
 función ahora(): Numero
-función hoy(): Texto
+/* Año, mes, día, hora, minuto y segundo del equipo. En ñ/fechas hay algo más cómodo. */
+función reloj(): (Numero, Numero, Numero, Numero, Numero, Numero)
 /* Ejecuta el bloque a la vez que el resto del programa. */
 función hilo(bloque: () => Nada)
 `,
   crear: ($) => ({
     dormir: (s: number) => new Promise((r) => setTimeout(r, s * 1000)),
     ahora: () => Date.now() / 1000,
-    hoy: () => {
-      const d = new Date(), dos = (n: number) => String(n).padStart(2, "0");
-      return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+    reloj: () => {
+      const d = new Date();
+      return $.tupla(d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds());
     },
     hilo: (bloque: unknown) => { new $.Hilo($.llamar(bloque)).iniciar().fin.catch($.fallar); return null; },
   }),

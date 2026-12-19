@@ -53,7 +53,7 @@ Es la prioridad actual. Las bibliotecas se apoyan en él, así que va primero.
 - [x] Operadores propios
 - [x] Secuencias que se calculan sobre la marcha, incluso infinitas
 - [x] Tuplas, y separar listas y estructuras en variables
-- [ ] Fechas y horas
+- [x] Fechas y horas
 
 ### Herramientas
 - [ ] Pruebas escritas en Ñ

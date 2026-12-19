@@ -40,6 +40,8 @@ función abrir(ruta: Texto): Conexion
           if (typeof v === "boolean") return Number(v);
           if (typeof v === "number" || typeof v === "string") return v;
           if (v instanceof $.Decimal || (v instanceof $.Caso && !v.valores.length)) return v.toString();
+          // Una estructura que se lee desde un texto también se guarda como texto.
+          if ((v as { constructor?: { $desde?: unknown } }).constructor?.$desde) return $.aTexto(v);
           throw new ErrorEjecucion(`No se puede guardar ${$.aTexto(v)} en una base de datos`);
         }),
       });

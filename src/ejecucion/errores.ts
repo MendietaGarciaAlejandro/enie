@@ -23,8 +23,11 @@ export function traducir(e: unknown): ErrorEjecucion {
   return nuevo(m);
 }
 
-/** Busca en el error la línea de Ñ: devuelve el módulo y la línea de JavaScript. */
+/**
+ * Busca en el error la línea de Ñ: devuelve el módulo y la línea de JavaScript.
+ * Si el error salta dentro de una biblioteca escrita en Ñ, importa quién la llamó.
+ */
 export function lugar(e: Error): { modulo: string; linea: number } | undefined {
-  const m = /enie:\/\/\/([^\s():]+):(\d+):\d+/.exec(e.stack ?? "");
-  return m ? { modulo: decodeURIComponent(m[1]), linea: Number(m[2]) } : undefined;
+  const todos = [...(e.stack ?? "").matchAll(/enie:\/\/\/([^\s():]+):(\d+):\d+/g)].map((m) => ({ modulo: decodeURIComponent(m[1]), linea: Number(m[2]) }));
+  return todos.find((l) => !l.modulo.startsWith("ñ/")) ?? todos[0];
 }

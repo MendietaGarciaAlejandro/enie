@@ -3,7 +3,7 @@ import { ErrorEjecucion, traducir } from "./errores.ts";
 import { esEspera, Hilo, pulso, type Gen } from "./hilos.ts";
 
 type F = (...a: any[]) => any;
-type Clase = { new (...a: any[]): any; $nombre: string; $campos: [string, string, Forma, boolean][]; $interfaces?: Set<string> };
+type Clase = { new (...a: any[]): any; $nombre: string; $campos: [string, string, Forma, boolean][]; $interfaces?: Set<string>; $desde?: (texto: string) => unknown };
 interface Interfaz { id: string; nombre: string; metodos: object }
 /**
  * Tipo con el que se comprueba un valor: "numero", ["lista", "texto"], "#modulo#Factura"…
@@ -130,6 +130,7 @@ export function aTexto(v: unknown, dentro = false): string {
   if (v instanceof Tupla) return `(${Array.from(v, (x) => aTexto(x, true)).join(", ")})`;
   if (Array.isArray(v)) return `[${v.map((x) => aTexto(x, true)).join(", ")}]`;
   const clase = v.constructor as Clase | undefined;
+  if (clase?.$campos && typeof clase.prototype.a_texto === "function") return String(ya(clase.prototype.a_texto.call(v)));
   if (clase?.$campos) return `${clase.$nombre}(${clase.$campos.map(([n, o]) => `${o}: ${aTexto((v as any)[n], true)}`).join(", ")})`;
   if (esMapa(v)) return `{ ${Object.entries(v).map(([k, x]) => `${/^[\p{L}_][\p{L}\p{N}_]*$/u.test(k) ? k : JSON.stringify(k)}: ${aTexto(x, true)}`).join(", ")} }`.replace("{  }", "{}");
   return String(v);
@@ -152,6 +153,7 @@ export function comparar(a: any, b: any): number {
   if (typeof a === "string" && typeof b === "string") return orden.compare(a, b);
   if (a instanceof Decimal && b instanceof Decimal) return a.comparar(b);
   if (typeof a === "boolean" && typeof b === "boolean") return Number(a) - Number(b);
+  if (typeof a?.$menor === "function" && a.constructor === b?.constructor) return ya(a.$menor(b)) ? -1 : ya(b.$menor(a)) ? 1 : 0;
   return fallo(`No se puede comparar ${nombreTipo(a)} con ${nombreTipo(b)}`);
 }
 
@@ -319,6 +321,7 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
     if (forma[0] === "#") {
       const clase = clases.get(forma.slice(1))!;
       if (v instanceof clase) return v;
+      if (typeof v === "string" && clase.$desde) return ya(clase.$desde(v));
       if (!esMapa(v)) return fallo(`Esperaba ${clase.$nombre}, pero el valor es ${nombreTipo(v)}`);
       const fila = filas.has(v);
       return new clase(...clase.$campos.map(([n, original, f, opcional]) => {

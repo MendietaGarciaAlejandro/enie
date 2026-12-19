@@ -51,8 +51,8 @@ export class Comprobador {
   private genericos: Map<string, string>[] = [];
   private usados = new Map<string, number>(RESERVADAS.map((r) => [r, 1]));
   private defectos: { info: InfoFuncion; pos: Posicion }[] = [];
-  /** Funciones que se ejecutan al recorrer una secuencia: nunca pueden esperar. */
-  private inmediatas: { info: InfoFuncion; pos: Posicion }[] = [];
+  /** Funciones que dan su resultado en el momento, como las de una secuencia: nunca pueden esperar. */
+  private inmediatas: { info: InfoFuncion; pos: Posicion; que?: string }[] = [];
   private frescos = 0;
   private nAmpliaciones = 0;
   private nativo: boolean;
@@ -128,7 +128,8 @@ export class Comprobador {
     for (const d of this.defectos) {
       if (d.info.suspende) this.error("Un valor por defecto no puede esperar ni llamar a funciones desconocidas", d.pos, "Usa nulo por defecto y calcula el valor dentro de la función");
     }
-    for (const { info, pos } of this.inmediatas) {
+    for (const { info, pos, que } of this.inmediatas) {
+      if (que) { if (info.espera) this.error(`${que} no puede esperar`, pos); continue; }
       const quien = info.produce ? [...(info.dentro ?? [])].find((l) => l.espera) : info.espera ? info : undefined;
       if (quien) this.error(info.produce ? `«${info.nombre}» produce una secuencia y no puede esperar, pero llama a «${quien.nombre}»` : "Las funciones de una secuencia no pueden esperar", pos, "Calcula los valores en la secuencia, y espera al recorrerla");
     }
@@ -479,10 +480,31 @@ export class Comprobador {
       return m.cuerpo ? this.diferir(m, info, este) : () => {};
     });
     if (s.k === "estructura") s.operadores.forEach((f, i) => {
-      const o = this.operador(f, este, def.genericos, `$op${i}`, true, def.operadores);
+      const menor = f.nombre === "operador <";
+      const o = this.operador(f, este, def.genericos, menor ? "$menor" : `$op${i}`, true, def.operadores);
       def.operadores.push(o);
       pendientes.push(this.diferirOperador(f, o));
+      if (!menor) return;
+      this.inmediatas.push({ info: o.info, pos: f.pos, que: "El operador <" });
+      if (o.info.params[0] && f.params[0].tipo && !iguales(o.info.params[0].tipo, este)) this.error(`El operador < compara con ${describir(este)}, no con ${describir(o.info.params[0].tipo)}`, f.params[0].pos);
+      pendientes.push(() => { if (asignable(this.retornoDe(o.info), LOGICO) !== "si") this.error("El operador < tiene que devolver Logico", f.pos); });
     });
+    const escrito = s.metodos.find((m) => m.nombre === "a_texto" && m.cuerpo);
+    if (escrito) {
+      // Es como se escribe el valor en mostrar("{x}"), así que no puede ser cualquier cosa.
+      this.inmediatas.push({ info: escrito.info!, pos: escrito.pos, que: "«a_texto»" });
+      pendientes.push(() => {
+        if (escrito.params.some((p) => !p.defecto) || asignable(this.retornoDe(escrito.info!), TEXTO) !== "si") this.error("«a_texto» no recibe nada y devuelve Texto", escrito.pos, "Ñ lo usa para escribir el valor. Para otra cosa, elige otro nombre");
+      });
+    }
+    if (s.k === "estructura" && s.desde) {
+      const f = s.desde, info = def.desde = this.firma(f);
+      this.inmediatas.push({ info, pos: f.pos, que: "«desde»" });
+      if (def.genericos.length) this.error("Una estructura con genéricos no puede tener «desde»", f.pos);
+      if (info.params.length !== 1 || !iguales(info.params[0].tipo, TEXTO)) this.error("«desde» recibe un solo valor, de tipo Texto", f.pos, `Escribe: desde(texto: Texto): ${s.original} { … }`);
+      if (!escrito) this.error("Para tener «desde» hace falta también «a_texto»", f.pos, "Así el valor se puede guardar como texto y volver a leerlo");
+      pendientes.push(this.diferir(f, info), () => { if (asignable(this.retornoDe(info), este) !== "si") this.error(`«desde» tiene que devolver ${s.original}`, f.pos); });
+    }
     return [() => {
       this.ambito = new Ambito(this.ambito);
       s.campos.forEach((c, i) => { if (c.defecto) this.defecto(c.defecto, def.campos[i].tipo); });
@@ -601,6 +623,13 @@ export class Comprobador {
     const t = this.expr(e.obj), s = t.c === "modulo" ? t.exporta.get(e.nombre) : undefined;
     if (s?.enumeracion) e.sim = s;
     return s?.enumeracion;
+  }
+  /** La estructura que nombra `e`, si nombra una: `Fecha` o `modulo.Fecha`. */
+  private estructuraDe(e: Expr): DefEstructura | undefined {
+    const m = e.k === "miembro" && e.obj.k === "nombre" ? this.ambito.buscar(e.obj.nombre)?.tipo : undefined;
+    const s = e.k === "nombre" ? this.ambito.buscar(e.nombre) : e.k === "miembro" && m?.c === "modulo" ? m.exporta.get(e.nombre) : undefined;
+    if (s?.def && (e.k === "nombre" || e.k === "miembro")) e.sim = s;
+    return s?.def;
   }
   private casoDe(def: DefEnumeracion, e: Extract<Expr, { k: "miembro" }>) {
     const c = def.casos.get(e.nombre);
@@ -992,12 +1021,13 @@ export class Comprobador {
       return LOGICO;
     }
     const comparar = op === "<" || op === ">" || op === "<=" || op === ">=";
+    if (comparar && a.c === "estructura" && iguales(a, b) && a.def.operadores.some((o) => o.simbolo === "<")) return LOGICO;
     if (nativo(op, a, b)) return comparar ? LOGICO : dinamico ? CUALQUIERA : a;
     const propio = this.operarPropio(e, a, b, der);
     if (propio) return propio;
     const verbo: Record<string, string> = { "+": "sumar", "-": "restar", "*": "multiplicar", "/": "dividir", "%": "calcular el resto de", "**": "elevar" };
     const pista = a.c === "nulable" || b.c === "nulable" ? "Puede ser nulo: compruébalo antes, o da una alternativa con ??"
-      : !comparar && ("args" in a || "args" in b) ? `Puedes definirlo en ${describir(a)}: operador ${op}(otro: ${describir(b)}) { … }` : mezcla(a, b);
+      : !comparar && ("args" in a || "args" in b) ? `Puedes definirlo en ${describir(a)}: operador ${op}(otro: ${describir(b)}) { … }` : comparar && a.c === "estructura" && iguales(a, b) ? `Puedes definirlo en ${describir(a)}: operador <(otro: ${describir(b)}): Logico { … }` : mezcla(a, b);
     return this.error(`No se puede ${comparar ? "comparar" : verbo[op]} ${describir(a)} ${comparar ? "con" : "y"} ${describir(b)}`, e.pos, pista);
   }
 
@@ -1056,6 +1086,15 @@ export class Comprobador {
         if (!c.campos.length) { this.sueltos(e); this.error(`«${c.original}» no lleva datos`, fn.pos, "Quita los paréntesis"); return CUALQUIERA; }
         const r = this.conFirma(e, { ...crearInfo(c.original), genericos: def.genericos, params: c.campos, retorno: tipo }, undefined, esperado);
         e.plan = { c: "caso", fn, args: r.args };
+        return r.tipo;
+      }
+      const tipo = fn.nombre === "desde" ? this.estructuraDe(fn.obj) : undefined;
+      if (tipo) {
+        if (!tipo.desde) { this.sueltos(e); return this.error(`«${tipo.nombre}» no tiene «desde»`, fn.pos, "Se define dentro de la estructura: desde(texto: Texto) { … }"); }
+        const r = this.conFirma(e, tipo.desde);
+        fn.nombre = "$desde";
+        this.llama(tipo.desde);
+        e.plan = { c: "funcion", info: tipo.desde, args: r.args };
         return r.tipo;
       }
       const t = this.expr(fn.obj);

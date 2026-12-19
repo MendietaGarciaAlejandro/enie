@@ -157,7 +157,7 @@ static $nombre = ${txt(s.original)};
 static $campos = [${campos.join(", ")}];
 constructor(${params.join(", ")}) {
 ${s.campos.map((c, i) => `this.${c.nombre} = $${i};\n`).join("")}}
-${this.metodos(s.metodos)}${s.operadores.map((f, i) => `${this.funcion(f, def.operadores[i].js, true)}\n`).join("")}}
+${this.metodos(s.metodos)}${s.operadores.map((f, i) => `${this.funcion(f, def.operadores[i].js, true)}\n`).join("")}${s.desde ? `static ${this.funcion(s.desde, "$desde", true)}\ntoJSON() { return $.aTexto(this); }\n` : ""}}
 $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join(", ")}]);`;
   }
   metodos(ms: Funcion[]): string { return ms.map((m) => `${this.funcion(m, nombreMetodo(m.nombre!), true)}\n`).join(""); }
