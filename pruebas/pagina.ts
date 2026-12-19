@@ -24,15 +24,20 @@ const enie = (...args: string[]) => lanzar(process.execPath, [join(raiz, "src/cl
 // Una ventana que recibe órdenes : ir a una dirección o ejecutar algo en la página.
 writeFileSync(join(dir, "ventana.cjs"), `
 const { app, BrowserWindow } = require("electron");
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   const v = new BrowserWindow({ show: false, webPreferences: { backgroundThrottling: false } });
-  const decir = (x) => process.send(x);
-  process.on("message", async ({ ir, ev }) => {
-    try { if (ir) await v.loadURL(ir); decir({ v: ev ? await v.webContents.executeJavaScript(ev, true) : null }); } catch (e) { decir({ e: String(e && e.message || e) }); }
+  const decir = (x) => process.send(x), movimiento = (value) => v.webContents.debugger.sendCommand("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value }] });
+  // Sin ninguna página abierta, la orden de abajo no tendría quien la contestase.
+  await v.loadURL("about:blank");
+  v.webContents.debugger.attach();
+  process.on("message", async ({ ir, ev, reducir }) => {
+    try { if (reducir !== undefined) await movimiento(reducir ? "reduce" : "no-preference"); if (ir) await v.loadURL(ir); decir({ v: ev ? await v.webContents.executeJavaScript(ev, true) : null }); } catch (e) { decir({ e: String(e && e.message || e) }); }
   });
   decir({ v: "lista" });
 });`);
-const ventana = lanzar(createRequire(import.meta.url)("electron") as string, [join(dir, "ventana.cjs"), `--user-data-dir=${join(dir, "perfil")}`, "--disable-audio-output", ...(process.platform === "linux" && process.env.CI ? ["--no-sandbox"] : [])]);
+const ventana = lanzar(createRequire(import.meta.url)("electron") as string, [join(dir, "ventana.cjs"), `--user-data-dir=${join(dir, "perfil")}`, "--disable-audio-output",
+  // Como los equipos de GitHub con Windows y Mac, que piden reducir el movimiento. Cada prueba dice lo que quiere: así da igual cómo esté configurado el equipo.
+  "--force-prefers-reduced-motion", ...(process.platform === "linux" && process.env.CI ? ["--no-sandbox"] : [])]);
 const respuestas: ((x: { v?: any; e?: string }) => void)[] = [];
 ventana.p.on("message", (x) => respuestas.shift()?.(x as { v?: any; e?: string }));
 const lista = new Promise((r) => respuestas.push(r));
@@ -59,7 +64,7 @@ async function ev(codigo: string): Promise<any> {
     }
   }
 }
-const ir = (url: string) => pedir({ ir: url });
+const ir = (url: string, reducir = false) => pedir({ ir: url, reducir });
 
 async function servir(archivo: string) {
   const s = enie("web", archivo);
@@ -335,6 +340,9 @@ test("la interfaz de Ñ en vivo, escrita en Ñ", { timeout: 120_000 }, async () 
   // Recuerda el código y si se ven las notas.
   await ir(s.url);
   assert.deepEqual(await ev(`await hasta(() => document.getElementById("codigo"), "que se vea"); const r = [document.getElementById("codigo").value.includes("Producto"), $$("#notas").length]; localStorage.clear(); return r;`), [true, 0]);
+  // A quien pide menos movimiento no se le enseñan las notas pasando, ni el botón para verlas.
+  await ir(s.url, true);
+  assert.deepEqual(await ev(`await hasta(() => document.getElementById("notas"), "que se vea"); return ["notas", "ver-notas", "codigo"].map((i) => document.getElementById(i).offsetHeight > 0);`), [false, false, true]);
   await s.parar();
 });
 
