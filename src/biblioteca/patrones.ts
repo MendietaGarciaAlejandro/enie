@@ -289,9 +289,20 @@ exportar estructura Sonido {
     largo: Número = 1
     velocidad: Número = 1
     efectos: Lista<(Texto, Número)> = []
+    ataque: Número? = nulo
+    caída: Número? = nulo
+    sostén: Número? = nulo
+    relajación: Número? = nulo
+    corte: Número? = nulo
+    resonancia: Número = 0
+    lado: Número = 0
+    vibrato: Número = 0
 
     función copia(): Sonido {
-        devolver Sonido(este.tono, este.muestra, este.sinte, este.volumen, este.largo, este.velocidad, este.efectos)
+        devolver Sonido(
+            este.tono, este.muestra, este.sinte, este.volumen, este.largo, este.velocidad, este.efectos,
+            este.ataque, este.caída, este.sostén, este.relajación, este.corte, este.resonancia, este.lado, este.vibrato
+        )
     }
     función sonar(pulsos: Número, puestos: Número = 0) {
         si puestos < este.efectos.longitud() {
@@ -300,8 +311,13 @@ exportar estructura Sonido {
             devolver
         }
         constante muestra = este.muestra
-        si muestra != nulo { tocar(muestra, este.volumen, este.velocidad) }
-        sino { nota(este.tono, pulsos * este.largo, este.volumen, este.sinte) }
+        si muestra != nulo { tocar(muestra, este.volumen, este.velocidad, lado: este.lado, corte: este.corte, resonancia: este.resonancia) }
+        sino {
+            nota(
+                este.tono, pulsos * este.largo, este.volumen, este.sinte,
+                este.ataque, este.caída, este.sostén, este.relajación, este.corte, este.resonancia, este.lado, este.vibrato
+            )
+        }
     }
 }
 
@@ -536,6 +552,18 @@ exportar ampliar Patrón<Sonido> {
     función volumen(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.volumen = v }) }
     función largo(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.largo = v }) }
     función velocidad(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.velocidad = v }) }
+    función ataque(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.ataque = v }) }
+    función caída(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.caída = v }) }
+    función sostén(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.sostén = v }) }
+    función relajación(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.relajación = v }) }
+    función corte(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.corte = v }) }
+    función resonancia(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.resonancia = v }) }
+    función lado(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.lado = v }) }
+    función vibrato(x: Cualquiera): Patrón<Sonido> { devolver cambiar(este, x, (s, v) => { s.vibrato = v }) }
+    // El original por la izquierda y, por la derecha, una copia transformada.
+    función a_los_lados(f: (Patrón<Sonido>) => Patrón<Sonido>): Patrón<Sonido> {
+        devolver apilar([este.lado(-0.8), f(este).lado(0.8)])
+    }
     función subir(x: Cualquiera): Patrón<Sonido> {
         devolver cambiar(este, x, (s, v) => {
             constante semitonos: Número = v

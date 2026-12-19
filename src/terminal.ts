@@ -23,7 +23,7 @@ let motor: MotorMusical | undefined;
 function obtenerMotor(): MotorMusical {
   return motor ??= new MotorMusical({
     ahora,
-    nota: (c, tono, dur, _v, sinte, efectos) => linea(c, `${nombreNota.get(tono) ?? tono} (${dur.toFixed(2)} s, ${sinte})${con(efectos)}`),
+    nota: (c, tono, dur, { sinte, efectos }) => linea(c, `${nombreNota.get(tono) ?? tono} (${dur.toFixed(2)} s, ${sinte})${con(efectos)}`),
     golpe: (c, muestra, g) => linea(c, muestra + con(g.efectos)),
     // Aquí no hay sonidos propios que medir: se acepta cualquiera, como si durase un segundo.
     duracion: () => 1,

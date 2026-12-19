@@ -7,11 +7,20 @@ import { sinTildes } from "../nucleo/lexico.ts";
 /** `mezcla` y `cantidad` van de 0 a 1; `segundos` es el tiempo del eco o del trémolo. */
 export interface Efecto { nombre: string; mezcla: number; cantidad: number; segundos: number }
 /** Cómo suena una muestra: `desde` y `hasta` (de 0 a 1) eligen un trozo; con velocidad negativa va al revés. */
-export interface Golpe { volumen: number; velocidad: number; desde: number; hasta: number; efectos: Efecto[] }
+export interface Golpe { volumen: number; velocidad: number; desde: number; hasta: number; lado: number; corte: number | null; resonancia: number; efectos: Efecto[] }
+/**
+ * Cómo suena una nota. Los tiempos van en segundos, y `null` es lo habitual de cada sintetizador.
+ * `lado` va de -1 (izquierda) a 1 (derecha); `corte`, en hercios; lo demás, de 0 a 1.
+ */
+export interface Timbre {
+  sinte: string; volumen: number; efectos: Efecto[];
+  ataque: number | null; caida: number | null; sosten: number | null; relajacion: number | null;
+  corte: number | null; resonancia: number; lado: number; vibrato: number;
+}
 /** Quien hace sonar la música: el navegador, la terminal o una prueba. Los tiempos van en segundos. */
 export interface Salida {
   ahora(): number;
-  nota(cuando: number, tono: number, duracion: number, volumen: number, sinte: string, efectos: Efecto[]): void;
+  nota(cuando: number, tono: number, duracion: number, timbre: Timbre): void;
   golpe(cuando: number, muestra: string, golpe: Golpe): void;
   /** Lo que dura una muestra, o `undefined` si no existe. */
   duracion(muestra: string): number | undefined;
@@ -241,10 +250,13 @@ for (let octava = 0; octava <= 8; octava++) {
     Object.assign(NOTAS, { [`${n}${octava}`]: v, [`${n}${octava}s`]: v + 1, [`${n}${octava}b`]: v - 1 });
   }
 }
-export const MUESTRAS = ["bombo", "caja", "charles", "charles_abierto", "palmas", "tom", "aro", "cencerro", "platillo"];
-export const SINTES = ["seno", "triangulo", "cuadrada", "sierra", "bajo", "campana"];
+export const MUESTRAS = ["bombo", "caja", "charles", "charles_abierto", "palmas", "tom", "aro", "cencerro", "platillo", "bombo_grave", "conga", "claves", "maraca"];
+export const SINTES = [
+  "seno", "triangulo", "cuadrada", "sierra", "pulso", "chip", "supersierra", "bajo", "sub", "acido", "organo", "metales", "cuerdas", "colchon",
+  "flauta", "voz", "piano", "electrico", "marimba", "campana", "guitarra", "ruido",
+];
 /** Cada efecto, con su mezcla habitual. */
-export const EFECTOS_DISPONIBLES: Record<string, number> = { eco: 0.35, reverberacion: 0.35, paso_bajo: 1, paso_alto: 1, distorsion: 1, coro: 0.5, tremolo: 1 };
+export const EFECTOS_DISPONIBLES: Record<string, number> = { eco: 0.35, reverberacion: 0.35, paso_bajo: 1, paso_alto: 1, distorsion: 1, coro: 0.5, tremolo: 1, paso_banda: 1, bits: 1, anillo: 0.5, flanger: 0.5, fase: 0.5, puerta: 1, vaiven: 1 };
 const ESCALAS: Record<string, number[]> = {
   mayor: [0, 2, 4, 5, 7, 9, 11], menor: [0, 2, 3, 5, 7, 8, 10], pentatonica: [0, 2, 4, 7, 9], pentatonica_menor: [0, 3, 5, 7, 10],
   blues: [0, 3, 5, 6, 7, 10], dorica: [0, 2, 3, 5, 7, 9, 10], frigia: [0, 1, 3, 5, 7, 8, 10], flamenca: [0, 1, 4, 5, 7, 8, 10], cromatica: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
@@ -258,10 +270,17 @@ function uno<T>(tabla: Record<string, T>, n: string, que: string): T {
   return tabla[n];
 }
 
+type N = number | null;
+
 export function crearMusica(motor: () => MotorMusical): Biblioteca {
   const tabla = (l: string[]) => Object.fromEntries(l.map((x) => [x, true]));
   const sintes = tabla(SINTES);
   const entre = (n: number, a: number, b: number, que: string) => { if (!(n >= a && n <= b)) throw new ErrorEjecucion(`${que} tiene que estar entre ${a} y ${b}`); };
+  const colocado = (corte: N, resonancia: number, lado: number) => {
+    if (corte !== null) entre(corte, 20, 20000, "El corte");
+    entre(resonancia, 0, 1, "La resonancia");
+    entre(lado, -1, 1, "El lado");
+  };
   /** Segundos que dura la muestra; falla si no existe. */
   const medir = (m: MotorMusical, muestra: string): number => {
     const d = m.salida.duracion(muestra);
@@ -275,9 +294,9 @@ ${MUESTRAS.map((n) => `constante ${n}: Texto`).join("\n")}
 función tempo(pulsos_por_minuto: Número)
 suspende función esperar(pulsos: Número)
 /* El tono es una nota (Do4), una lista de notas que suenan a la vez o nulo (silencio). */
-función nota(tono: Cualquiera, duracion: Número = 1, volumen: Número = 0.7, sinte: Texto = "triangulo")
+función nota(tono: Cualquiera, duracion: Número = 1, volumen: Número = 0.7, sinte: Texto = "triangulo", ataque: Número? = nulo, caida: Número? = nulo, sosten: Número? = nulo, relajacion: Número? = nulo, corte: Número? = nulo, resonancia: Número = 0, lado: Número = 0, vibrato: Número = 0)
 /* Con «pulsos», la muestra se ajusta para durar justo eso. */
-función tocar(muestra: Texto, volumen: Número = 1, velocidad: Número = 1, desde: Número = 0, hasta: Número = 1, pulsos: Número? = nulo)
+función tocar(muestra: Texto, volumen: Número = 1, velocidad: Número = 1, desde: Número = 0, hasta: Número = 1, pulsos: Número? = nulo, lado: Número = 0, corte: Número? = nulo, resonancia: Número = 0)
 función pulsos_de(muestra: Texto): Número
 suspende función con_efecto(efecto: Texto, cantidad: Número = 0.5, mezcla: Número? = nulo, pulsos: Número = 0.75, bloque: () => Nada)
 función en_vivo(nombre: Texto, bloque: () => Nada)
@@ -302,18 +321,24 @@ función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lis
         ...Object.fromEntries(MUESTRAS.map((x) => [x, x])),
         tempo: (bpm: number) => { m.tempo(bpm); return null; },
         esperar: (p: number) => m.esperar(p),
-        nota(tono: unknown, duracion = 1, volumen = 0.7, sinte = "triangulo") {
+        nota(tono: unknown, duracion = 1, volumen = 0.7, sinte = "triangulo", ataque: N = null, caida: N = null, sosten: N = null, relajacion: N = null, corte: N = null, resonancia = 0, lado = 0, vibrato = 0) {
           sinte = sinTildes(sinte);
           uno(sintes, sinte, "el sintetizador");
+          for (const [que, x] of [["El ataque", ataque], ["La caída", caida], ["La relajación", relajacion]] as const) if (x !== null) entre(x, 0, 20, que);
+          if (sosten !== null) entre(sosten, 0, 1, "El sostén");
+          entre(vibrato, 0, 1, "El vibrato");
+          colocado(corte, resonancia, lado);
+          const timbre: Timbre = { sinte, volumen, efectos: m.efectos, ataque, caida, sosten, relajacion, corte, resonancia, lado, vibrato };
           const p = m.pulso(), cuando = m.segundos(p), segs = m.segundos(p + duracion) - cuando;
           for (const t of Array.isArray(tono) ? tono : tono == null ? [] : [tono]) {
             if (typeof t !== "number" || !(t >= 0 && t <= 127)) throw new ErrorEjecucion("El tono tiene que ser una nota, como Do4");
-            if (segs > 0 && volumen > 0) m.salida.nota(cuando, t, segs, volumen, sinte, m.efectos);
+            if (segs > 0 && volumen > 0) m.salida.nota(cuando, t, segs, timbre);
           }
           return null;
         },
-        tocar(muestra: string, volumen = 1, velocidad = 1, desde = 0, hasta = 1, pulsos: number | null = null) {
+        tocar(muestra: string, volumen = 1, velocidad = 1, desde = 0, hasta = 1, pulsos: N = null, lado = 0, corte: N = null, resonancia = 0) {
           muestra = sinTildes(muestra);
+          colocado(corte, resonancia, lado);
           const dura = medir(m, muestra), p = m.pulso(), cuando = m.segundos(p);
           if (!(desde >= 0 && desde < hasta && hasta <= 1)) throw new ErrorEjecucion("«desde» y «hasta» van de 0 a 1, y «desde» tiene que ser menor");
           if (pulsos !== null) {
@@ -321,7 +346,7 @@ función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lis
             velocidad = (Math.sign(velocidad) * dura * (hasta - desde)) / (m.segundos(p + pulsos) - cuando);
           }
           entre(Math.abs(velocidad), 0.02, 50, "La velocidad (sin contar el signo)");
-          if (volumen > 0) m.salida.golpe(cuando, muestra, { volumen, velocidad, desde, hasta, efectos: m.efectos });
+          if (volumen > 0) m.salida.golpe(cuando, muestra, { volumen, velocidad, desde, hasta, lado, corte, resonancia, efectos: m.efectos });
           return null;
         },
         pulsos_de: (muestra: string) => (medir(m, sinTildes(muestra)) * m.tempoEn(m.pulso())) / 60,

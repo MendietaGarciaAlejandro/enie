@@ -23,7 +23,7 @@ Las fases van en orden de prioridad y no llevan fechas. Cada una termina cuando 
 
 ### Ñ en vivo
 - [x] Bucles sincronizados que se cambian sin parar la música; si la versión nueva falla al sonar, vuelve la anterior
-- [x] Seis sintetizadores, nueve percusiones, siete efectos y sonidos propios
+- [x] 22 sintetizadores, 13 percusiones, 14 efectos y sonidos propios
 - [x] Versión web y app de escritorio con estilo Aero
 - [x] Windows en tres formatos: instalador, portable y un solo `.exe`
 
@@ -69,7 +69,9 @@ Las bibliotecas se apoyan en él, así que va primero. Todo lo previsto está he
 Es la prioridad actual. Tan completa como Sonic Pi y Strudel, con las dos formas de hacer música: bucles paso a paso y patrones que se transforman.
 
 ### Lo que hace grande a Sonic Pi
-- [ ] Muchos más sintetizadores y efectos, con todos sus parámetros
+- [x] Muchos más sintetizadores y efectos
+- [x] Moldear cada nota: ataque, caída, filtro, lado y vibrato
+- [ ] Ajustar por separado cada parámetro de un efecto
 - [ ] Cambiar un sonido o un efecto mientras suena
 - [x] Bucles que se avisan y se esperan entre sí
 - [x] Azar repetible: la misma semilla da la misma música

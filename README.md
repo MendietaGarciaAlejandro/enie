@@ -32,7 +32,7 @@ npm run escritorio:instalador                 la app para este sistema, en insta
 npm run vscode                                extensión de VS Code, en instaladores/
 npm run web:construir                         página estática en sitio/
 npm run pruebas                               lenguaje, música y ejemplos
-npm run pruebas:escritorio                    maneja la app de verdad: abre ventanas unos segundos
+npm run pruebas:escritorio                    maneja la app de verdad y mide cada sonido: abre ventanas unos segundos
 npm run pruebas:vscode                        prueba la extensión en el VS Code instalado
 ```
 
@@ -289,7 +289,34 @@ Al volver a ejecutar sin parar la música:
 
 Las notas van de `Do0` a `Si8`, con `s` para sostenido y `b` para bemol (`Fa3s`, `Si4b`). Son números MIDI: `Do4 + 12` es `Do5`.
 
-Sintetizadores: `seno`, `triangulo`, `cuadrada`, `sierra`, `bajo`, `campana`. Percusión: `bombo`, `caja`, `charles`, `charles_abierto`, `palmas`, `tom`, `aro`, `cencerro`, `platillo`.
+Percusión: `bombo`, `bombo_grave`, `caja`, `aro`, `palmas`, `charles`, `charles_abierto`, `platillo`, `tom`, `conga`, `claves`, `cencerro`, `maraca`.
+
+| Sintetizadores | |
+|---|---|
+| Ondas | `seno`, `triangulo`, `cuadrada`, `sierra`, `pulso`, `chip`, `supersierra`, `ruido` |
+| Graves | `bajo`, `sub`, `acido` |
+| Sostenidos | `organo`, `metales`, `cuerdas`, `colchon`, `flauta`, `voz` |
+| Que se apagan solos | `piano`, `electrico`, `marimba`, `campana`, `guitarra` |
+
+Cada nota se puede moldear:
+
+```
+nota(La2, 2, sinte: "sierra", corte: 800, resonancia: 0.5)     // menos agudos, y más «uau»
+nota(La4, 4, sinte: "cuerdas", ataque: 1, relajación: 2)       // entra y se va poco a poco
+nota(Do5, lado: -0.7, vibrato: 0.3)                            // por la izquierda, temblando
+tocar(caja, lado: 0.5, corte: 2000)
+```
+
+| Ajuste | Qué es |
+|---|---|
+| `ataque`, `caida`, `relajacion` | segundos que tarda en entrar, en bajar hasta el sostén y en apagarse al soltarla |
+| `sosten` | el volumen al que se queda, de 0 a 1 |
+| `corte` | desde qué frecuencia quita agudos, de 20 a 20000 Hz |
+| `resonancia` | cuánto destaca lo que está junto al corte, de 0 a 1 |
+| `lado` | de -1, izquierda, a 1, derecha |
+| `vibrato` | hasta 1, que es un semitono |
+
+Los cuatro primeros y `vibrato` son solo para `nota`. Lo que no se indica es lo propio de cada sintetizador.
 
 ### Azar que se repite
 
@@ -379,9 +406,13 @@ El primer número es la cantidad, de 0 a 1. Con `mezcla` se elige cuánto se oye
 | `eco` | cuántas veces se repite (`pulsos`: cada cuánto) |
 | `reverberacion` | el tamaño de la sala |
 | `paso_bajo`, `paso_alto` | cuántos agudos o graves quita |
-| `distorsion` | la suciedad |
+| `paso_banda` | de grave a agudo, la única zona que deja pasar |
+| `distorsion`, `bits` | la suciedad; `bits` suena a consola antigua |
+| `anillo` | lo metálico que se vuelve |
 | `coro` | la anchura |
-| `tremolo` | la profundidad (`pulsos`: cada cuánto) |
+| `flanger`, `fase` | lo marcado del barrido (`pulsos`: cada vuelta) |
+| `tremolo`, `puerta` | cuánto baja el volumen, suave o de golpe (`pulsos`: cada cuánto) |
+| `vaiven` | cuánto va de un lado a otro (`pulsos`: cada vuelta) |
 
 ## Publicar una versión
 

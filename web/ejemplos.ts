@@ -185,6 +185,34 @@ sonar("bajo", notas("<la2 fa2 do3 sol2>(5,8)")
     .largo(0.6)
     .sinte("bajo"))
 `,
+  "Sonidos": `// Cada nota se puede moldear: cómo entra, cómo se apaga, cuánto brilla y por qué lado suena.
+usar "ñ/patrones"
+
+tempo(112)
+
+sonar("batería", golpes("bombo_grave ~ [~ bombo_grave] ~, ~ palmas ~ palmas, maraca*8")
+    .lado("0 0.4 0 -0.4"))
+
+// El corte sube y baja poco a poco: abre y cierra el sonido.
+sonar("ácido", notas("la1 [la1 la2] <do2 mi2> [sol1 la1]")
+    .rápido(2)
+    .sinte("ácido")
+    .volumen(0.5)
+    .resonancia(0.6)
+    .corte(onda_seno.lento(8).en_rango(250, 2500)))
+
+sonar("colchón", acordes("<la3:menor fa3 do4 sol3>")
+    .sinte("colchón")
+    .volumen(0.3)
+    .efecto("fase", 0.6))
+
+// El original por la izquierda y, por la derecha, una octava más arriba.
+sonar("piano", grados("0 ~ [4 2] ~ 7 [~ 5] 4 ~", escala(La4, "menor"))
+    .a_los_lados(p => p.subir(12))
+    .sinte("eléctrico")
+    .volumen(0.4)
+    .efecto("eco", 0.4))
+`,
   "Solo lenguaje": `// Ñ también sirve para todo lo demás.
 estructura Producto {
     nombre: Texto

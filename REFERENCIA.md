@@ -876,8 +876,8 @@ Está explicada en el [README](README.md#música). Estas son sus funciones:
 | `vuelta()`, `pulso()` | En qué vuelta y en qué pulso está |
 | `tempo(pulsos_por_minuto)` | 120 si no se indica |
 | `esperar(pulsos)` | Avanza en el tiempo |
-| `nota(tono, duración = 1, volumen = 0.7, sinte = "triángulo")` | El tono es una nota, una lista o `nulo` |
-| `tocar(muestra, volumen = 1, velocidad = 1, desde = 0, hasta = 1, pulsos = nulo)` | Toca una percusión o un sonido propio |
+| `nota(tono, duración = 1, volumen = 0.7, sinte = "triángulo", …)` | El tono es una nota, una lista o `nulo`. Además: `ataque`, `caida`, `sosten`, `relajacion`, `corte`, `resonancia`, `lado` y `vibrato` |
+| `tocar(muestra, volumen = 1, velocidad = 1, desde = 0, hasta = 1, pulsos = nulo, lado = 0, corte = nulo, resonancia = 0)` | Toca una percusión o un sonido propio |
 | `pulsos_de(muestra)` | Lo que dura |
 | `con_efecto(efecto, cantidad = 0.5, mezcla, pulsos = 0.75) { … }` | Aplica el efecto a lo que suena dentro |
 | `elegir(lista)` | Uno al azar |
@@ -998,6 +998,9 @@ mostrar((pasos_de([1, 2]) * 10 + onda_sierra).eventos()) // → [(0, 0.5, 10), (
 | `sonar(nombre, patrón, pulsos = 4)` | Lo repite en un `en_vivo`; un ciclo dura esos pulsos |
 | `tocar(pulsos = 4)` | Toca un ciclo, dentro de un `en_vivo` |
 | `sinte(x)`, `volumen(x)`, `velocidad(x)` | Como en `nota` y `tocar` |
+| `corte(x)`, `resonancia(x)`, `lado(x)` | Igual |
+| `ataque(x)`, `caída(x)`, `sostén(x)`, `relajación(x)`, `vibrato(x)` | Igual, solo para notas |
+| `a_los_lados(f)` | El patrón por la izquierda y, por la derecha, una copia transformada |
 | `largo(x)` | Qué parte de su hueco ocupa cada nota |
 | `subir(x)` | Semitonos más agudo |
 | `efecto(nombre, x = 0.5)` | Le pone un efecto |

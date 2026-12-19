@@ -87,6 +87,21 @@ test("también dentro de un en_vivo normal, con lo demás de ñ/música", async 
 da("los sonidos guardan sus ajustes", `constante s = notas([Do4, Mi4]).volumen([0.1, 0.2]).largo(0.5).sinte("bajo").eventos()
 mostrar(s.mapear((_, _2, x) => (x.tono, x.volumen, x.largo, x.sinte)))`, '[(60, 0.1, 0.5, "bajo"), (64, 0.2, 0.5, "bajo")]');
 
+test("cada ajuste del sonido llega hasta el final, y también puede ser un patrón", async () => {
+  const e = escenario();
+  e.evaluar(`usar "ñ/patrones"\nsonar("a", notas("do4 mi4").sinte("ácido").ataque(0.1).caída(0.2).sostén(0.3).relajación(0.4).corte("500 900").resonancia(0.5).vibrato(0.6).lado([-1, 1]))`);
+  await e.hasta(1.05);
+  assert.deepEqual(e.fallos, []);
+  const t = { sinte: "acido", volumen: 0.7, efectos: [], ataque: 0.1, caida: 0.2, sosten: 0.3, relajacion: 0.4, corte: 500, resonancia: 0.5, lado: -1, vibrato: 0.6 };
+  assert.deepEqual(e.timbres, [t, { ...t, corte: 900, lado: 1 }]);
+});
+test("a los lados: el original por la izquierda y la copia por la derecha", async () => {
+  const e = escenario();
+  e.evaluar(`usar "ñ/patrones"\nsonar("a", notas("do4").a_los_lados(p => p.subir(12)))`);
+  assert.deepEqual(await e.hasta(1), ["0 60", "0 72"]);
+  assert.deepEqual(e.timbres.map((t) => t.lado), [-0.8, 0.8]);
+});
+
 test("usar ñ/patrones y ñ/música a la vez no da conflictos", () => {
   assert.deepEqual(errores(`usar "ñ/patrones"\nusar "ñ/música"\nusar "ñ/matemáticas"\nen_vivo "a" { nota(Do4)\n esperar(1) }`), []);
 });

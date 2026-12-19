@@ -115,7 +115,7 @@ function mostrarFallo(e: unknown, p: Programa, antes = "", pista?: string) {
 
 // ── Ejecución ──────────────────────────────────────────────────
 
-const audio = new Audio();
+const audio = new Audio(new AudioContext({ latencyHint: "interactive" }));
 const motor = new MotorMusical(audio, {
   alFallar: (bucle, e, sigue) => mostrarFallo(e, programa!, bucle && `En «${bucle}»: `, sigue ? "Sigue sonando la versión anterior" : bucle ? "Este bucle se ha parado" : "Se ha parado la música"),
 });
@@ -225,7 +225,7 @@ function pintarSonidos() {
     oir.title = `Escuchar ${n}`;
     oir.onclick = async () => {
       await audio.ctx.resume();
-      audio.golpe(audio.ahora(), n, { volumen: 1, velocidad: 1, desde: 0, hasta: 1, efectos: [] });
+      audio.golpe(audio.ahora(), n, { volumen: 1, velocidad: 1, desde: 0, hasta: 1, lado: 0, corte: null, resonancia: 0, efectos: [] });
     };
     quitar.className = "quitar";
     quitar.textContent = "Quitar";

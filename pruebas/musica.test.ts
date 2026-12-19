@@ -118,6 +118,9 @@ for (const [que, codigo, patron] of [
   ["sonido", `tocar("lop")`, /No existe el sonido «lop». Hay: bombo, .*loop/],
   ["trozo", `tocar(bombo, desde: 0.5, hasta: 0.2)`, /«desde» tiene que ser menor/],
   ["efecto", `con_efecto("ecco") { }`, /No existe el efecto «ecco». Hay: eco, /],
+  ["corte", `nota(Do4, corte: 5)`, /El corte tiene que estar entre 20 y 20000/],
+  ["lado", `tocar(caja, lado: 2)`, /El lado tiene que estar entre -1 y 1/],
+  ["sostén", `nota(Do4, sostén: 3)`, /El sostén tiene que estar entre 0 y 1/],
   ["cantidad", `con_efecto("eco", 3) { }`, /La cantidad tiene que estar entre 0 y 1/],
 ] as const) {
   test(`error: ${que} no válido`, async () => {
@@ -239,4 +242,13 @@ test("barajar no pierde ni repite nada, y no toca la lista", async () => {
   assert.deepEqual(s.slice(0, 9).toSorted((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.notDeepEqual(s.slice(0, 9), s.slice(9));
   assert.deepEqual(s.slice(9), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+});
+
+test("los ajustes de una nota llegan a la salida; sin ellos, los decide el sintetizador", async () => {
+  const e = escenario();
+  e.evaluar(`nota(Do4)\nnota(Do4, sinte: "órgano", caída: 0.2, lado: -0.5, corte: 800)`);
+  await e.hasta(0.1);
+  assert.deepEqual(e.fallos, []);
+  const t = { sinte: "triangulo", volumen: 0.7, efectos: [], ataque: null, caida: null, sosten: null, relajacion: null, corte: null, resonancia: 0, lado: 0, vibrato: 0 };
+  assert.deepEqual(e.timbres, [t, { ...t, sinte: "organo", caida: 0.2, lado: -0.5, corte: 800 }]);
 });
