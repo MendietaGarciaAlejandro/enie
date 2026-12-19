@@ -1,6 +1,6 @@
 import { analizarLexico, type Token } from "./lexico.ts";
 import { ErrorEnie } from "./errores.ts";
-import type { Argumento, Caso, Destino, Expr, Funcion, Llamada, Nombre, Parametro, Patron, Rama, Segun, Sent, TipoEscrito } from "./arbol.ts";
+import type { Argumento, Caso, Destino, Expr, Funcion, Llamada, Nombre, Parametro, Patron, Rama, Segun, Sent, TipoEscrito, Hueco } from "./arbol.ts";
 
 const PRECEDENCIA: Record<string, number> = {
   o: 1, y: 2, "==": 4, "!=": 4, "<": 5, ">": 5, "<=": 5, ">=": 5, "??": 6, "..": 7, "..<": 7,
@@ -195,7 +195,7 @@ class Analizador {
         this.tomar();
         return { k: "asignar_varias", pos: e.pos, destinos, valor: this.expr() };
       }
-      if (e.k !== "nombre" && e.k !== "miembro" && e.k !== "indice") throw new ErrorEnie("No se puede guardar un valor aquí", e.pos);
+      if (e.k !== "nombre" && e.k !== "miembro" && e.k !== "indice") throw new ErrorEnie("No se puede guardar un valor aquí", e.pos, e.k === "quizas" ? "Compruébalo antes con «si … != nulo»" : undefined);
       this.tomar();
       return { k: "asignar", pos: e.pos, op: op.valor, destino: e, valor: this.expr() };
     }
@@ -389,7 +389,7 @@ class Analizador {
           ramas.push(rama);
         }
         this.pedir("=>", "después del caso", "Por ejemplo: Pendiente => mostrar(\"…\")");
-        if (!instruccion) rama.valor = this.expr();
+        if (!instruccion) rama.valor = this.salida();
         else rama.cuerpo = this.es("{") ? this.bloque("el caso") : [this.sentencia(false)];
         if (!this.si(",")) this.finSentencia();
       }
@@ -518,11 +518,16 @@ class Analizador {
       if (t.salto && !this.parentesis && t.valor !== "??") return izq;
       if (palabra) this.papel("operador");
       this.tomar();
-      const der = this.binaria(t.valor === "**" ? p : p + 1);
+      const der = t.valor === "??" && this.es("lanzar") ? this.salida() : this.binaria(t.valor === "**" ? p : p + 1);
       izq = t.valor === ".." || t.valor === "..<"
         ? { k: "rango", pos: izq.pos, desde: izq, hasta: der, excluye: t.valor === "..<" }
         : { k: "binario", pos: t.pos, op: t.valor, izq, der };
     }
+  }
+  /** Un valor, o `lanzar` en su lugar. */
+  salida(): Expr {
+    const { pos } = this.t;
+    return this.si("lanzar") ? { k: "lanzar", pos, valor: this.expr() } : this.expr();
   }
   prefijo(): Expr {
     const pos = this.t.pos;
@@ -535,13 +540,16 @@ class Analizador {
   sufijos(e: Expr, inicio: number): Expr {
     for (;;) {
       const t = this.t;
-      if (this.es(".")) {
-        this.tomar();
+      if (this.es(".") || this.es("?.")) {
+        const quizas = this.tomar().valor === "?.";
         // Tras un punto vale cualquier palabra, también las de Ñ.
         if (this.t.tipo !== "nombre" && this.t.tipo !== "clave") throw new ErrorEnie(`Esperaba un nombre después del punto, pero encontré ${this.describir()}`, this.t.pos);
         const n = this.tomar();
-        e = { k: "miembro", pos: n.pos, obj: e, nombre: n.valor, original: n.original };
+        const hueco: Hueco = { k: "hueco", pos: e.pos }, obj = e;
+        e = { k: "miembro", pos: n.pos, obj: quizas ? hueco : obj, nombre: n.valor, original: n.original };
         if (this.es("{") && !this.sinBloque && !this.t.salto) e = this.bloqueFinal({ k: "llamada", pos: e.pos, inicio, fn: e, args: [] });
+        // Si es nulo, tampoco se calcula lo que viene detrás.
+        if (quizas) return { k: "quizas", pos: t.pos, obj, hueco, resto: this.sufijos(e, inicio) };
       } else if (t.salto) return e;
       else if (this.es("(")) e = this.bloqueFinal({ k: "llamada", pos: e.pos, inicio, fn: e, args: this.argumentos() });
       else if (this.es("[")) {
@@ -618,7 +626,8 @@ class Analizador {
   flecha(pos: Token["pos"], params: Parametro[]): Expr {
     this.pedir("=>", "en la función");
     if (this.es("{")) return { k: "funcion", pos, genericos: [], params, cuerpo: this.bloque("la función") };
-    const valor = this.expr();
+    const valor = this.salida();
+    if (valor.k === "lanzar") return { k: "funcion", pos, genericos: [], params, cuerpo: [valor] };
     return { k: "funcion", pos, genericos: [], params, cuerpo: [{ k: "devolver", pos: valor.pos, valor }] };
   }
 
@@ -687,11 +696,11 @@ class Analizador {
         const cond = this.expr();
         if (!this.esPalabra("entonces")) throw new ErrorEnie(`Esperaba «entonces», pero encontré ${this.describir()}`, this.t.pos, "Como valor se escribe: si x > 0 entonces a sino b");
         this.papel("palabra").tomar();
-        const siSi = this.expr();
+        const siSi = this.salida();
         this.pedir("sino", "en este «si … entonces»");
-        return { k: "elegir", pos, cond, siSi, siNo: this.expr() };
+        return { k: "elegir", pos, cond, siSi, siNo: this.salida() };
       }
     }
-    throw new ErrorEnie(`Esperaba un valor, pero encontré ${this.describir()}`, pos);
+    throw new ErrorEnie(`Esperaba un valor, pero encontré ${this.describir()}`, pos, this.es("lanzar") ? "Como valor solo se usa tras ??, o en las salidas de «si … entonces … sino» y de «según»" : undefined);
   }
 }

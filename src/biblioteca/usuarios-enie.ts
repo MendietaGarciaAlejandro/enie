@@ -58,9 +58,7 @@ exportar estructura Cuentas {
         comprobar_que_vale(nombre, contraseña)
         constante cifrada = cifrar(contraseña)
         constante nuevos: Lista<Usuario> = este.bd.consultar("INSERT INTO enie_usuarios (nombre, único, administrador, cifrada) VALUES ({nombre.recortar()}, {unificado(nombre)}, {administrador}, {cifrada}) ON CONFLICT DO NOTHING RETURNING id, nombre, administrador")
-        constante u = nuevos.primero()
-        si u == nulo { lanzar "Ya hay alguien que se llama {nombre.recortar()}" }
-        devolver u
+        devolver nuevos.primero() ?? lanzar "Ya hay alguien que se llama {nombre.recortar()}"
     }
     // Solo si no hay ninguna, aunque la pidan dos a la vez. Es la de quien administra.
     función crear_primera(nombre: Texto, contraseña: Texto): Usuario {
@@ -77,8 +75,7 @@ exportar estructura Cuentas {
     }
     // También cierra las sesiones que tuviera abiertas, en cualquier equipo.
     función cambiar_contraseña(id: Número, nueva: Texto) {
-        constante u = este.todas().buscar(u => u.id == id)
-        si u == nulo { lanzar "Esa cuenta ya no existe" }
+        constante u = este.todas().buscar(u => u.id == id) ?? lanzar "Esa cuenta ya no existe"
         comprobar_que_vale(u.nombre, nueva)
         constante cifrada = cifrar(nueva)
         este.bd.ejecutar("UPDATE enie_usuarios SET cifrada = {cifrada} WHERE id = {id}")

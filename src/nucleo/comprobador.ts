@@ -383,7 +383,8 @@ export class Comprobador {
     }
     if (!info.retorno) {
       const r = this.ctx.retornos;
-      let t: Tipo = r.length ? r.reduce(unir) : NADA;
+      // Si solo lanza un error, vale donde se espera cualquier cosa.
+      let t: Tipo = r.length ? r.reduce(unir) : sale && declarado ? declarado : NADA;
       if (r.length && t.c !== "nada" && !sale) t = nulable(t);
       info.retorno = t;
     }
@@ -820,10 +821,7 @@ export class Comprobador {
         return;
       }
       case "lanzar": {
-        const t = this.expr(s.valor);
-        if (t.c !== "texto" && t.c !== "cualquiera" && !(t.c === "estructura" && t.def.id === "global#Error")) {
-          this.error(`No se puede lanzar un valor de tipo ${describir(t)}`, s.valor.pos, 'Por ejemplo: lanzar "No hay stock"');
-        }
+        this.lanza(s);
         return;
       }
       case "intentar":
@@ -970,8 +968,15 @@ export class Comprobador {
     return t;
   }
 
-  /** Una de las salidas de `si … entonces … sino` o de `según`: si se espera algo que puede ser nulo, una sola puede serlo. */
-  private salida(e: Expr, meta: Tipo | undefined, puedeSerNulo: boolean): Tipo {
+  private lanza(e: { valor: Expr }) {
+    const t = this.expr(e.valor);
+    if (t.c !== "texto" && t.c !== "cualquiera" && !(t.c === "estructura" && t.def.id === "global#Error")) {
+      this.error(`No se puede lanzar un valor de tipo ${describir(t)}`, e.valor.pos, 'Por ejemplo: lanzar "No hay stock"');
+    }
+  }
+  /** Una de las salidas de `si … entonces … sino` o de `según`: si se espera algo que puede ser nulo, una sola puede serlo. Sin tipo si lanza un error. */
+  private salida(e: Expr, meta: Tipo | undefined, puedeSerNulo: boolean): Tipo | undefined {
+    if (e.k === "lanzar") { this.lanza(e); e.tipo = CUALQUIERA; return undefined; }
     if (meta && tieneLibres(meta)) meta = undefined;
     if (!meta || !puedeSerNulo) return this.valor(e, meta, "este valor");
     const t = this.expr(e, nulable(meta));
@@ -1043,6 +1048,11 @@ export class Comprobador {
         const a = this.expr(e.izq);
         if (e.op === "??") {
           const base = a.c === "nulable" ? a.de : a;
+          if (e.der.k === "lanzar") {
+            if (a.c !== "nulable" && a.c !== "cualquiera") this.error(a.c === "nulo" ? "Esto siempre es nulo" : "Esto nunca es nulo, así que ?? no hace falta", e.pos);
+            this.salida(e.der, undefined, false);
+            return base;
+          }
           if (a.c === "cualquiera" || a.c === "nulo") return unir(a, this.expr(e.der)).c === "nulable" ? CUALQUIERA : a.c === "nulo" ? e.der.tipo! : CUALQUIERA;
           if (a.c !== "nulable") this.error("Esto nunca es nulo, así que ?? no hace falta", e.pos);
           const b = this.expr(e.der, base);
@@ -1066,7 +1076,8 @@ export class Comprobador {
           this.ambito = this.ambito.padre!;
           return t;
         };
-        return unir(rama(e.siSi, true), rama(e.siNo, false));
+        const a = rama(e.siSi, true), b = rama(e.siNo, false);
+        return a && b ? unir(a, b) : a ?? b ?? CUALQUIERA;
       }
       case "segun": {
         // Se traduce a una función aparte, que se pausa si lo hace alguna de sus ramas.
@@ -1075,11 +1086,27 @@ export class Comprobador {
         ctx.info.llamadas.add(info);
         this.ctx = { ...ctx, info };
         const ts: Tipo[] = [];
-        this.segun(e, (r) => { ts.push(this.salida(r.valor!, esperado, puedeSerNulo)); }, true);
+        this.segun(e, (r) => { const t = this.salida(r.valor!, esperado, puedeSerNulo); if (t) ts.push(t); }, true);
         this.ctx = ctx;
         return ts.length ? ts.reduce(unir) : CUALQUIERA;
       }
       case "miembro": return this.miembro(e, esperado);
+      case "hueco": return e.es!;
+      case "lanzar": return this.error("«lanzar» no es un valor", e.pos);
+      case "quizas": {
+        const t = this.expr(e.obj);
+        if (t.c === "nulo") return this.error("Esto siempre es nulo", e.pos);
+        if (t.c !== "nulable" && t.c !== "cualquiera") this.error("Esto nunca es nulo, así que basta con un punto", e.pos);
+        e.hueco.es = sinNulo(t);
+        // Como «según», se traduce a una función aparte, que se pausa si lo hace algo de lo que sigue.
+        const info = e.info = crearInfo("?."), ctx = this.ctx;
+        this.infos.push(info);
+        ctx.info.llamadas.add(info);
+        this.ctx = { ...ctx, info };
+        const r = this.expr(e.resto, esperado);
+        this.ctx = ctx;
+        return r.c === "nada" || r.c === "cualquiera" ? r : nulable(r);
+      }
       case "indice": {
         const t = this.expr(e.obj);
         if (t.c === "lista" || t.c === "texto") { this.valor(e.indice, NUMERO, "la posición"); return t.c === "lista" ? t.de : TEXTO; }
@@ -1168,7 +1195,7 @@ export class Comprobador {
       return s.info ? this.tipoFuncion(s.info) : s.tipo;
     }
     if (this.ampliacionDe(t, e.nombre, e.pos)) return this.error(`Para llamar a «${e.original}» faltan los paréntesis`, e.pos, `Escribe .${e.original}()`);
-    if (t.c === "nulable") return this.error(`Esto puede ser nulo, y nulo no tiene «${e.original}»`, e.pos, "Compruébalo antes con «si … != nulo»");
+    if (t.c === "nulable") return this.error(`Esto puede ser nulo, y nulo no tiene «${e.original}»`, e.pos, `Compruébalo antes con «si … != nulo», o escribe ?.${e.original} para que, si lo es, el resultado también lo sea`);
     if (t.c === "estructura" || t.c === "interfaz") {
       const c = t.def.campos.find((x) => x.nombre === e.nombre);
       if (c) {

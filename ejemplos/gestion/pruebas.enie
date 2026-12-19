@@ -115,7 +115,7 @@ prueba "la factura lleva los datos de quien la hizo, aunque luego cambien" {
     guardar_empresa(bd, Cliente(nombre: "Taller Begoña", nif: "B12345674", dirección: "Río, 5"))
     emitir(bd, ids[0], hoy())
     guardar_empresa(bd, Cliente(nombre: "Taller Nuevo", nif: "A58818501", dirección: "Mar, 6"))
-    comprobar(ids.mapear(i => "{buscar_factura(bd, i).emisor}") == ["Taller Begoña", "Taller Nuevo"])
+    comprobar(ids.mapear(i => buscar_factura(bd, i).emisor?.nombre) == ["Taller Begoña", "Taller Nuevo"])
 }
 
 prueba "una base de datos de la primera versión se pone al día sin perder nada" {

@@ -407,6 +407,8 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
       return mapa(casos.map(([n, , campos]) => [n, campos.length ? (...v: unknown[]) => new Caso(datos, n, v) : new Caso(datos, n, [])]));
     },
     error: (v: unknown) => (v instanceof ErrorEjecucion ? v : new ErrorEjecucion(aTexto(v))),
+    /** Como valor: deja a medias lo que se estuviera calculando. */
+    lanzar(v: unknown): never { throw v instanceof ErrorEjecucion ? v : new ErrorEjecucion(aTexto(v)); },
     capturar: traducir,
     mostrar: (...v: unknown[]) => { escribir(v.map((x) => aTexto(x)).join(" ")); return null; },
     nuevo: (C: any, ...args: unknown[]) => new C(...args.map(haciaJs)),

@@ -61,8 +61,14 @@ export type Expr =
   | (Base & Segun & { k: "segun"; info?: InfoFuncion })
   | (Base & { k: "miembro"; obj: Expr; nombre: string; original: string; sim?: Simbolo })
   | (Base & { k: "indice"; obj: Expr; indice: Expr })
+  /** `obj?.resto`: en el resto, `hueco` es el valor de `obj`, cuando no es nulo. `info` dice si se pausa. */
+  | (Base & { k: "quizas"; obj: Expr; hueco: Hueco; resto: Expr; info?: InfoFuncion })
+  | Hueco
+  /** Solo donde puede no hacer falta un valor: tras `??`, y en las salidas de `si … entonces` y de `según`. */
+  | (Base & { k: "lanzar"; valor: Expr })
   | (Base & { k: "llamada"; fn: Expr; args: Argumento[]; plan?: PlanLlamada; /** Dónde está en el código, con su bloque. */ inicio: number; fin?: number })
   | Funcion;
+export type Hueco = Base & { k: "hueco"; es?: Tipo };
 export type Llamada = Extract<Expr, { k: "llamada" }>;
 
 export type PlanLlamada = { args: (Expr | undefined)[] } & (

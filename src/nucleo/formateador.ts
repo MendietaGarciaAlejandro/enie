@@ -45,7 +45,7 @@ function piezas(s: string, tokens: Token[]): Pieza[] {
 }
 function escrito(t: Token, s: string, antes: Token | undefined, despues: Token): string {
   // Tras un punto o ante dos puntos es el nombre de un campo o de una clave, y se deja como está.
-  const libre = es(antes, ".") || es(despues, ":");
+  const libre = es(antes, ".", "?.") || es(despues, ":");
   if (!libre && (t.tipo === "clave" || t.tipo === "nombre") && Object.hasOwn(CON_TILDE, t.valor)) return CON_TILDE[t.valor];
   return s.slice(t.inicio, t.fin);
 }
@@ -67,7 +67,7 @@ function escribir(lineas: Pieza[][]): string {
     const cierres = ts.findIndex((t) => !cierra(t)), cuantos = cierres < 0 ? ts.length : cierres;
     let nivel = abiertos.at(-1)?.dentro ?? 0;
     if (cuantos) nivel = abiertos.at(-cuantos)!.linea;
-    else if (es(primero, ".", "??") || (enlaza(previo) && !cierra(primero))) {
+    else if (es(primero, ".", "?.", "??") || (enlaza(previo) && !cierra(primero))) {
       // sonar("a", notas(x)
       //     .rápido(2))
       if (!abiertos.length || abiertos.at(-1)!.empezado) nivel++;
@@ -91,7 +91,7 @@ function escribir(lineas: Pieza[][]): string {
 
 /** ¿Va un espacio entre estos dos tokens? */
 function separa(a: Token, b: Token): boolean {
-  if (es(b, ",", ";", ")", "]", "?", ":", ".", "..", "..<") || es(a, "(", "[", ".", "..", "..<", "...")) return false;
+  if (es(b, ",", ";", ")", "]", "?", ":", ".", "?.", "..", "..<") || es(a, "(", "[", ".", "?.", "..", "..<", "...")) return false;
   if (a.papel === "signo" || (es(a, "{") && es(b, "}"))) return false;
   if (es(a, "{") || es(b, "{", "}")) return true;
   if (b.papel === "angulo") return false;

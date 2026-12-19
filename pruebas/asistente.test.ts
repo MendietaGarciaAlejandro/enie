@@ -65,3 +65,5 @@ test("los errores no impiden explicar el resto, y llevan su módulo", () => {
   assert.equal(roto.errores.length, 1);
   assert.equal(analizar("p", entorno(`usar "./nada"`)).errores[0].message, 'No encuentro el archivo "./nada"');
 });
+
+sugiere("tras ?., lo que tiene si no es nulo", `${E}constante d: Cliente? = c\nmostrar(d?.|)`, ["nombre", "saldo", "debe"], ["mostrar"]);

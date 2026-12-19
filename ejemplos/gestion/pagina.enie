@@ -167,8 +167,7 @@ función preparar_pantalla(r: Texto) {
     aviso = ""
     constante [qué, ...resto] = r.dividir("/")
     constante cuál = resto.primero() ?? ""
-    constante yo = acceso.persona
-    si qué == "cuenta" y yo != nulo y yo.administrador {
+    si qué == "cuenta" y (acceso.persona?.administrador ?? falso) {
         intentar { personas = pedir("/usuarios") } capturar e { aviso = e.mensaje }
     }
     si qué == "cliente" o qué == "empresa" {
@@ -191,7 +190,7 @@ función en_palabras(f: Factura): Texto {
         Cobrada => "Cobrada"
     }
 }
-función escribir_fecha(f: Fecha?): Texto { devolver si f == nulo entonces "" sino f.formato("DD/MM/AAAA") }
+función escribir_fecha(f: Fecha?): Texto { devolver f?.formato("DD/MM/AAAA") ?? "" }
 
 // Las columnas con números se alinean a la derecha, también en el título.
 función cabecera(nombres: Lista<Texto>, números: Lista<Texto>) {

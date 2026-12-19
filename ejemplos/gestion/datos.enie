@@ -41,9 +41,7 @@ exportar función clientes(bd: Conexión): Lista<Cliente> {
 }
 función buscar_cliente(bd: Conexión, id: Número): Cliente {
     constante encontrados: Lista<Cliente> = bd.consultar("SELECT * FROM clientes WHERE id = {id}")
-    constante c = encontrados.primero()
-    si c == nulo { lanzar "Ese cliente ya no existe" }
-    devolver c
+    devolver encontrados.primero() ?? lanzar "Ese cliente ya no existe"
 }
 
 // Si no tiene id, es nuevo. Devuelve su id.
@@ -125,9 +123,7 @@ exportar función facturas(bd: Conexión): Lista<Factura> {
     })
 }
 exportar función buscar_factura(bd: Conexión, id: Número): Factura {
-    constante f = facturas(bd).buscar(f => f.id == id)
-    si f == nulo { lanzar "Esa factura ya no existe" }
-    devolver f
+    devolver facturas(bd).buscar(f => f.id == id) ?? lanzar "Esa factura ya no existe"
 }
 función buscar_borrador(bd: Conexión, id: Número): Factura {
     constante f = buscar_factura(bd, id)

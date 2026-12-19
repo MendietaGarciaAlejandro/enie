@@ -97,7 +97,7 @@ De los que se aplican antes a los que se aplican después:
 
 | Operadores | Qué hacen |
 |---|---|
-| `f(x)` `a.b` `a[i]` | Llamar, leer un campo, leer una posición |
+| `f(x)` `a.b` `a?.b` `a[i]` | Llamar, leer un campo (con `?.`, si no es nulo), leer una posición |
 | `**` | Elevar. `2 ** 3 ** 2` es `2 ** 9` |
 | `-x` | Cambiar el signo. `-2 ** 2` es `-4` |
 | `*` `/` `%` | Multiplicar, dividir, resto |
@@ -153,6 +153,18 @@ mostrar(largo(nulo), largo("hola")) // → 0 4
 
 constante edades: Mapa<Número> = { Ana: 31 }
 mostrar(edades.obtener("Luis") ?? 18) // → 18
+```
+
+Con `?.` se lee un campo o se llama a un método de algo que puede ser nulo. Si lo es, el resultado también, y lo que sigue no se calcula. Con `?? lanzar`, que falte es un error.
+
+```enie
+estructura Persona { nombre: Texto, jefe: Persona? = nulo }
+constante luis = Persona("Luis")
+constante ana = Persona("Ana", luis)
+mostrar(ana.jefe?.nombre, luis.jefe?.nombre.longitud()) // → Luis nulo
+
+función jefe_de(p: Persona): Persona { devolver p.jefe ?? lanzar "{p.nombre} no tiene jefe" }
+intentar { jefe_de(luis) } capturar e { mostrar(e.mensaje) } // → Luis no tiene jefe
 ```
 
 ```enie
@@ -240,7 +252,7 @@ mostrar(n) // → 1
 
 ### Errores
 
-`lanzar` detiene lo que se está haciendo. `capturar` lo recoge y `finalmente` se ejecuta siempre.
+`lanzar` detiene lo que se está haciendo. `capturar` lo recoge y `finalmente` se ejecuta siempre. También puede ir en lugar de un valor: tras `??`, en las salidas de `si … entonces … sino` y de `según`, y en `x => lanzar …`.
 
 ```enie
 función retirar(saldo: Número, cantidad: Número): Número {

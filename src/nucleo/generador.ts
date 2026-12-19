@@ -251,6 +251,12 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
         if (t.c === "cualquiera") return `$.miembro(${this.expr(e.obj)}, ${this.claves(e)})`;
         return `${this.expr(e.obj)}.${e.nombre}`;
       }
+      case "hueco": return "$q";
+      case "lanzar": return `$.lanzar(${this.expr(e.valor)})`;
+      case "quizas": {
+        const s = this.dentroDe(false, () => `{ return $q == null ? null : ${this.expr(e.resto)}; }`), obj = this.expr(e.obj);
+        return e.info!.suspende ? this.esperar(`(function* ($q) ${s})(${obj})`) : `(($q) => ${s})(${obj})`;
+      }
       case "indice": return `$.indice(${this.expr(e.obj)}, ${this.expr(e.indice)})`;
       case "funcion": return this.funcion(e, "");
       case "llamada": return this.llamada(e);

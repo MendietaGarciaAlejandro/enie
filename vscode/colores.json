@@ -87,7 +87,7 @@
     "signos": {
       "patterns": [
         { "name": "storage.type.function.arrow.enie", "match": "=>" },
-        { "name": "keyword.operator.enie", "match": "\\.\\.<|\\.\\.\\.|\\.\\.|==|!=|<=|>=|\\+=|-=|\\*=|/=|\\?\\?|\\*\\*|[-+*/%=<>?]" }
+        { "name": "keyword.operator.enie", "match": "\\.\\.<|\\.\\.\\.|\\.\\.|==|!=|<=|>=|\\+=|-=|\\*=|/=|\\?\\?|\\?\\.|\\*\\*|[-+*/%=<>?]" }
       ]
     }
   }

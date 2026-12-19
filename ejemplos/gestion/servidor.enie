@@ -69,8 +69,7 @@ atender("POST /clave") { p =>
 
 // Solo para quien administra.
 función administrando(p: Petición, bloque: () => Nada): Cualquiera {
-    constante yo = cuentas.quién(p)
-    si yo == nulo o no yo.administrador { devolver rechazar(403, "Solo puede hacerlo quien administra") }
+    si no (cuentas.quién(p)?.administrador ?? falso) { devolver rechazar(403, "Solo puede hacerlo quien administra") }
     devolver o_rechazar {
         bloque()
         devolver cuentas.todas()
