@@ -126,7 +126,7 @@ function mostrarFallo(e: unknown, p: Programa, antes = "", pista?: string) {
 // ── Ejecución ──────────────────────────────────────────────────
 
 const audio = new Audio(new AudioContext({ latencyHint: "interactive" }));
-const motor = new MotorMusical(audio, {
+export const motor = new MotorMusical(audio, {
   alSonar: (s) => vista.sono(s),
   alFallar: (bucle, e, sigue) => mostrarFallo(e, programa!, bucle && `En «${bucle}»: `, sigue ? "Sigue sonando la versión anterior" : bucle ? "Este bucle se ha parado" : "Se ha parado la música"),
 });

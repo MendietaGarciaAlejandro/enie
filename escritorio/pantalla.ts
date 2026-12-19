@@ -4,7 +4,8 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { ipcRenderer, webUtils } from "electron";
 import { archivos, datos } from "../src/biblioteca/servidor.ts";
-import { editor, iniciar } from "../web/editor.ts";
+import { crearOsc } from "../src/biblioteca/osc.ts";
+import { editor, iniciar, motor } from "../web/editor.ts";
 import { EJEMPLOS } from "../web/ejemplos.ts";
 import { ponerMarco } from "./marco.ts";
 
@@ -98,7 +99,7 @@ const ORDENES: Record<string, (dato?: string) => unknown> = {
 ipcRenderer.on("orden", (_, orden: string, dato?: string) => ORDENES[orden](dato));
 
 iniciar({
-  bibliotecas: { "ñ/archivos": archivos, "ñ/datos": datos },
+  bibliotecas: { "ñ/archivos": archivos, "ñ/datos": datos, "ñ/motor_osc": crearOsc(() => motor) },
   leer: (id) => (existsSync(id) ? leer(id) : undefined),
   resolver(_, r) {
     const completa = resolve(_ === SIN_NOMBRE ? homedir() : dirname(_), r);

@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { FECHAS } from "../src/biblioteca/fechas.ts";
 import { MUSICA } from "../src/biblioteca/musica-enie.ts";
 import { MIDI } from "../src/biblioteca/midi-enie.ts";
+import { OSC } from "../src/biblioteca/osc-enie.ts";
 import { EFECTOS_DISPONIBLES, MUESTRAS, SINTES } from "../src/biblioteca/musica.ts";
 import { PATRONES } from "../src/biblioteca/patrones.ts";
 import { FIRMAS_GLOBALES, FIRMAS_METODOS } from "../src/nucleo/firmas.ts";
@@ -59,7 +60,7 @@ const TITULOS: Record<string, string> = { texto: "Texto", numero: "Número", dec
 for (const [tipo, firmas] of Object.entries(FIRMAS_METODOS)) completa(TITULOS[tipo], nombres(firmas));
 completa("Bibliotecas", nombres(FIRMAS_GLOBALES).filter((n) => n !== "Error"));
 for (const [modulo, b] of Object.entries(BIBLIOTECAS)) {
-  const titulo = modulo.replace("matematicas", "matemáticas").replace("motor_midi", "midi").replace("motor", "música");
+  const titulo = modulo.replace("matematicas", "matemáticas").replace("motor_midi", "midi").replace("motor_osc", "osc").replace("motor", "música");
   completa(titulo, nombres(b.firmas).filter((n) => !/^(Do|Re|Mi|Fa|Sol|La|Si)\d/.test(n) && !MUESTRAS.includes(n) && n !== "Conexion" && n !== "marcar_origen"));
 }
 // De ñ/fechas, lo exportado y los métodos de sus estructuras, que van con una sangría.
@@ -71,6 +72,8 @@ const INTERNAS = new Set(["empieza", "con_valor", "mover", "copia", "con_tiempo"
 completa("ñ/patrones", [...PATRONES.matchAll(/^(?:exportar (?:función|constante|estructura)| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]).filter((n) => !INTERNAS.has(n)));
 
 completa("ñ/midi", [...MIDI.matchAll(/^(?:exportar función| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]));
+
+completa("ñ/osc", [...OSC.matchAll(/^(?:exportar función| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]));
 
 test("están todas las palabras del lenguaje", () => {
   const lista = doc.slice(doc.indexOf("No pueden ser nombres de variables ni de funciones:")).split("\n")[2];

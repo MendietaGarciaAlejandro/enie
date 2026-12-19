@@ -65,6 +65,8 @@ interface Version { bloque: unknown; efectos: Efecto[]; semilla: string; lugar: 
 interface Bucle { nombre: string; actual?: Version; previo?: Version; siguiente?: Version; version: unknown; termina: boolean; vuelta: number; hilo?: Hilo }
 /** Lo que se ejecuta al pulsar las teclas de un teclado MIDI. */
 interface Teclado { entrada: string | null; canal: number | null; bloque: unknown; version: unknown; datos: Record<symbol, unknown> }
+/** Algo que escucha fuera, como un puerto de la red, y el bloque que se ejecuta con cada mensaje. */
+interface Escucha { bloque: unknown; version: unknown; datos: Record<symbol, unknown>; cerrar(): void }
 interface Pendiente { pulso: number; hilo: Hilo; seguir: () => void }
 /** Desde `pulso`, que suena en `seg`, el tempo es `bpm`. */
 interface Tramo { pulso: number; seg: number; bpm: number }
@@ -82,6 +84,9 @@ export class MotorMusical {
   salida: Salida;
   bucles = new Map<string, Bucle>();
   private teclados = new Map<string, Teclado>();
+  private escuchas = new Map<string, Escucha>();
+  /** Si el tempo lo marca otro programa: de qué entrada, y qué versión del programa lo pidió. */
+  externo?: { entrada: string | null; version: unknown };
   private anticipo: number;
   private alFallar: OpcionesMotor["alFallar"];
   private alSonar: OpcionesMotor["alSonar"];
@@ -100,7 +105,7 @@ export class MotorMusical {
     this.alSonar = alSonar;
   }
 
-  get sonando(): boolean { return this.cola.length > 0 || this.bucles.size > 0; }
+  get sonando(): boolean { return this.cola.length > 0 || this.bucles.size > 0 || this.escuchas.size > 0; }
   segundos(pulso: number): number {
     const t = this.tramos.findLast((t) => t.pulso <= pulso) ?? this.tramos[0];
     return t.seg + ((pulso - t.pulso) * 60) / t.bpm;
@@ -128,6 +133,10 @@ export class MotorMusical {
       // Los bucles que ya no están en el programa acaban su vuelta y se van.
       if (this.principal === hilo && !hilo.cancelado) for (const b of this.bucles.values()) if (b.version !== version) this.terminar(b);
       if (this.principal === hilo && !hilo.cancelado) for (const [k, t] of this.teclados) if (t.version !== version) this.teclados.delete(k);
+      if (this.principal === hilo && !hilo.cancelado) {
+        for (const [k, e] of this.escuchas) if (e.version !== version) { e.cerrar(); this.escuchas.delete(k); }
+        if (this.externo?.version !== version) this.externo = undefined;
+      }
       return v;
     });
   }
@@ -156,6 +165,9 @@ export class MotorMusical {
     for (const b of this.bucles.values()) b.hilo?.cancelar();
     this.bucles.clear();
     this.teclados.clear();
+    for (const e of this.escuchas.values()) e.cerrar();
+    this.escuchas.clear();
+    this.externo = undefined;
     this.cola = [];
     this.esperando = [];
     this.avisos.clear();
@@ -218,6 +230,8 @@ export class MotorMusical {
   }
   tempo(bpm: number): void {
     if (!(bpm >= 20 && bpm <= 999)) throw new ErrorEjecucion("El tempo tiene que estar entre 20 y 999");
+    // Si el tempo lo marca otro, el del programa no cuenta.
+    if (this.externo) return;
     const p = this.pulso();
     if (this.tempoEn(p) !== bpm || this.tramos.at(-1)!.pulso > p) this.nuevoTramo(p, this.segundos(p), bpm);
   }
@@ -246,6 +260,28 @@ export class MotorMusical {
     }
     return fines;
   }
+  /** Abre algo que escucha fuera. Si ya estaba abierto, solo cambia lo que se hace con cada mensaje. */
+  escuchar(clave: string, bloque: unknown, abrir: (lanzar: (...valores: unknown[]) => void, fallar: (e: unknown) => void) => () => void): void {
+    const datos = Hilo.actual!.datos, antes = this.escuchas.get(clave), nuevo = { bloque, version: datos[VERSION], datos: { ...datos } };
+    if (antes) { Object.assign(antes, nuevo); return; }
+    const e: Escucha = { ...nuevo, cerrar() {} };
+    this.escuchas.set(clave, e);
+    e.cerrar = abrir((...valores) => {
+      const hilo = new Hilo(llamar(e.bloque, ...valores), { ...e.datos, [PULSO]: Math.max(0, this.pulsoEn(this.salida.ahora() + 0.005)) });
+      hilo.iniciar().fin.catch((x) => this.alFallar(clave, x, false));
+    }, (x) => { e.cerrar(); this.escuchas.delete(clave); this.alFallar(clave, x, false); });
+  }
+  seguirReloj(entrada: string | null): void { this.externo = { entrada, version: Hilo.actual!.datos[VERSION] }; }
+  /**
+   * El reloj de fuera está en el pulso `pulso` en el segundo `seg`, a `bpm`. Se le alcanza corriendo o frenando
+   * un poco, sin saltos. `vuelta` es cada cuánto da igual un pulso que otro: un compás, o un pulso si no se sabe cuál es el primero.
+   */
+  ajustar(pulso: number, seg: number, bpm: number, vuelta: number): void {
+    const cuando = this.salida.ahora() + this.anticipo, p = this.pulsoEn(cuando), fuera = pulso + ((cuando - seg) * bpm) / 60;
+    const falta = fuera - p - vuelta * Math.round((fuera - p) / vuelta);
+    this.nuevoTramo(p, cuando, Math.max(20, Math.min(999, bpm * (1 + Math.max(-0.25, Math.min(0.25, falta))))));
+  }
+
   /** Si el hilo actual responde a una tecla, que seguirá sonando hasta que se suelte. */
   get conTecla(): boolean { return !!Hilo.actual?.datos[SOLTAR]; }
   alSoltar(f: () => void): void { (Hilo.actual?.datos[SOLTAR] as (() => void)[] | undefined)?.push(f); }

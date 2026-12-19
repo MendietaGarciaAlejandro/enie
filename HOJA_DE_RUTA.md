@@ -87,9 +87,9 @@ Es la prioridad actual. Tan completa como Sonic Pi y Strudel, con las dos formas
 
 ### Conexión con el exterior
 - [x] MIDI, de entrada y de salida
-- [ ] OSC, de entrada y de salida
+- [x] OSC, de entrada y de salida
 - [x] Grabar lo que suena en un archivo de audio
-- [ ] Sincronizar el tempo con otros programas
+- [x] Sincronizar el tempo con otros programas por reloj MIDI
 
 **Hecho cuando** una pieza real de Sonic Pi y otra de Strudel se pueden reescribir en Ñ sin perder nada.
 

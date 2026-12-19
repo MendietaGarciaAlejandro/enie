@@ -1,6 +1,7 @@
 import { matematicas, tiempo } from "../src/biblioteca/comun.ts";
 import { crearMidi } from "../src/biblioteca/midi.ts";
 import { crearMusica, MotorMusical, MUESTRAS, type Ajuste, type Efecto, type Sonado, type Timbre } from "../src/biblioteca/musica.ts";
+import { crearOsc } from "../src/biblioteca/osc.ts";
 import { correrPruebas, crearPruebas, type Prueba } from "../src/biblioteca/pruebas.ts";
 import { datos } from "../src/biblioteca/servidor.ts";
 import { cargar, ejecutarModulos, localizar, type Biblioteca } from "../src/ejecucion/ejecutor.ts";
@@ -13,7 +14,7 @@ import { formatear } from "../src/nucleo/formateador.ts";
 /** Para los programas que usan música sin escucharla. */
 const mudo = new MotorMusical({ ahora: () => 0, nota() {}, golpe() {}, duracion: () => 1, muestras: () => MUESTRAS }, { alFallar() {} });
 let pruebas: Prueba[] = [];
-const base: Record<string, Biblioteca> = { "ñ/motor": crearMusica(() => mudo), "ñ/motor_midi": crearMidi(() => mudo, { salidas: () => [], entradas: () => [], enviar() {}, alRecibir() {} }), "ñ/pruebas": crearPruebas((p) => pruebas.push(p)), "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/datos": datos };
+const base: Record<string, Biblioteca> = { "ñ/motor": crearMusica(() => mudo), "ñ/motor_midi": crearMidi(() => mudo, { salidas: () => [], entradas: () => [], enviar() {}, alRecibir() {} }), "ñ/motor_osc": crearOsc(() => mudo), "ñ/pruebas": crearPruebas((p) => pruebas.push(p)), "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/datos": datos };
 
 export function preparar(fuente: string, libs = base, otros: Record<string, string> = {}, vigilar = false): Programa {
   const archivos: Record<string, string> = { principal: fuente, ...otros };
@@ -69,16 +70,17 @@ export function escenario() {
     duracion: (m) => duraciones[m], muestras: () => Object.keys(duraciones),
   }, { anticipo: 0.1, alSonar: (s) => sonados.push(s), alFallar: (b, e, sigue) => fallos.push(`${b}: ${localizar(e, { modulos: [] } as never).mensaje}${sigue ? " (sigue)" : ""}`) });
   const enviados: string[] = [];
-  let recibir: (datos: number[], entrada: string) => void = () => {};
+  let recibir: (datos: number[], entrada: string, cuando?: number) => void = () => {};
   const midi = crearMidi(() => motor, {
     salidas: () => ["Sinte"], entradas: () => ["Teclado"], alRecibir: (f) => { recibir = f; },
     enviar: (c, d, salida) => enviados.push(`${+(c - 0.1).toFixed(3)} ${d.join(" ")}${salida ? ` ${salida}` : ""}`),
   });
-  const libs = { ...base, "ñ/motor": crearMusica(() => motor), "ñ/motor_midi": midi };
+  const libs = { ...base, "ñ/motor": crearMusica(() => motor), "ñ/motor_midi": midi, "ñ/motor_osc": crearOsc(() => motor) };
   return {
     motor, sonidos, fallos, timbres, cambios, efectos, sonados, enviados,
     /** Un mensaje MIDI que llega de fuera. */
     recibir: (...datos: number[]) => recibir(datos, "Teclado"),
+    recibirEn: (cuando: number, ...datos: number[]) => recibir(datos, "Teclado", cuando),
     evaluar(fuente: string) {
       const $ = crearRuntime({ escribir: () => {}, fallar: (e) => fallos.push(String(e)) });
       const entera = `usar "ñ/musica"\n${fuente}`;

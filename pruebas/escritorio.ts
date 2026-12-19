@@ -232,6 +232,15 @@ paso("carga un SoundFont, lo toca y lo recuerda", async () => {
   await app.poner(antes);
 });
 
+paso("habla consigo misma por OSC", async () => {
+  const antes = await app.texto(), [puerto] = await puertosLibres(1);
+  await app.poner(`usar "ñ/osc"\nescuchar_osc(${puerto}) { ruta, valores => mostrar(ruta, valores) }\nen_vivo "a" { osc("/hola", [1, 0.7], puerto: ${puerto})\n esperar(0.5) }`);
+  await app.ejecutar();
+  await hasta(async () => (await app.salida()).includes("/hola [1, 0.7]"), "que llegue el mensaje");
+  await app.parar();
+  await app.poner(antes);
+});
+
 paso("guarda conservando los saltos de línea del archivo", async () => {
   await hasta(async () => (await app.titulo()).startsWith("● canción.enie"), "que marque los cambios");
   await app.menu("Guardar");

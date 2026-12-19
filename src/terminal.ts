@@ -1,6 +1,7 @@
 import { matematicas, tiempo } from "./biblioteca/comun.ts";
 import { crearMidi, type PuertoMidi } from "./biblioteca/midi.ts";
 import { crearMusica, MotorMusical, MUESTRAS, NOTAS, type Efecto } from "./biblioteca/musica.ts";
+import { crearOsc } from "./biblioteca/osc.ts";
 import { crearPruebas, type Prueba } from "./biblioteca/pruebas.ts";
 import { archivos, datos } from "./biblioteca/servidor.ts";
 import { ejecutarModulos, type Biblioteca, type CuerpoModulo } from "./ejecucion/ejecutor.ts";
@@ -43,7 +44,7 @@ const puerto: PuertoMidi = {
 export const pruebas: Prueba[] = [];
 
 export const BIBLIOTECAS: Record<string, Biblioteca> = {
-  "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/archivos": archivos, "ñ/datos": datos, "ñ/motor": crearMusica(obtenerMotor), "ñ/motor_midi": crearMidi(obtenerMotor, puerto),
+  "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/archivos": archivos, "ñ/datos": datos, "ñ/motor": crearMusica(obtenerMotor), "ñ/motor_midi": crearMidi(obtenerMotor, puerto), "ñ/motor_osc": crearOsc(obtenerMotor),
   "ñ/pruebas": crearPruebas((p) => pruebas.push(p)),
 };
 

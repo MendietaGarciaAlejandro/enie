@@ -500,6 +500,25 @@ teclado { tono, fuerza =>                                // suena mientras tiene
 
 `salidas_midi()` y `entradas_midi()` dicen lo que hay conectado. Se elige una con parte de su nombre: `midi(Do4, salida: "yamaha")`. Para mandar notas a otro programa del mismo equipo hace falta un cable virtual, como loopMIDI en Windows o el IAC de Mac.
 
+### Ir a la vez que otros programas
+
+Con `usar "ñ/midi"`, `mandar_reloj()` marca el tempo a otro programa o aparato, y `seguir_reloj()` hace que Ñ siga el suyo: mientras tanto, `tempo` no cuenta. Si el otro envía el aviso de empezar, coinciden también los compases.
+
+### OSC
+
+`usar "ñ/osc"` manda y recibe mensajes por la red, para hablar con SuperCollider, TouchOSC, Processing o Resolume. Funciona en la app de escritorio y en la terminal, no en la web.
+
+```
+usar "ñ/osc"
+
+osc("/luz/1", [0.5, "azul"], puerto: 9000)                         // a este equipo; a otro, con equipo: "192.168.1.20"
+sonar("batería", golpes("bombo caja").por_osc("/golpe", 9000))     // un mensaje por golpe
+
+escuchar_osc(9001) { ruta, valores => mostrar(ruta, valores) }
+```
+
+Solo se escucha a los programas de este equipo. Para recibir también de otros, `escuchar_osc(9001, red: verdadero)`; hazlo en redes de confianza, porque cualquiera que esté en ella podrá mandar mensajes.
+
 ## Publicar una versión
 
 GitHub pasa las pruebas en Windows, Mac y Linux con cada cambio que se sube. Para publicar, cambia `version` en `package.json`, guarda el commit y sube una etiqueta con el mismo número:

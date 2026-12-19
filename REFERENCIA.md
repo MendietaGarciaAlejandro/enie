@@ -1043,6 +1043,19 @@ Incluye todo lo de `ñ/patrones`. Está explicada en el [README](README.md#midi)
 | `control(control, si_falta = 0)` | Dónde está un mando de tu teclado, de 0 a 1 |
 | `teclado(entrada = nulo, canal = nulo) { tono, fuerza => … }` | Se ejecuta con cada tecla. Las notas sin duración acaban al soltarla |
 | `salidas_midi()`, `entradas_midi()` | Los nombres de lo que hay conectado |
+| `mandar_reloj(salida = nulo)` | Marca el tempo a otro programa |
+| `seguir_reloj(entrada = nulo)` | El tempo lo marca otro, y `tempo` no cuenta |
+| `mandar_midi(datos, salida = nulo)` | Un mensaje cualquiera: `mandar_midi([192, 5])` cambia de instrumento |
+
+### ñ/osc
+
+Incluye todo lo de `ñ/patrones`. No está en la web. Se explica en el [README](README.md#osc).
+
+| Función | Qué hace |
+|---|---|
+| `osc(ruta, valores = [], puerto = 57120, equipo = "127.0.0.1")` | Manda un mensaje: números, textos, lógicos y nulos |
+| `escuchar_osc(puerto, red = falso) { ruta, valores => … }` | Se ejecuta con cada mensaje que llega. Con `red`, también de otros equipos |
+| `patrón.por_osc(ruta, puerto = 57120, equipo = "127.0.0.1")` | Cada nota o golpe es un mensaje con qué suena, su volumen y sus pulsos |
 
 ## Palabras del lenguaje
 

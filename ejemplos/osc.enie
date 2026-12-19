@@ -1,0 +1,15 @@
+// OSC: habla por la red con SuperCollider, TouchOSC, Processing, Resolume… Necesita la app de escritorio o «enie».
+usar "ñ/osc"
+
+tempo(110)
+
+// Cada golpe es un mensaje: /golpe "bombo" 0.7 1
+sonar("batería", golpes("bombo caja [bombo bombo] caja").por_osc("/golpe", puerto: 9000))
+
+// Lo que llega al puerto 9001. Para recibir de una tableta o de otro equipo: escuchar_osc(9001, red: verdadero)
+escuchar_osc(9001) { ruta, valores =>
+    según ruta {
+        "/nota" => nota(valores[0], sinte: "piano")
+        sino => mostrar(ruta, valores)
+    }
+}
