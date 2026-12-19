@@ -1,0 +1,90 @@
+// Una caja de ritmos en una página. Para abrirla: node src/cli.ts web ejemplos/caja_de_ritmos.enie
+usar "ñ/web"
+usar "ñ/música"
+
+constante PASOS = 16
+
+estructura Pista {
+    nombre: Texto
+    muestra: Texto
+    pasos: Lista<Lógico>
+}
+
+función pista(nombre: Texto, muestra: Texto, dibujo: Texto): Pista {
+    devolver Pista(nombre, muestra, (0..<PASOS).mapear(i => dibujo[i] == "x"))
+}
+
+constante pistas = [
+    pista("Bombo", bombo, "x...x...x...x..."),
+    pista("Caja", caja, "....x.......x..x"),
+    pista("Charles", charles, "x.x.x.x.x.x.x.x."),
+    pista("Palmas", palmas, "............x..."),
+]
+
+variable suena = falso
+variable velocidad = 110
+variable eco = 0
+// El paso que se está oyendo.
+variable paso: Número? = nulo
+
+función empezar() {
+    suena = verdadero
+    en_vivo "ritmo" {
+        para i en 0..<PASOS {
+            tempo(velocidad)
+            al_oírse { si suena { paso = i } }
+            con_efecto("eco", 0.5, mezcla: eco / 100) {
+                para p en pistas {
+                    si p.pasos[i] { tocar(p.muestra) }
+                }
+            }
+            esperar(0.25)
+        }
+    }
+}
+función parar() {
+    suena = falso
+    paso = nulo
+    callar()
+}
+
+estilos("body", { max_width: "52rem" })
+estilos(".pista", { display: "grid", grid_template_columns: "5rem repeat(16, 1fr)", gap: "0.25rem", align_items: "center" })
+estilos(".pista button", { padding: 0, aspect_ratio: "1", border_radius: "0.3rem", border: "1px solid #8888", background: "#8882" })
+estilos(".pista button.cuarto", { border_color: "currentColor" })
+estilos(".pista button.puesto", { background: "#f2a33a" })
+estilos(".pista button.ahora", { outline: "2px solid currentColor", outline_offset: "1px" })
+estilos(".pista", { grid_template_columns: "repeat(8, 1fr)" }, "(max-width: 600px)")
+estilos(".pista span", { grid_column: "1 / -1" }, "(max-width: 600px)")
+
+página("Caja de ritmos") {
+    título("Caja de ritmos")
+    fila {
+        si suena { botón("Parar") { parar() } }
+        sino { botón("Tocar") { empezar() } }
+        botón("Vaciar") {
+            para p en pistas {
+                para i en 0..<PASOS { p.pasos[i] = falso }
+            }
+        }
+    }
+    deslizador("Velocidad: {velocidad}", velocidad, 60, 180) { x => velocidad = x }
+    deslizador("Eco: {eco} %", eco) { x => eco = x }
+
+    para p en pistas {
+        grupo {
+            texto(p.nombre)
+            para i en 0..<PASOS {
+                botón("") {
+                    p.pasos[i] = no p.pasos[i]
+                    si p.pasos[i] y no suena { tocar(p.muestra) }
+                }
+                    .ayuda("{p.nombre}, paso {i + 1}")
+                    .atributo("aria-pressed", "{si p.pasos[i] entonces "true" sino "false"}")
+                    .clase("cuarto", i % 4 == 0)
+                    .clase("puesto", p.pasos[i])
+                    .clase("ahora", paso == i)
+            }
+        }.clase("pista")
+    }
+}

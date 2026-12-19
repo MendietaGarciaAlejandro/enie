@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -27,11 +27,11 @@ app.whenReady().then(() => {
   const v = new BrowserWindow({ show: false, webPreferences: { backgroundThrottling: false } });
   const decir = (x) => process.send(x);
   process.on("message", async ({ ir, ev }) => {
-    try { if (ir) await v.loadURL(ir); decir({ v: ev ? await v.webContents.executeJavaScript(ev) : null }); } catch (e) { decir({ e: String(e && e.message || e) }); }
+    try { if (ir) await v.loadURL(ir); decir({ v: ev ? await v.webContents.executeJavaScript(ev, true) : null }); } catch (e) { decir({ e: String(e && e.message || e) }); }
   });
   decir({ v: "lista" });
 });`);
-const ventana = lanzar(createRequire(import.meta.url)("electron") as string, [join(dir, "ventana.cjs"), `--user-data-dir=${join(dir, "perfil")}`, ...(process.platform === "linux" && process.env.CI ? ["--no-sandbox"] : [])]);
+const ventana = lanzar(createRequire(import.meta.url)("electron") as string, [join(dir, "ventana.cjs"), `--user-data-dir=${join(dir, "perfil")}`, "--disable-audio-output", ...(process.platform === "linux" && process.env.CI ? ["--no-sandbox"] : [])]);
 const respuestas: ((x: { v?: any; e?: string }) => void)[] = [];
 ventana.p.on("message", (x) => respuestas.shift()?.(x as { v?: any; e?: string }));
 const lista = new Promise((r) => respuestas.push(r));
@@ -122,7 +122,7 @@ página("Prueba") {
         estado = "listo"
     }
     texto(estado).atributo("id", "estado")
-    caja { texto("aquí") }.al("click") { s => golpes += s.x + s.y }.atributo("id", "caja")
+    grupo { texto("aquí") }.al("click") { s => golpes += s.x + s.y }.atributo("id", "caja")
     texto("{golpes} {ruta()}").atributo("id", "golpes")
     campo("Fijo", "no cambia") { _ => }
 }
@@ -193,6 +193,59 @@ test("una página y su servidor, en Ñ los dos", { timeout: 60_000 }, async () =
     return r;`), { nota: ["Ensayo el martes", "Ana", 1, "", false], aviso: "La nota es demasiado larga", otra: "Luis" });
   s.p.kill("SIGKILL");
   await s.fin;
+});
+
+test("una página suena: los bucles a su tiempo, los botones al momento y los pasos con lo que se oye", { timeout: 60_000 }, async () => {
+  cpSync(join(raiz, "ejemplos/caja_de_ritmos.enie"), join(dir, "caja_de_ritmos.enie"));
+  const s = await servir("caja_de_ritmos.enie");
+  await ir(s.url);
+  const r = await ev(`
+    await hasta(() => boton("Tocar"), "que se vea");
+    const suenan = []; let ctx;
+    const antes = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (t, ...a) { ctx = this.context; suenan.push([t, t - ctx.currentTime]); return antes.call(this, t, ...a); };
+    const pulsar = (b) => { b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); b.click(); }, paso = (p, i) => $$("button").find((b) => b.title === p + ", paso " + i);
+    const r = { puestos: $$(".puesto").length };
+    // Con la caja parada, al poner un golpe se oye ya.
+    pulsar(paso("Palmas", 1)); await ya(); r.alMomento = [suenan.length, suenan[0][1] < 0.06, paso("Palmas", 1).getAttribute("aria-pressed")];
+    suenan.length = 0;
+    pulsar(boton("Tocar"));
+    const vistos = [];
+    const mirar = setInterval(() => { const i = $$(".pista")[0].querySelectorAll("button"), n = [...i].findIndex((b) => b.classList.contains("ahora")); if (n >= 0 && vistos.at(-1)?.[0] !== n) vistos.push([n, ctx.currentTime]); }, 5);
+    await hasta(() => vistos.length >= 8, "que avance"); clearInterval(mirar);
+    const t0 = suenan[0][0], uno = 60 / 110 / 4;
+    r.orden = vistos.slice(0, 8).map((v) => v[0]).join();
+    r.aCompas = suenan.every(([t]) => { const x = (t - t0) / uno; return Math.abs(x - Math.round(x)) < 0.01; });
+    // Cada paso se enciende cuando se oye, y no cuando se programa.
+    r.conLoQueSeOye = vistos.slice(0, 8).every(([n, t]) => t - (t0 + n * uno) > -0.01 && t - (t0 + n * uno) < 0.12);
+    r.tarde = suenan.filter((x) => x[1] < 0).length;
+    pulsar(boton("Parar")); await ya(); const n = suenan.length;
+    await new Promise((x) => setTimeout(x, 400)); r.parado = [suenan.length === n, $$(".ahora").length, !!boton("Tocar")];
+    return r;`);
+  assert.deepEqual(r, { puestos: 16, alMomento: [1, true, "true"], orden: "0,1,2,3,4,5,6,7", aCompas: true, conLoQueSeOye: true, tarde: 0, parado: [true, 0, true] });
+  await s.parar();
+});
+
+test("lo que hay en «publico» acompaña a la página, también al publicarla", { timeout: 60_000 }, async () => {
+  mkdirSync(join(dir, "con/publico/sonidos"), { recursive: true });
+  // Un segundo de silencio, en WAV.
+  const b = Buffer.alloc(44 + 16000);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + 16000, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(16000, 40);
+  writeFileSync(join(dir, "con/publico/sonidos/mío.wav"), b);
+  writeFileSync(join(dir, "con/publico/.oculto"), "no");
+  writeFileSync(join(dir, "con/secreto.txt"), "no");
+  writeFileSync(join(dir, "con/p.enie"), `usar "ñ/web"\nusar "ñ/música"\nvariable dura = 0\nvariable mal = ""\npágina("C") { párrafo("{dura} {mal}") }
+cargar_sonido("mio", "sonidos/mío.wav")\ndura = pulsos_de("mio")\nintentar { cargar_sonido("otro", "sonidos/no.wav") } capturar e { mal = e.mensaje }\n`);
+  const s = await servir("con/p.enie");
+  await ir(s.url);
+  // A 120 por minuto, un segundo son dos pulsos.
+  assert.equal(await ev(`await hasta(() => $$("p")[0]?.textContent.includes("traer"), "que cargue"); return $$("p")[0].textContent;`), "2 No se puede traer el sonido sonidos/no.wav");
+  assert.deepEqual(await ev(`return Promise.all(["/.oculto", "/..%2fsecreto.txt", "/p.enie", "/nada"].map(async (r) => (await fetch(r)).status))`), [404, 404, 404, 404]);
+  await s.parar();
+  const c = enie("web", "con/p.enie", "con sitio");
+  assert.equal(await c.fin, 0, c.salida());
+  assert.ok(existsSync(join(dir, "con sitio/sonidos/mío.wav")) && existsSync(join(dir, "con sitio/index.html")));
 });
 
 test("creada para publicar, funciona sin Ñ y no cuenta de dónde sale", { timeout: 60_000 }, async () => {

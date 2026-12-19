@@ -32,10 +32,26 @@ class Respuesta {
 class MalPedido extends ErrorEjecucion { estado: number; constructor(estado: number, motivo: string) { super(motivo); this.estado = estado; } }
 const rechazo = (estado: number, motivo: string) => new Respuesta(estado, { error: motivo });
 
+/** Un archivo de una carpeta, sin dejar salir de ella ni enseñar los ocultos. */
+export async function archivoDe(carpeta: string, trozos: string[]): Promise<((res: ServerResponse) => void) | undefined> {
+  if (trozos.some((t) => t.startsWith(".") || /[\\/:\0]/.test(t))) return;
+  let archivo = join(carpeta, ...trozos);
+  if (!`${normalize(archivo)}${sep}`.startsWith(`${normalize(carpeta)}${sep}`)) return;
+  try {
+    let s = await stat(archivo);
+    if (s.isDirectory()) s = await stat(archivo = join(archivo, "index.html"));
+    const tipo = TIPOS[extname(archivo).toLowerCase()] ?? "application/octet-stream";
+    return (res) => {
+      res.writeHead(200, { "content-type": /^text|json/.test(tipo) ? `${tipo}; charset=utf-8` : tipo, "content-length": s.size });
+      if (res.req.method === "HEAD") res.end(); else createReadStream(archivo).on("error", () => res.destroy()).pipe(res);
+    };
+  } catch { return; }
+}
+
 type Atender = (pet: IncomingMessage, ruta: string, partes: Record<string, string>, url: URL) => Promise<Respuesta | ((res: ServerResponse) => void)>;
 interface Ruta { metodo: string; trozos: string[]; resto: boolean; atender: Atender }
 
-const trocear = (ruta: string) => ruta.split("/").filter(Boolean);
+export const trocear = (ruta: string) => ruta.split("/").filter(Boolean);
 /** Las partes con nombre, como «:id», si la ruta encaja. */
 function encaja(r: Ruta, trozos: string[]): Record<string, string> | undefined {
   if (r.resto ? trozos.length < r.trozos.length : trozos.length !== r.trozos.length) return;
@@ -90,22 +106,7 @@ suspende función escuchar(puerto: Número = 8080, red: Lógico = falso)
         if (!ruta.startsWith("/")) throw new ErrorEjecucion(`Una ruta empieza por «/»: "/${ruta}"`);
         rutas.push({ metodo, trozos: trocear(ruta), resto, atender });
       };
-      /** Los archivos de una carpeta, sin dejar salir de ella ni enseñar los ocultos. */
-      const deCarpeta = (carpeta: string, saltar: number): Atender => async (_, ruta) => {
-        const dentro = trocear(ruta).slice(saltar);
-        if (dentro.some((t) => t.startsWith(".") || /[\\/:\0]/.test(t))) return rechazo(404, "No existe");
-        let archivo = join(carpeta, ...dentro);
-        if (!`${normalize(archivo)}${sep}`.startsWith(`${normalize(carpeta)}${sep}`)) return rechazo(404, "No existe");
-        try {
-          let s = await stat(archivo);
-          if (s.isDirectory()) s = await stat(archivo = join(archivo, "index.html"));
-          const tipo = TIPOS[extname(archivo).toLowerCase()] ?? "application/octet-stream", tamano = s.size;
-          return (res) => {
-            res.writeHead(200, { "content-type": /^text|json/.test(tipo) ? `${tipo}; charset=utf-8` : tipo, "content-length": tamano });
-            if (res.req.method === "HEAD") res.end(); else createReadStream(archivo).on("error", () => res.destroy()).pipe(res);
-          };
-        } catch { return rechazo(404, "No existe"); }
-      };
+      const deCarpeta = (carpeta: string, saltar: number): Atender => async (_, ruta) => (await archivoDe(carpeta, trocear(ruta).slice(saltar))) ?? rechazo(404, "No existe");
 
       const contestar = (res: ServerResponse, r: Respuesta) => {
         const { contenido, estado, tipo, cabeceras } = r, nada = contenido == null;

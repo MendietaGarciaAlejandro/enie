@@ -104,9 +104,9 @@ function actualizar(padre: HTMLElement, antes: Nodo[], ahora: Nodo[]) {
 }
 
 /** Quien enseña los errores: en desarrollo, la propia página. */
-export interface OpcionesWeb { fallar(e: unknown): void; bien?(): void }
+export interface OpcionesWeb { fallar(e: unknown): void; bien?(): void; /** Datos para el hilo que responde a lo que hace alguien. */ datos?(): Record<symbol, unknown> }
 
-export function crearWeb({ fallar, bien }: OpcionesWeb): Biblioteca {
+export function crearWeb({ fallar, bien, datos }: OpcionesWeb): Biblioteca {
   return {
     firmas: `
 /* Lo que hay en la pantalla. Cada método lo cambia y lo devuelve, para encadenar. */
@@ -135,7 +135,7 @@ función texto(contenido: Cualquiera): Elemento
 función boton(contenido: Cualquiera, bloque: () => Nada): Elemento
 función enlace(contenido: Cualquiera, direccion: Texto): Elemento
 función imagen(direccion: Texto, descripcion: Texto): Elemento
-función caja(bloque: () => Nada): Elemento
+función grupo(bloque: () => Nada): Elemento
 función fila(bloque: () => Nada): Elemento
 función columna(bloque: () => Nada): Elemento
 /* En los campos, el bloque recibe lo que se ha escrito o elegido. */
@@ -182,7 +182,7 @@ función guardado(nombre: Texto): Cualquiera
       addEventListener("hashchange", pedir);
 
       /** Lo que hace el programa cuando pasa algo. Puede esperar, y mientras tanto la página sigue viva. */
-      const reaccionar = (b: unknown, ...valores: unknown[]) => { new Hilo($.llamar(b, ...valores)).iniciar().fin.catch(fallar); };
+      const reaccionar = (b: unknown, ...valores: unknown[]) => { new Hilo($.llamar(b, ...valores), datos?.() ?? {}).iniciar().fin.catch(fallar); };
       const poner = (n: Nodo): Nodo => {
         if (!actual) throw new ErrorEjecucion("Los elementos se ponen dentro de página(…) { … }");
         actual.hijos.push(n);
@@ -255,7 +255,7 @@ función guardado(nombre: Texto): Cualquiera
           return elemento(n);
         },
         imagen(direccion: string, descripcion: string) { const n = poner(nuevo("img")); Object.assign(n.atributos, { src: direccion, alt: descripcion }); return elemento(n); },
-        caja: (b: unknown) => conBloque("div", b),
+        grupo: (b: unknown) => conBloque("div", b),
         fila: (b: unknown) => conBloque("div", b, "fila"),
         columna: (b: unknown) => conBloque("div", b, "columna"),
         campo: (nombre: string, valor: string, b: unknown) => campo(nombre, entrada("text"), valor, "input", (d) => d.value, b),

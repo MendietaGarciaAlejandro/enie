@@ -4,6 +4,7 @@ import { crearWeb } from "./biblioteca/web.ts";
 import { ejecutarModulos, localizar, type Biblioteca, type CuerpoModulo } from "./ejecucion/ejecutor.ts";
 import { Hilo } from "./ejecucion/hilos.ts";
 import { crearRuntime } from "./ejecucion/runtime.ts";
+import type { Musica } from "./navegador-musica.ts";
 import type { Programa } from "./nucleo/compilador.ts";
 
 /** Todo lo que necesita una página escrita en Ñ. Va dentro de lo que crea «enie web». */
@@ -25,9 +26,10 @@ function mostrarFallo(e: unknown, p?: Programa) {
 }
 
 /** Con `programa`, se está desarrollando: los errores se ven en la página. */
-export async function iniciarWeb(modulos: [string, CuerpoModulo][], externos: Record<string, unknown>, programa?: Programa): Promise<void> {
-  const fallar = (e: unknown) => mostrarFallo(e, programa);
-  const bibliotecas: Record<string, Biblioteca> = { "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/red": red, "ñ/web": crearWeb({ fallar, bien: () => aviso?.remove() }) };
+export async function iniciarWeb(modulos: [string, CuerpoModulo][], externos: Record<string, unknown>, programa?: Programa, preparar?: (fallar: (e: unknown) => void) => Promise<Musica>): Promise<void> {
+  const fallar = (e: unknown) => mostrarFallo(e, programa), musica = await preparar?.(fallar);
+  const bibliotecas: Record<string, Biblioteca> = { "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/red": red, "ñ/web": crearWeb({ fallar, bien: () => aviso?.remove(), datos: musica?.datos }), ...musica?.bibliotecas };
   const $ = crearRuntime({ escribir: (l) => console.log(l), fallar });
-  try { await new Hilo(ejecutarModulos($, modulos, bibliotecas, { ...externos, js: globalThis })).iniciar().fin; } catch (e) { fallar(e); }
+  const gen = ejecutarModulos($, modulos, bibliotecas, { ...externos, js: globalThis });
+  try { await (musica ? musica.ejecutar(gen) : new Hilo(gen).iniciar().fin); } catch (e) { fallar(e); }
 }

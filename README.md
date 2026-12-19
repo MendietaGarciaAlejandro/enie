@@ -547,6 +547,14 @@ node src/cli.ts web ejemplos/tareas.enie sitio      la crea en una carpeta, para
 
 Mientras la haces, los errores se ven en la propia página, con su línea. Todos los elementos están en la [referencia](REFERENCIA.md#ñweb), y [tareas.enie](ejemplos/tareas.enie) es una aplicación completa.
 
+La música funciona igual que en el editor: con `usar "ñ/música"`, un botón puede hacer sonar una nota, y un `en_vivo` sigue tocando mientras se usa la página. La [caja de ritmos](ejemplos/caja_de_ritmos.enie) es un ejemplo completo. Los navegadores no dejan sonar a una página hasta que alguien pulsa algo en ella.
+
+```
+botón("Do") { nota(Do4, sinte: "piano") }      // suena al momento
+```
+
+Las imágenes y los sonidos van en una carpeta `publico`, junto al programa: `publico/gato.png` es `imagen("gato.png", "Un gato")`, y `cargar_sonido("maullido", "gato.wav")` permite usar `tocar("maullido")`.
+
 ### Servidores
 
 `usar "ñ/servidor"` hace un programa que atiende peticiones, y `usar "ñ/red"`, en una página o en la terminal, las hace con `pedir`:

@@ -98,7 +98,7 @@ De los dos proyectos se toman ideas, no código: Strudel usa la licencia AGPL, q
 ## Fase 3: el resto de bibliotecas
 
 - [x] `ñ/web`: páginas con botones, campos y listas, escritas enteras en Ñ
-- [ ] Música dentro de las páginas
+- [x] Música dentro de las páginas
 - [x] Servidores y peticiones a otros servicios
 - [ ] Usuarios y contraseñas en los servidores
 - [ ] `ñ/datos` con PostgreSQL y MySQL

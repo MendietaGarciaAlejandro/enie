@@ -343,3 +343,31 @@ acorde(Do4, "mayor", 4)`);
   assert.deepEqual(await e.hasta(1.6), ["0 63", "0.25 67", "0.75 72", "1.5 60", "1.5 61", "1.5 62", "1.5 72", "1.5 76", "1.5 79", "1.5 63", "1.5 67", "1.5 72"]);
   assert.match(e.fallos[0], /La inversión tiene que estar entre 0 y 3/);
 });
+
+test("al_oírse espera a que suene, y callar lo para todo menos el programa", async () => {
+  const e = escenario();
+  let calla = 0;
+  e.motor.salida.callar = () => { calla++; };
+  e.motor.salida.retraso = () => 0.04;
+  e.evaluar(`variable visto = 0
+en_vivo "a" {
+  al_oírse { visto += 1 }
+  esperar(1)
+}
+esperar(0.1)
+nota(60 + visto)
+esperar(0.3)
+nota(60 + visto)
+esperar(2)
+callar()
+nota(70)
+esperar(2)
+nota(60 + visto)`);
+  // El programa va 0.1 s por delante, y el sonido tarda 0.04 s en oírse: al pulso 0.1 aún no se ha oído nada.
+  assert.deepEqual(await e.hasta(1.15), ["0.05 60", "0.2 61"]);
+  // Tras callar ya no hay bucle que cuente, y lo que no llegó a oírse se olvida.
+  assert.deepEqual(await e.hasta(2.4), ["1.2 70", "2.2 63"]);
+  assert.equal(calla, 1);
+  assert.equal(e.motor.bucles.size, 0);
+  assert.deepEqual(e.fallos, []);
+});

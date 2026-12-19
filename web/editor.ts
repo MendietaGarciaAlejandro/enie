@@ -14,6 +14,7 @@ import { Audio } from "./audio.ts";
 import { EJEMPLOS } from "./ejemplos.ts";
 import { Grabadora } from "./grabar.ts";
 import { PuertoWeb } from "./midi.ts";
+import { arrancarReloj } from "./reloj.ts";
 import { Vista } from "./vista.ts";
 import { notaEnNombre } from "./instrumentos.ts";
 import { esSf2 } from "./sf2.ts";
@@ -137,12 +138,6 @@ let pruebas: Prueba[] = [];
 const comunes: Record<string, Biblioteca> = {
   "ñ/pruebas": crearPruebas((x) => pruebas.push(x)),
   "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/red": red, "ñ/motor": crearMusica(() => motor), "ñ/motor_midi": crearMidi(() => motor, puerto) };
-
-/** Un reloj aparte, porque el navegador frena los temporizadores de las pestañas ocultas. */
-function arrancarReloj(tic: () => void) {
-  const w = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 25)"], { type: "text/javascript" })));
-  w.onmessage = tic;
-}
 
 async function ejecutar() {
   lineasMal.clear();

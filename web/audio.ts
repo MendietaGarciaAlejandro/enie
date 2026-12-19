@@ -2,7 +2,9 @@ import { MUESTRAS, type Cambiable, type CambioEfecto, type Efecto, type Golpe, t
 import { crearEfecto, type Cadena } from "./efectos.ts";
 import { estirar as estirarMuestras } from "./estirar.ts";
 import { abrirBanco, deGrabaciones, notaEnNombre, tocarInstrumento, type Instrumento } from "./instrumentos.ts";
-import { fabricar } from "./percusion.ts";
+import { DURACION, fabricar } from "./percusion.ts";
+import { ErrorEjecucion } from "../src/ejecucion/errores.ts";
+import { esSf2 } from "./sf2.ts";
 import { sintetizar, Taller } from "./sintes.ts";
 import { Deslizador, Voz } from "./voz.ts";
 
@@ -54,7 +56,13 @@ export class Audio<C extends BaseAudioContext = AudioContext> implements Salida 
 
   ahora(): number { return this.ctx.currentTime; }
   muestras(): string[] { return [...new Set([...this.propias.keys(), ...MUESTRAS])]; }
-  duracion(muestra: string): number | undefined { return this.buscar(muestra)?.duration; }
+  duracion(muestra: string): number | undefined { return this.buscar(muestra)?.duration ?? DURACION[muestra]; }
+  retraso(): number { return (this.ctx as unknown as AudioContext).outputLatency || 0; }
+  async cargar(nombre: string, direccion: string): Promise<void> {
+    let datos: ArrayBuffer;
+    try { const r = await fetch(direccion); if (!r.ok) throw r; datos = await r.arrayBuffer(); } catch { throw new ErrorEjecucion(`No se puede traer el sonido ${direccion}`); }
+    try { if (esSf2(datos)) this.agregarBanco(nombre, datos); else await this.agregar(nombre, datos); } catch { throw new ErrorEjecucion(`${direccion} no es un archivo de audio que se pueda usar`); }
+  }
   /** Un sonido propio con el mismo nombre sustituye al de fábrica. */
   private buscar(m: string): AudioBuffer | undefined { return this.propias.get(m) ?? this.fabrica.get(m); }
   async agregar(nombre: string, datos: ArrayBuffer): Promise<void> {

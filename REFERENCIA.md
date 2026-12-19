@@ -883,6 +883,9 @@ Está explicada en el [README](README.md#música). Estas son sus funciones:
 |---|---|
 | `en_vivo "nombre" { … }` | Repite el bloque para siempre; al volver a ejecutar, se cambia sin parar |
 | `detener(nombre)` | Termina un `en_vivo` al acabar su vuelta |
+| `callar()` | Para todos los `en_vivo` y calla en el momento |
+| `al_oírse { … }` | Ejecuta el bloque cuando se oye el pulso actual. El programa va un poco por delante del sonido, y así lo que se ve va a la vez |
+| `cargar_sonido(nombre, dirección)` | En una página, trae un sonido o un banco `.sf2` |
 | `vuelta()`, `pulso()` | En qué vuelta y en qué pulso está |
 | `tempo(pulsos_por_minuto)` | 120 si no se indica |
 | `esperar(pulsos)` | Avanza en el tiempo |
@@ -1059,7 +1062,7 @@ Incluye todo lo de `ñ/patrones`. No está en la web. Se explica en el [README](
 
 ### ñ/web
 
-Páginas escritas en Ñ. Se abren con `enie web programa.enie`; se explica en el [README](README.md#páginas). Junto a ella se pueden usar `ñ/matemáticas`, `ñ/tiempo`, `ñ/fechas`, tus archivos y JavaScript.
+Páginas escritas en Ñ. Se abren con `enie web programa.enie`; se explica en el [README](README.md#páginas). Junto a ella se pueden usar `ñ/música`, `ñ/patrones`, `ñ/midi`, `ñ/red`, `ñ/matemáticas`, `ñ/tiempo`, `ñ/fechas`, tus archivos y JavaScript.
 
 | Función | Qué hace |
 |---|---|
@@ -1067,7 +1070,7 @@ Páginas escritas en Ñ. Se abren con `enie web programa.enie`; se explica en el
 | `título(contenido, nivel = 1)`, `párrafo(contenido)`, `texto(contenido)` | Textos; `texto` va dentro de una línea |
 | `botón(contenido) { … }` | Al pulsarlo se ejecuta el bloque, que sí puede esperar |
 | `enlace(contenido, dirección)`, `imagen(dirección, descripción)` | |
-| `caja { … }`, `fila { … }`, `columna { … }` | Agrupan lo que tienen dentro |
+| `grupo { … }`, `fila { … }`, `columna { … }` | Agrupan lo que tienen dentro |
 | `campo(nombre, valor) { x => … }` | Para escribir. Enseña siempre `valor`, y el bloque recibe lo escrito |
 | `campo_de_número(nombre, valor) { x => … }`, `campo_largo(nombre, valor) { x => … }` | Con números, `nulo` si está vacío; con varias líneas |
 | `casilla(nombre, marcada) { x => … }` | Sí o no |

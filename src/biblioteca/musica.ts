@@ -35,6 +35,12 @@ export interface Salida {
   nota(cuando: number, tono: number, duracion: number, timbre: Timbre): Cambiable | void;
   golpe(cuando: number, muestra: string, golpe: Golpe): Cambiable | void;
   cambiarEfecto?(id: number, cambio: CambioEfecto): void;
+  /** Calla en el momento, también lo que ya estaba programado. */
+  callar?(): void;
+  /** Segundos que tarda en salir por los altavoces. */
+  retraso?(): number;
+  /** Trae un sonido o un banco de una dirección. */
+  cargar?(nombre: string, direccion: string): Promise<void>;
   /** Lo que dura una muestra, o `undefined` si no existe. */
   duracion(muestra: string): number | undefined;
   muestras(): string[];
@@ -95,6 +101,9 @@ export class MotorMusical {
   private principal?: Hilo;
   /** El último aviso de cada nombre, y los hilos que esperan el siguiente. */
   private avisos = new Map<string, Aviso>();
+  /** Lo que hay que hacer cuando se oiga cierto momento. */
+  private porOir: { seg: number; bloque: unknown; datos: Record<symbol, unknown> }[] = [];
+  private version: unknown;
   private esperando: { nombre: string; hilo: Hilo; seguir: (valor: unknown) => void }[] = [];
   private nAvisos = 0;
 
@@ -126,7 +135,7 @@ export class MotorMusical {
     const pronto = this.salida.ahora() + this.anticipo;
     if (this.sonando) inicio = Math.ceil(this.pulsoEn(pronto) / COMPAS - 1e-6) * COMPAS;
     else this.tramos = [{ pulso: 0, seg: pronto, bpm: 120 }];
-    const version = {};
+    const version = this.version = {};
     const hilo = this.principal = new Hilo(gen, { [PULSO]: inicio, [VERSION]: version, [AZAR]: new Azar("0"), [LUGAR]: { bucle: "", fuente } });
     hilo.iniciar();
     return hilo.fin.then((v) => {
@@ -144,6 +153,7 @@ export class MotorMusical {
   /** Reanuda los hilos a los que les toca. Hay que llamarlo a menudo. */
   tic(): void {
     const ahora = this.salida.ahora();
+    this.oir(ahora - (this.salida.retraso?.() ?? 0));
     const primero = this.cola[0];
     // Tras una parada larga (el equipo suspendido), sigue desde aquí sin soltar todo de golpe.
     if (primero && this.segundos(primero.pulso) < ahora - 0.5) this.nuevoTramo(primero.pulso, ahora + this.anticipo, this.tempoEn(primero.pulso));
@@ -160,10 +170,34 @@ export class MotorMusical {
     }
   }
 
+  private oir(seg: number) {
+    if (!this.porOir.length) return;
+    const ya = this.porOir.filter((x) => x.seg <= seg);
+    this.porOir = this.porOir.filter((x) => x.seg > seg);
+    for (const { bloque, datos } of ya) new Hilo(llamar(bloque), datos).iniciar().fin.catch((e) => this.alFallar("", e, false));
+  }
+  /** El programa va un poco por delante de lo que se oye: esto espera a que se oiga el pulso actual. */
+  alOirse(bloque: unknown): void {
+    this.porOir.push({ seg: this.segundos(this.pulso()), bloque, datos: { ...Hilo.actual?.datos, [PULSO]: this.pulso() } });
+  }
+  /** Lo que haga alguien ahora, como pulsar un botón, suena ya, sin esperar al pulso. */
+  datosDeAhora(): Record<symbol, unknown> {
+    // Puede ser antes del pulso 0: la música empieza con un margen, y el primer clic no tiene que esperarlo.
+    return { [PULSO]: this.pulsoEn(this.salida.ahora() + 0.005), [VERSION]: this.version, [LUGAR]: { bucle: "" } };
+  }
+  /** Para los bucles y calla, pero el programa sigue. */
+  callar(): void {
+    for (const b of this.bucles.values()) b.hilo?.cancelar();
+    this.bucles.clear();
+    this.porOir = [];
+    this.salida.callar?.();
+  }
+
   parar(): void {
     this.principal?.cancelar();
     for (const b of this.bucles.values()) b.hilo?.cancelar();
     this.bucles.clear();
+    this.porOir = [];
     this.teclados.clear();
     for (const e of this.escuchas.values()) e.cerrar();
     this.escuchas.clear();
@@ -469,6 +503,12 @@ función pulsos_de(muestra: Texto): Número
 suspende función con_efecto(efecto: Texto, cantidad: Número = 0.5, mezcla: Número? = nulo, pulsos: Número = 0.75, corte: Número? = nulo, resonancia: Número? = nulo, frecuencia: Número? = nulo, retardo: Número? = nulo, realimentacion: Número? = nulo, ancho: Número? = nulo, onda: Texto? = nulo, bloque: (EfectoActivo) => Nada)
 función en_vivo(nombre: Texto, bloque: () => Nada)
 función detener(nombre: Texto)
+/* Para todos los en_vivo y calla en el momento. */
+función callar()
+/* Ejecuta el bloque cuando se oiga el pulso actual: el programa siempre va un poco por delante. Para que lo que se ve vaya con lo que suena. */
+función al_oirse(bloque: () => Nada)
+/* Trae un sonido, o un banco .sf2, de una dirección. */
+suspende función cargar_sonido(nombre: Texto, direccion: Texto)
 función vuelta(): Número
 función pulso(): Número
 función elegir<T>(lista: Lista<T>): T
@@ -567,6 +607,9 @@ función escala(raiz: Número, tipo: Texto = "mayor", octavas: Número = 1): Lis
         },
         en_vivo: (nombre: string, bloque: unknown) => { m.enVivo(nombre, bloque); return null; },
         detener: (nombre: string) => { m.detener(nombre); return null; },
+        callar: () => { m.callar(); return null; },
+        al_oirse: (bloque: unknown) => { m.alOirse(bloque); return null; },
+        cargar_sonido: async (nombre: string, direccion: string) => { await m.salida.cargar?.(sinTildes(nombre), direccion); return null; },
         vuelta: () => m.vuelta,
         pulso: () => m.pulso(),
         elegir(l: unknown[]) { if (!l.length) throw new ErrorEjecucion("No se puede elegir de una lista vacía"); return l[Math.floor(alAzar() * l.length)]; },

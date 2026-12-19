@@ -1,7 +1,7 @@
 /** La percusión: cada golpe se fabrica una vez, como si fuera una grabación. */
 
 type Ctx = OfflineAudioContext;
-const DURACION: Record<string, number> = {
+export const DURACION: Record<string, number> = {
   bombo: 0.6, bombo_grave: 1.4, caja: 0.4, aro: 0.12, palmas: 0.4, charles: 0.15, charles_abierto: 0.7, platillo: 2.2,
   tom: 0.7, conga: 0.4, claves: 0.15, cencerro: 0.5, maraca: 0.15, bateria_120: 2,
 };

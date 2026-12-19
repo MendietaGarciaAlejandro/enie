@@ -1,8 +1,9 @@
-import { mkdirSync, watch, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, watch, writeFileSync } from "node:fs";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { archivoDe, trocear } from "./biblioteca/http.ts";
 import type { Programa } from "./nucleo/compilador.ts";
 
 /** La orden «enie web»: enseña una página escrita en Ñ mientras se hace, o la crea para publicarla. */
@@ -11,7 +12,6 @@ import type { Programa } from "./nucleo/compilador.ts";
 const SOLO_FUERA = "No se puede usar en una página";
 export const AUSENTES_WEB: Record<string, string> = {
   "ñ/archivos": SOLO_FUERA, "ñ/datos": SOLO_FUERA, "ñ/osc": SOLO_FUERA, "ñ/servidor": SOLO_FUERA, "ñ/pruebas": "Las pruebas se pasan con «enie probar»",
-  "ñ/musica": "La música todavía no funciona en las páginas", "ñ/patrones": "La música todavía no funciona en las páginas", "ñ/midi": "La música todavía no funciona en las páginas",
 };
 
 const escapar = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
@@ -28,18 +28,22 @@ ${dentro}
 </html>
 `;
 const pagina = (app: string) => html(`<script src="${app}"></script>`);
+/** Las imágenes, sonidos y demás archivos de una página van en esta carpeta, junto al programa. */
+const PUBLICO = "publico";
 /** Recarga la página cuando cambia el programa. */
 const RECARGAR = `new EventSource("/cambios").onmessage = () => location.reload();`;
 
 async function empaquetar(p: Programa, desarrollo: boolean, recargar = desarrollo): Promise<string> {
   const externos = p.externos.filter((x) => x !== "js"), aqui = fileURLToPath(new URL(".", import.meta.url));
   const importar = externos.map((x, i) => `import * as x${i} from ${JSON.stringify(x.slice(3))};`).join("\n"), suyos = `{ ${externos.map((x, i) => `${JSON.stringify(x)}: x${i}`).join(", ")} }`;
+  // El sonido ocupa lo suyo: solo va en las páginas que lo usan.
+  const suena = p.bibliotecas.includes("ñ/motor"), musica = suena ? `(f) => prepararMusica(f, ${p.bibliotecas.includes("ñ/motor_midi")})` : "undefined";
   const codigo = desarrollo
     // Como texto, para que un error pueda decir en qué línea de Ñ está.
-    ? `import { cargar } from ${JSON.stringify(join(aqui, "ejecucion/ejecutor.ts"))};\nconst p = ${JSON.stringify(p)};\niniciarWeb(cargar(p), ${suyos}, p);\n${recargar ? RECARGAR : ""}`
-    : `iniciarWeb([${p.modulos.map((m) => `[${JSON.stringify(m.id)}, function* ($, $m) {\n${m.codigo}\n}]`).join(",\n")}], ${suyos});`;
+    ? `import { cargar } from ${JSON.stringify(join(aqui, "ejecucion/ejecutor.ts"))};\nconst p = ${JSON.stringify(p)};\niniciarWeb(cargar(p), ${suyos}, p, ${musica});\n${recargar ? RECARGAR : ""}`
+    : `iniciarWeb([${p.modulos.map((m) => `[${JSON.stringify(m.id)}, function* ($, $m) {\n${m.codigo}\n}]`).join(",\n")}], ${suyos}, undefined, ${musica});`;
   const r = await build({
-    stdin: { contents: `import { iniciarWeb } from ${JSON.stringify(join(aqui, "navegador.ts"))};\n${importar}\n${codigo}`, resolveDir: dirname(p.entrada), loader: "js" },
+    stdin: { contents: `import { iniciarWeb } from ${JSON.stringify(join(aqui, "navegador.ts"))};\n${suena ? `import { prepararMusica } from ${JSON.stringify(join(aqui, "navegador-musica.ts"))};\n` : ""}${importar}\n${codigo}`, resolveDir: dirname(p.entrada), loader: "js" },
     bundle: true, format: "iife", platform: "browser", target: "es2024", minify: !desarrollo, charset: "utf8", write: false, logLevel: "silent",
   });
   return r.outputFiles[0].text;
@@ -49,6 +53,8 @@ async function empaquetar(p: Programa, desarrollo: boolean, recargar = desarroll
 export async function crearSitio(p: Programa, carpeta: string): Promise<void> {
   const app = await empaquetar(sinRutas(p), false);
   mkdirSync(carpeta, { recursive: true });
+  const publico = join(dirname(p.entrada), PUBLICO);
+  if (existsSync(publico)) cpSync(publico, carpeta, { recursive: true });
   writeFileSync(join(carpeta, "index.html"), pagina("app.js"));
   writeFileSync(join(carpeta, "app.js"), app);
 }
@@ -83,14 +89,20 @@ export async function servirSitio(compilar: Compilar, carpeta: string, puerto: n
       res.on("close", () => abiertas.delete(res));
       return;
     }
-    if (ruta !== "/" && ruta !== "/app.js") { res.writeHead(404).end(); return; }
+    if (ruta !== "/" && ruta !== "/app.js") {
+      let trozos: string[] = [];
+      try { trozos = trocear(ruta).map(decodeURIComponent); } catch { /* una dirección mal escrita */ }
+      const enviar = trozos.length ? await archivoDe(join(carpeta, PUBLICO), trozos) : undefined;
+      if (enviar) enviar(res); else res.writeHead(404).end();
+      return;
+    }
     if (ruta === "/") app = preparar();
     const a = await (app ??= preparar());
     res.writeHead(200, { "content-type": `${ruta === "/" ? "text/html" : "text/javascript"}; charset=utf-8`, "cache-control": "no-store" }).end(ruta === "/" ? a.html : a.js);
   });
   let espera: ReturnType<typeof setTimeout> | undefined;
   const vigia = watch(carpeta, { recursive: true }, (_, n) => {
-    if (!n || !/\.(enie|js|mjs|ts|css)$/.test(n) || n.includes("node_modules")) return;
+    if (!n || n.includes("node_modules") || !(/\.(enie|js|mjs|ts)$/.test(n) || n.startsWith(PUBLICO))) return;
     // Al guardar llegan varios avisos seguidos.
     clearTimeout(espera);
     espera = setTimeout(() => { for (const r of abiertas) r.write("data: 1\n\n"); }, 60);
