@@ -1,6 +1,6 @@
 # Referencia de Ñ
 
-Todo lo que tiene el lenguaje. Para empezar es mejor el [README](README.md).
+Todo lo que tiene el lenguaje. Para empezar es mejor la [guía](GUIA.md).
 
 En los ejemplos, `// →` indica lo que escribe esa línea y `// ✗`, el error que da el compilador. Las pruebas del proyecto ejecutan todos los ejemplos y comprueban que es cierto.
 
@@ -904,7 +904,7 @@ prueba "sumar" {
 
 ### ñ/música
 
-Está explicada en el [README](README.md#música). Estas son sus funciones:
+Está explicada en la [guía](GUIA.md#música). Estas son sus funciones:
 
 | Función | Qué hace |
 |---|---|
@@ -916,10 +916,10 @@ Está explicada en el [README](README.md#música). Estas son sus funciones:
 | `vuelta()`, `pulso()` | En qué vuelta y en qué pulso está |
 | `tempo(pulsos_por_minuto)` | 120 si no se indica |
 | `esperar(pulsos)` | Avanza en el tiempo |
-| `nota(tono, duración = 1, volumen = 0.7, sinte = "triángulo", …)` | El tono es una nota, una lista o `nulo`. `sinte` es un sintetizador o un [instrumento grabado](README.md#instrumentos-grabados). Además: `ataque`, `caida`, `sosten`, `relajacion`, `corte`, `resonancia`, `lado`, `vibrato` y `barrido` |
+| `nota(tono, duración = 1, volumen = 0.7, sinte = "triángulo", …)` | El tono es una nota, una lista o `nulo`. `sinte` es un sintetizador o un [instrumento grabado](GUIA.md#instrumentos-grabados). Además: `ataque`, `caida`, `sosten`, `relajacion`, `corte`, `resonancia`, `lado`, `vibrato` y `barrido` |
 | `tocar(muestra, volumen = 1, velocidad = 1, desde = 0, hasta = 1, pulsos = nulo, …)` | Toca una percusión o un sonido propio. Además: `lado`, `corte`, `resonancia`, `trozo` y `de`, `semitonos` (sin cambiar la duración) y `mantener_tono` (al cambiar la duración) |
 | `pulsos_de(muestra)` | Lo que dura |
-| `con_efecto(efecto, cantidad = 0.5, mezcla, pulsos = 0.75, …) { … }` | Aplica el efecto a lo que suena dentro. Cada uno tiene [sus ajustes](README.md#efectos): `corte`, `resonancia`, `frecuencia`, `retardo`, `realimentacion`, `ancho` y `onda`. El bloque puede recibirlo: `{ filtro => … }` |
+| `con_efecto(efecto, cantidad = 0.5, mezcla, pulsos = 0.75, …) { … }` | Aplica el efecto a lo que suena dentro. Cada uno tiene [sus ajustes](GUIA.md#efectos): `corte`, `resonancia`, `frecuencia`, `retardo`, `realimentacion`, `ancho` y `onda`. El bloque puede recibirlo: `{ filtro => … }` |
 | `Sonando` | Lo que devuelven `nota` y `tocar`. `cambiar(tono, volumen, corte, resonancia, lado, velocidad, durante = 0)` lo modifica mientras suena; lo que no se indica no cambia |
 | `EfectoActivo` | Lo que recibe el bloque de `con_efecto`. `cambiar(cantidad, mezcla, pulsos, corte, resonancia, durante = 0, …)` |
 | `elegir(lista)` | Uno al azar |
@@ -1062,7 +1062,7 @@ En todos, `x` puede ser un valor, una lista o un patrón: `.volumen([0.8, 0.4])`
 
 ### ñ/midi
 
-Incluye todo lo de `ñ/patrones`. Está explicada en el [README](README.md#midi). Los canales van de 1 a 16.
+Incluye todo lo de `ñ/patrones`. Está explicada en la [guía](GUIA.md#midi). Los canales van de 1 a 16.
 
 | Función | Qué hace |
 |---|---|
@@ -1079,7 +1079,7 @@ Incluye todo lo de `ñ/patrones`. Está explicada en el [README](README.md#midi)
 
 ### ñ/osc
 
-Incluye todo lo de `ñ/patrones`. No está en la web. Se explica en el [README](README.md#osc).
+Incluye todo lo de `ñ/patrones`. No está en la web. Se explica en la [guía](GUIA.md#osc).
 
 | Función | Qué hace |
 |---|---|
@@ -1089,7 +1089,7 @@ Incluye todo lo de `ñ/patrones`. No está en la web. Se explica en el [README](
 
 ### ñ/web
 
-Páginas escritas en Ñ. Se abren con `enie web programa.enie`, y con `enie app` se hace una [app de escritorio](README.md#apps-de-escritorio); se explica en el [README](README.md#páginas). Junto a ella se pueden usar `ñ/música`, `ñ/patrones`, `ñ/midi`, `ñ/red`, `ñ/matemáticas`, `ñ/tiempo`, `ñ/fechas`, tus archivos y JavaScript.
+Páginas escritas en Ñ. Se abren con `enie web programa.enie`, y con `enie app` se hace una [app de escritorio](GUIA.md#apps-de-escritorio); se explica en la [guía](GUIA.md#páginas). Junto a ella se pueden usar `ñ/música`, `ñ/patrones`, `ñ/midi`, `ñ/red`, `ñ/matemáticas`, `ñ/tiempo`, `ñ/fechas`, tus archivos y JavaScript.
 
 | Función | Qué hace |
 |---|---|
@@ -1185,7 +1185,7 @@ Funciona en las páginas, en la terminal y en el editor.
 
 ### ñ/servidor
 
-No está en las páginas ni en el editor. Se explica en el [README](README.md#servidores).
+No está en las páginas ni en el editor. Se explica en la [guía](GUIA.md#servidores).
 
 | Función | Qué hace |
 |---|---|
@@ -1202,7 +1202,7 @@ La `Petición` tiene `método`, `ruta`, `consulta` (lo que va tras `?`), `cabece
 
 ### ñ/usuarios
 
-Quién puede usar un servidor, con su contraseña. Se explica en el [README](README.md#usuarios).
+Quién puede usar un servidor, con su contraseña. Se explica en la [guía](GUIA.md#usuarios).
 
 | Función | Qué hace |
 |---|---|

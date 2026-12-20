@@ -29,7 +29,7 @@ Las fases van en orden de prioridad y no llevan fechas. Cada una termina cuando 
 
 ### Proyecto
 - [x] Pruebas automáticas del lenguaje, la música, la app y todos los ejemplos de la referencia
-- [x] Guía del lenguaje en el [README](README.md)
+- [x] [Guía](GUIA.md) del lenguaje
 
 ## Por comprobar
 
@@ -134,7 +134,7 @@ De los dos proyectos se toman ideas, no código.
 ### Comunidad
 - [x] Autocompletado y ayuda dentro del editor
 - [x] Un tutorial musical que enseñe Ñ desde cero, dentro del editor
-- [ ] Un README que dé ganas de probarlo: con capturas, qué es Ñ, la app de música, el móvil y las apps, contado con naturalidad, como lo contaría una persona
+- [x] Un README que dé ganas de probarlo, con capturas, y la guía aparte
 - [x] Web del lenguaje, con el editor para probarlo sin instalar nada
 - [x] Compartir canciones con un enlace que las lleva dentro
 - [ ] Forma de compartir bibliotecas, y los sonidos propios de una canción

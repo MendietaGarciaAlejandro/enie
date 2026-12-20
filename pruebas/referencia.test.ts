@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { FECHAS } from "../src/biblioteca/fechas.ts";
@@ -18,7 +18,7 @@ import { correr, errores, probar } from "./ayuda.ts";
 /** Lo que dice la documentación tiene que ser verdad, y no puede faltar nada. */
 
 const leer = (f: string) => readFileSync(join(import.meta.dirname, "..", f), "utf8").replaceAll("\r\n", "\n");
-const doc = leer("REFERENCIA.md"), guia = leer("README.md");
+const doc = leer("REFERENCIA.md"), guia = leer("GUIA.md");
 
 // ── Los ejemplos ───────────────────────────────────────────────
 
@@ -88,7 +88,23 @@ test("la guía nombra todos los sintetizadores, percusiones y efectos", () => {
   const todo = sinTildes(guia);
   for (const n of [...SINTES, ...MUESTRAS, ...Object.keys(EFECTOS_DISPONIBLES)]) assert.ok(todo.includes(`\`${n}\``), n);
 });
-test("los enlaces internos existen", () => {
-  const anclas = new Set([...doc.matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replaceAll(" ", "-")));
-  for (const [, a] of doc.matchAll(/\]\(#([^)]+)\)/g)) assert.ok(anclas.has(a), a);
+test("los enlaces de los textos llegan a algún sitio", () => {
+  const anclas = (s: string) => new Set([...s.matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replaceAll(" ", "-")));
+  for (const f of ["README.md", "GUIA.md", "REFERENCIA.md", "HOJA_DE_RUTA.md"]) {
+    const texto = leer(f).replace(/^```[\s\S]*?^```$/gm, "");
+    for (const [, a, b] of texto.matchAll(/\]\(([^)\s]+)\)|<img src="([^"]+)"/g)) {
+      const enlace = a ?? b;
+      if (/^https?:/.test(enlace)) continue;
+      const [archivo, ancla] = enlace.split("#");
+      assert.ok(!archivo || existsSync(join(import.meta.dirname, "..", archivo)), `${f}: ${enlace}`);
+      if (ancla) assert.ok(anclas(leer(archivo || f)).has(ancla), `${f}: ${enlace}`);
+    }
+  }
+});
+
+test("los programas del README valen y están en orden", async () => {
+  const suyos = [...leer("README.md").matchAll(/^```enie\n([\s\S]*?)^```$/gm)].map((m) => m[1]);
+  assert.equal(suyos.length, 2);
+  for (const codigo of suyos) { assert.equal(formatear(codigo), codigo); assert.deepEqual(errores(codigo), []); }
+  assert.equal((await correr(suyos[0]))[0], "Luis debe 80 €");
 });
