@@ -1,14 +1,36 @@
 # Cambios
 
-## Sin publicar
+## 0.4.1
 
-**Seguridad.** Si tienes un servidor o una página hechos con Ñ a los que llegue otra gente, actualiza y vuelve a crearlos.
-- Con `antes_de_atender`, una dirección escrita de cierta forma podía esquivar una comprobación hecha con el principio de `p.ruta`. El programa de gestión de ejemplo no estaba afectado.
-- En Windows, `servir_carpeta` podía enseñar un archivo oculto por su nombre corto. Tampoco se siguen ya los enlaces que lleven fuera de la carpeta.
+Arregla fallos de seguridad y va más rápido.
+
+**Si tienes en internet un servidor o una página hechos con Ñ, actualiza y vuelve a crearlos.** Si solo usas el editor, estos fallos no te afectan.
+
+**Seguridad**
+- Con `antes_de_atender`, una dirección escrita de cierta forma podía esquivar una comprobación hecha con el principio de `p.ruta`. El programa de gestión de ejemplo compara rutas enteras, y ahí no pasaba.
+- En Windows, `servir_carpeta` podía enseñar un archivo oculto por su nombre corto. Tampoco sigue ya los enlaces que lleven fuera de la carpeta.
 - `enlace` no reconocía todas las formas de escribir una dirección que ejecuta código. Ahora lo comprueba también `atributo`.
-- Nadie puede llenar la memoria ni dejar fuera a los demás mandando nombres enormes o muchos intentos de entrar, ni parar un programa con un número de millones de cifras.
-- Las páginas servidas con `servir_página` solo ejecutan su propio programa, y otra web no puede enseñarlas dentro de la suya.
-- Más rápido, sin cambiar ningún resultado: las cuentas con `Decimal`, unas nueve veces; las funciones que reciben otras funciones, unas seis; y las listas dentro de listas, más del doble.
+- Mandar nombres enormes o muchos intentos de entrar ya no llena la memoria ni deja fuera a los demás. Un número con millones de cifras tampoco para el programa.
+- Con una sesión abierta no se puede probar la contraseña sin parar.
+- Las páginas de `servir_página` solo ejecutan su propio programa, y otra web no puede enseñarlas dentro de la suya. **Si la tuya carga código de otro sitio, dejará de hacerlo.**
+
+**Velocidad**
+- Las cuentas con `Decimal` van unas nueve veces más rápido; las funciones que reciben otras funciones, unas seis; y las listas dentro de listas, más del doble. Los resultados son los mismos.
+
+**Licencia:** GNU AGPL 3.0, con una [excepción](https://github.com/MendietaGarciaAlejandro/enie/blob/v0.4.1/EXCEPCION.md) para que los programas hechos con Ñ sean de quien los hace.
+
+**Qué archivo descargar**
+
+| Sistema | Archivo |
+|---|---|
+| Windows, para instalar | `enie-0.4.1-instalador.exe` |
+| Windows, para llevar en un USB | `enie-0.4.1-portable.zip` |
+| Windows, un solo archivo | `enie-0.4.1-unico.exe` |
+| Mac | el `.dmg`: `arm64` para los Apple Silicon y `x64` para los Intel |
+| Linux | el `.AppImage` |
+| Móvil | nada: abre [el editor](https://mendietagarciaalejandro.github.io/enie/editor/) en el navegador |
+
+Las apps no están firmadas, así que Windows y Mac avisan al abrirlas la primera vez. Un programa de Ñ tiene en la app los mismos permisos que tú: no ejecutes los de alguien en quien no confíes.
 
 ## 0.4.0
 
