@@ -691,6 +691,7 @@ src/ejecucion    lo que necesita un programa en marcha: hilos, Decimal, operacio
 src/biblioteca   los módulos ñ/…: sus firmas se escriben en Ñ y su código en TypeScript
 src/cli.ts       la orden enie
 vscode           la extensión de VS Code; lo que sabe del código está en src/nucleo/asistente.ts
+rendimiento      los mismos programas en Ñ y en JavaScript, para comparar: node rendimiento/medir.ts
 web              el sonido (audio.ts), el campo donde se escribe (campo.ts) y los ejemplos
 portada          la portada de la web, escrita en Ñ
 interfaz         la interfaz, escrita en Ñ: editor.enie (la ventana), escritorio.enie (la app) y principal.enie (la web)

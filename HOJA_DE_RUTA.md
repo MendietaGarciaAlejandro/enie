@@ -147,8 +147,10 @@ De los dos proyectos se toman ideas, no código.
 Lo que hace falta para pasar de proyecto de aficionado a uno en el que se pueda confiar.
 
 ### Rendimiento
-- [ ] Medir cuánto tarda un programa de Ñ frente al mismo escrito en JavaScript, y vigilarlo en las pruebas
-- [ ] Arreglar lo que más pese, también en el móvil
+- [x] Medir cuánto tarda un programa de Ñ frente al mismo escrito en JavaScript, y vigilarlo en las pruebas
+- [x] Arreglar lo que más pesaba: los `Decimal`, las funciones que reciben funciones, las listas de listas y `según`
+- [ ] Repartir la orden `enie` ya compilada, para que arranque antes: ahora tarda unos 130 ms más que Node solo
+- [ ] Medir en el móvil
 
 ### Seguridad de Ñ
 - [ ] Revisar el compilador y el editor: qué puede hacer un programa de otra persona, y qué se le avisa a quien lo abre

@@ -1,5 +1,9 @@
 # Cambios
 
+## Sin publicar
+
+- Más rápido, sin cambiar ningún resultado: las cuentas con `Decimal`, unas nueve veces; las funciones que reciben otras funciones, unas seis; y las listas dentro de listas, más del doble.
+
 ## 0.4.0
 
 Ñ se puede probar sin instalar nada: https://mendietagarciaalejandro.github.io/enie/

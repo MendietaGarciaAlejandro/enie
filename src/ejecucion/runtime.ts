@@ -66,12 +66,14 @@ const esMapa = (v: any): v is Record<string, unknown> => v != null && typeof v =
 const fallo = (m: string): never => { throw new ErrorEjecucion(m); };
 
 const originales = new WeakMap<Function, Function>(), envueltas = new WeakMap<Function, Function>();
+let hayEnvueltas = false;
 /** Prepara una función de Ñ que se pausa para que JavaScript pueda llamarla. */
 function haciaJs(f: unknown): unknown {
   if (!esGeneradora(f)) return f;
   let e = envueltas.get(f as F);
   if (!e) {
     e = (...a: unknown[]) => new Hilo((f as F)(...a)).iniciar().fin;
+    hayEnvueltas = true;
     envueltas.set(f as F, e);
     originales.set(e, f as F);
   }
@@ -84,10 +86,14 @@ export function* esperar(r: unknown): Gen {
   if (esPromesa(r) || esEspera(r)) r = yield r;
   return r ?? null;
 }
-export function* llamar(f: unknown, ...args: unknown[]): Gen {
+/** Si es de las cosas que `esperar` espera. */
+const hayQueEsperar = (r: unknown): boolean => typeof r === "object" && r !== null && (esGen(r) || esPromesa(r) || esEspera(r));
+/** La función de Ñ que hay detrás de un valor que se quiere llamar. */
+function funcion(f: unknown): F {
   if (typeof f !== "function") return fallo(f == null ? "Se intentó llamar a un valor nulo" : `Esto no es una función: ${aTexto(f)}`);
-  return yield* esperar((originales.get(f) ?? f as any)(...args));
+  return ((hayEnvueltas ? originales.get(f) : undefined) ?? f) as F;
 }
+export function* llamar(f: unknown, ...args: unknown[]): Gen { return yield* esperar(funcion(f)(...args)); }
 
 /** Anota de qué parte del código sale la llamada que viene justo después. */
 function en<T>(desde: number, hasta: number, valor: T): T { origen.tramo = [desde, hasta]; return valor; }
@@ -177,6 +183,10 @@ export const sumar = (a: any, b: any): any => {
   if (Array.isArray(a) && Array.isArray(b)) return [...a, ...b];
   return sumarNumeros(a, b);
 };
+
+/** Lo mismo cuando ya se sabe que son números. */
+const dividirNumeros = (a: number, b: number): number => a / noCero(b);
+const restoNumeros = (a: number, b: number): number => a % noCero(b);
 
 const hay = (l: ArrayLike<unknown>, i: number) => {
   if (Number.isInteger(i) && i >= 0 && i < l.length) return i;
@@ -280,12 +290,13 @@ const ordenar = (l: any[], claves: any[]) => l.map((x, i) => [x, claves[i]]).sor
 /** Los mismos métodos cuando la función que reciben puede pausarse. */
 const metodosPausa: Record<string, Record<string, (...a: any[]) => Gen>> = {
   lista: {
-    *mapear(l: any[], f) { const r = []; for (const x of l) r.push(yield* llamar(f, x)); return r; },
-    *filtrar(l: any[], f) { const r = []; for (const x of l) if (yield* llamar(f, x)) r.push(x); return r; },
-    *buscar(l: any[], f) { for (const x of l) if (yield* llamar(f, x)) return x; return null; },
-    *alguno(l: any[], f) { for (const x of l) if (yield* llamar(f, x)) return true; return false; },
-    *todos(l: any[], f) { for (const x of l) if (!(yield* llamar(f, x))) return false; return true; },
-    *reducir(l: any[], a, f) { for (const x of l) a = yield* llamar(f, a, x); return a; },
+    // Se espera solo lo que de verdad se pausa, que es lo raro.
+    *mapear(l: any[], f) { const g = funcion(f), r = []; for (const x of l) { const v = g(x); r.push(hayQueEsperar(v) ? yield* esperar(v) : v ?? null); } return r; },
+    *filtrar(l: any[], f) { const g = funcion(f), r = []; for (const x of l) { const v = g(x); if (hayQueEsperar(v) ? yield* esperar(v) : v) r.push(x); } return r; },
+    *buscar(l: any[], f) { const g = funcion(f); for (const x of l) { const v = g(x); if (hayQueEsperar(v) ? yield* esperar(v) : v) return x; } return null; },
+    *alguno(l: any[], f) { const g = funcion(f); for (const x of l) { const v = g(x); if (hayQueEsperar(v) ? yield* esperar(v) : v) return true; } return false; },
+    *todos(l: any[], f) { const g = funcion(f); for (const x of l) { const v = g(x); if (!(hayQueEsperar(v) ? yield* esperar(v) : v)) return false; } return true; },
+    *reducir(l: any[], a, f) { const g = funcion(f); for (const x of l) { const v = g(a, x); a = hayQueEsperar(v) ? yield* esperar(v) : v ?? null; } return a; },
     *ordenada(l: any[], f) { return ordenar(l, (yield* metodosPausa.lista.mapear(l, f)) as any[]); },
   },
 };
@@ -376,7 +387,7 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
   };
 
   return {
-    a, mapa, miembro, filas, aTexto, igual, comparar, sumar, llamar, esperar, ya, pulso, en, metodos, metodosPausa,
+    funcion, hayQueEsperar, dividirNumeros, restoNumeros, a, mapa, miembro, filas, aTexto, igual, comparar, sumar, llamar, esperar, ya, pulso, en, metodos, metodosPausa,
     Hilo, SQL, Decimal, Caso, fallar, ErrorEjecucion,
     restar: operacion("restar", (a, b) => a - b, (a, b) => a.menos(b)),
     multiplicar: operacion("multiplicar", (a, b) => a * b, (a, b) => a.por(b)),
@@ -422,6 +433,7 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
         if (typeof v === "boolean") return Number(v);
         if (typeof v === "string" && v.trim() && Number.isFinite(Number(v))) return Number(v);
       }
+      if (t === "decimal" && Number.isSafeInteger(v)) return new Decimal(BigInt(v), 0);
       if (t === "decimal" && (typeof v === "string" || typeof v === "number")) { const d = Decimal.leer(String(v)); if (d) return d; }
       if (t === "logico") { if (v === "verdadero" || v === 1) return true; if (v === "falso" || v === 0) return false; }
       return fallo(`No se puede convertir ${aTexto(v, true)} a ${{ numero: "Número", decimal: "Decimal", logico: "Lógico" }[t]}`);
@@ -432,6 +444,12 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
       if (esMapa(o)) return Object.hasOwn(o, i) ? o[i] ?? null : fallo(`No existe la clave ${aTexto(i, true)}`);
       return o[i] ?? null;
     },
+    /** Como `indice`, cuando se sabe que es una lista, una tupla o un texto. En un sitio que no existe no hay nada, y entonces se mira por qué. */
+    elemento(o: any, i: any): unknown {
+      const v = o[i];
+      return v !== undefined ? v : o[hay(o, i)];
+    },
+    ponerEn(o: unknown[], i: number, v: unknown): void { o[i >= 0 && i < o.length && Number.isInteger(i) ? i : hay(o, i)] = v; },
     poner(o: any, i: any, v: unknown): void {
       if (o == null) fallo("Se intentó usar [ ] con un valor nulo");
       if (Array.isArray(o)) hay(o, i);

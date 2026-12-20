@@ -25,6 +25,8 @@ export function generar(programa: Sent[], opciones: Opciones = {}): CodigoModulo
   const exporta: string[] = [];
   for (const x of programa) if ("exportar" in x && x.exportar) exporta.push(...(x.k === "ampliar" ? x.js! : [x.k === "usar" ? x.js! : x.sim!.js]));
   s += `return { ${exporta.join(", ")} };\n`;
+  // En la misma línea que lo primero, para no mover las demás.
+  s = [...(g.usaResultado ? ["let $r; "] : []), ...[...g.decimales].map(([v, n]) => `const ${n} = $.dec(${txt(v)}); `)].join("") + s;
 
   const lineas: number[] = [];
   let actual = 1;
@@ -49,6 +51,10 @@ class Generador {
   opciones: Opciones;
   private segunes = 0;
   private separados = 0;
+  /** Los Decimal escritos en el programa, que no cambian: se crean una sola vez. */
+  decimales = new Map<string, string>();
+  /** Hace falta `$r`, donde se deja lo que da una función mientras se mira si hay que esperarla. */
+  usaResultado = false;
   /** Se está escribiendo el cuerpo de una secuencia: ahí `yield` produce valores, no espera. */
   private enSecuencia = false;
   constructor(opciones: Opciones) { this.opciones = opciones; }
@@ -86,7 +92,9 @@ class Generador {
         }
         return `for (const ${v[0]} of $.recorrer(${this.expr(s.en)})) ${this.bucle(s.cuerpo)}`;
       }
-      case "devolver": return s.valor ? `return ${this.expr(s.valor)};` : "return null;";
+      // Sin una función de por medio, que es lo que hace falta cuando «según» va dentro de otra cosa.
+      case "devolver": if (s.valor?.k === "segun" && !s.valor.conv) return this.segun(s.valor, (r) => `return ${this.expr(r.valor!)};\n`);
+        return s.valor ? `return ${this.expr(s.valor)};` : "return null;";
       case "romper": return "break;";
       case "continuar": return "continue;";
       case "producir": return `yield ${this.expr(s.valor)};`;
@@ -150,7 +158,7 @@ class Generador {
     }
     const indice: Expr = { k: "nombre", pos: d.pos, nombre: "$x", original: "$x", tipo: d.indice.tipo, sim: { js: "$x" } as never };
     if (s.suma?.k === "binario") s.suma.izq = { ...d, obj, indice };
-    return `{ ${antes}, $x = ${this.expr(d.indice)}; $.poner($o, $x, ${this.expr(s.suma ?? s.valor)}); }`;
+    return `{ ${antes}, $x = ${this.expr(d.indice)}; $.${d.obj.tipo!.c === "lista" ? "ponerEn" : "poner"}($o, $x, ${this.expr(s.suma ?? s.valor)}); }`;
   }
 
   estructura(s: Extract<Sent, { k: "estructura" }>): string {
@@ -203,7 +211,7 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
   // ── Expresiones ──────────────────────────────────────────────
 
   expr(e: Expr): string {
-    if (e.conv?.c === "decimal") return `$.dec(${txt(e.k === "unario" && e.expr.k === "numero" ? `-${e.expr.valor}` : (e as { valor: string }).valor)})`;
+    if (e.conv?.c === "decimal") return this.decimal(e.k === "unario" && e.expr.k === "numero" ? `-${e.expr.valor}` : (e as { valor: string }).valor);
     if (e.conv?.c === "sql" && e.k === "texto") {
       const textos: string[] = [""], valores: string[] = [];
       for (const p of e.partes) {
@@ -216,6 +224,10 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
     return e.conv?.c === "comprobar" ? `$.a(${s}, ${this.forma(e.conv.a)})` : s;
   }
 
+  decimal(v: string): string {
+    if (!this.decimales.has(v)) this.decimales.set(v, `$k${this.decimales.size + 1}`);
+    return this.decimales.get(v)!;
+  }
   claves(e: { nombre: string; original: string }): string { return `${txt(e.nombre)}, ${txt(e.original)}`; }
 
   base(e: Expr): string {
@@ -226,7 +238,7 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
       case "este": return "$este";
       case "nombre": return e.sim!.js;
       case "texto": {
-        const p = e.partes.map((x) => (typeof x === "string" ? txt(x) : x.tipo!.c === "texto" ? this.expr(x) : `$.aTexto(${this.expr(x)})`));
+        const p = e.partes.map((x) => (typeof x === "string" ? txt(x) : x.tipo!.c === "texto" ? this.expr(x) : x.tipo!.c === "numero" && !x.conv ? `("" + ${this.expr(x)})` : `$.aTexto(${this.expr(x)})`));
         return p.length === 1 ? p[0] : `(${p.join(" + ")})`;
       }
       case "lista": return `[${e.elementos.map((x) => this.expr(x)).join(", ")}]`;
@@ -257,7 +269,7 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
         const s = this.dentroDe(false, () => `{ return $q == null ? null : ${this.expr(e.resto)}; }`), obj = this.expr(e.obj);
         return e.info!.suspende ? this.esperar(`(function* ($q) ${s})(${obj})`) : `(($q) => ${s})(${obj})`;
       }
-      case "indice": return `$.indice(${this.expr(e.obj)}, ${this.expr(e.indice)})`;
+      case "indice": return `$.${!e.obj.conv && ["lista", "tupla", "texto"].includes(e.obj.tipo!.c) ? "elemento" : "indice"}(${this.expr(e.obj)}, ${this.expr(e.indice)})`;
       case "funcion": return this.funcion(e, "");
       case "llamada": return this.llamada(e);
     }
@@ -294,7 +306,9 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
         return iguales && ta === "numero" ? `(${a} ${e.op} ${b})` : `($.comparar(${a}, ${b}) ${e.op} 0)`;
     }
     const directo = iguales && ((ta === "numero" && e.op !== "/" && e.op !== "%") || (ta === "texto" && e.op === "+"));
-    if (!directo) return `$.${OPERACIONES[e.op]}(${a}, ${b})`;
+    // Entre un número escrito que no es cero no hay nada que comprobar.
+    if (!directo && iguales && ta === "numero" && !(e.der.k === "numero" && Number(e.der.valor) !== 0)) return `$.${e.op === "/" ? "dividirNumeros" : "restoNumeros"}(${a}, ${b})`;
+    if (!directo && !(iguales && ta === "numero")) return `$.${OPERACIONES[e.op]}(${a}, ${b})`;
     return `(${a} ${e.op} ${b})`;
   }
 
@@ -311,7 +325,7 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
       case "metodo": return this.pausar(p.info, `${this.expr(p.obj)}.${nombreMetodo(p.nombre)}(${args.join(", ")})`);
       case "ampliado": return this.pausar(p.info, `${p.js}(${[this.expr(p.obj), ...args].join(", ")})`);
       case "propio": {
-        if (p.ceroDecimal) args.push('$.dec("0")');
+        if (p.ceroDecimal) args.push(this.decimal("0"));
         const pausa = p.llama === "desconocida" || p.llama?.suspende;
         const s = `.${p.de}.${p.nombre}(${[this.expr(p.obj), ...args].join(", ")})`;
         return pausa ? this.esperar(`$.metodosPausa${s}`) : `$.metodos${s}`;
@@ -323,7 +337,10 @@ $.registrar(${txt(def.id)}, ${s.sim!.js}, [${s.interfaces!.map((i) => i.js).join
         if (e.fn.k === "miembro" && e.fn.obj.tipo!.c === "cualquiera") {
           return this.esperar(`$.llamarMetodo(${[this.expr(e.fn.obj), this.claves(e.fn), ...args].join(", ")})`);
         }
-        return this.esperar(`$.llamar(${[this.expr(e.fn), ...args].join(", ")})`);
+        if (this.enSecuencia) return this.esperar(`$.llamar(${[this.expr(e.fn), ...args].join(", ")})`);
+        // Casi ninguna se pausa: se la llama sin más, y solo se espera si hace falta.
+        this.usaResultado = true;
+        return `($r = $.funcion(${this.expr(e.fn)})(${args.join(", ")}), $.hayQueEsperar($r) ? yield* $.esperar($r) : $r ?? null)`;
     }
   }
 }

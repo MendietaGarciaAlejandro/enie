@@ -1,15 +1,15 @@
 import { ErrorEjecucion } from "./errores.ts";
 
-const diez = (n: number) => 10n ** BigInt(n);
+const POTENCIAS = Array.from({ length: 41 }, (_, i) => 10n ** BigInt(i));
+const diez = (n: number) => POTENCIAS[n] ?? 10n ** BigInt(n);
 const abs = (n: bigint) => (n < 0n ? -n : n);
 /** Decimales que se conservan en una división que no es exacta. */
 const PRECISION = 20;
 
 /** División redondeando la mitad hacia fuera (2,5 → 3), como en una factura. */
 function dividirRedondeando(a: bigint, b: bigint): bigint {
-  const q = abs(a) / abs(b), r = abs(a) % abs(b);
-  const n = r * 2n >= abs(b) ? q + 1n : q;
-  return (a < 0n) !== (b < 0n) ? -n : n;
+  const q = a / b, r = a - q * b;
+  return abs(r) * 2n < abs(b) ? q : (a < 0n) === (b < 0n) ? q + 1n : q - 1n;
 }
 
 /** Número decimal exacto: `n / 10^escala`. */
@@ -27,7 +27,7 @@ export class Decimal {
     return new Decimal(m[1] === "-" ? -n : n, escala);
   }
 
-  private a(escala: number): bigint { return this.n * diez(escala - this.escala); }
+  private a(escala: number): bigint { return escala === this.escala ? this.n : this.n * diez(escala - this.escala); }
   private static con(a: Decimal, b: Decimal, f: (x: bigint, y: bigint) => bigint): Decimal {
     const e = Math.max(a.escala, b.escala);
     return new Decimal(f(a.a(e), b.a(e)), e);
@@ -50,7 +50,10 @@ export class Decimal {
     return new Decimal(this.n ** e.n, this.escala * Number(e.n));
   }
   negado(): Decimal { return new Decimal(-this.n, this.escala); }
-  comparar(b: Decimal): number { const d = this.menos(b).n; return d < 0n ? -1 : d > 0n ? 1 : 0; }
+  comparar(b: Decimal): number {
+    const e = Math.max(this.escala, b.escala), x = this.a(e), y = b.a(e);
+    return x < y ? -1 : x > y ? 1 : 0;
+  }
   redondear(decimales: number): Decimal {
     return decimales >= this.escala ? this : new Decimal(dividirRedondeando(this.n, diez(this.escala - decimales)), decimales);
   }

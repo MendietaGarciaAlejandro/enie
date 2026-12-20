@@ -12,5 +12,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src", "web", "escritorio", "vscode", "pruebas"]
+  "include": ["src", "web", "escritorio", "vscode", "pruebas", "rendimiento"]
 }
