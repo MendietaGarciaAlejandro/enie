@@ -2,7 +2,7 @@
 
 **Meta:** un lenguaje en español para aprender a programar y acabar creando aplicaciones reales. La primera es Ñ en vivo, una app para hacer música en directo con el propio lenguaje.
 
-**Estado:** versión 0.3, diciembre de 2026. El lenguaje, el editor musical y las apps de Windows, Mac y Linux funcionan, con la interfaz escrita en Ñ. Falta Android.
+**Estado:** versión 0.4, diciembre de 2026. El lenguaje, la web con el editor y las apps de Windows, Mac y Linux funcionan, con la interfaz escrita en Ñ. La app de Android funciona, pero todavía no se publica.
 
 Las fases van en orden de prioridad y no llevan fechas. Cada una termina cuando se cumple su «Hecho cuando».
 

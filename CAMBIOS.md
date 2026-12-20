@@ -1,16 +1,40 @@
 # Cambios
 
-## Sin publicar
+## 0.4.0
 
-- Ñ tiene web, con el editor para probarlo sin instalar nada: https://mendietagarciaalejandro.github.io/enie/
-- «Compartir» copia un enlace con el programa dentro. Al abrirlo, el programa que tuvieras sigue guardado.
-- `enie app --android` hace una app de Android con una página escrita en Ñ.
-- El editor se adapta a los móviles: al salir el teclado quedan el código, los errores y una fila de teclas con `{ }`, `( )`, `" "`, las flechas y deshacer.
-- `enie app` hace una app de escritorio con una página o un servidor escritos en Ñ, para Windows, Mac o Linux.
+Ñ se puede probar sin instalar nada: https://mendietagarciaalejandro.github.io/enie/
+
+**Si usas la app en Windows, actualiza.** La 0.3 podía no guardar los cambios pendientes cuando otro programa, como un antivirus, tenía abierto ese archivo en aquel momento. Si después se cerraba de golpe, esos cambios se perdían.
+
+**El editor**
+- «Compartir» hace un enlace con el programa dentro. No se sube a ningún sitio, y quien lo abre no pierde el programa que tuviera. Los sonidos propios no caben en él.
+- Funciona en el móvil. Con el teclado abierto quedan a la vista el código, los errores y una fila de teclas con `{ }`, `( )`, `" "`, las flechas y deshacer.
+
+**Hacer apps**
+- `enie app` convierte una página o un servidor escritos en Ñ en una app para Windows, Mac o Linux, la del sistema en que se haga.
+- `enie app --android` hace un `.apk` con una página. Necesita las herramientas de Android.
 - `enie compilar` incluye las páginas que sirva el programa.
-- Arreglado: en Windows, si otro programa tenía abierto un momento el archivo donde la app guarda lo que no has guardado tú, esos cambios no se recuperaban tras un cierre brusco.
-- Arreglado: la extensión de VS Code, instalada, no podía ejecutar programas.
-- `ñ/datos` y `ñ/usuarios` con PostgreSQL, MySQL y MariaDB, además de SQLite: `abrir("postgres://…")`.
+
+**Bases de datos**
+- `ñ/datos` y `ñ/usuarios` funcionan también con PostgreSQL, MySQL y MariaDB: `abrir("postgres://…")`.
+
+**La extensión de VS Code**
+- Una vez instalada no podía ejecutar programas. Ya puede.
+
+**Licencia:** GNU AGPL 3.0, con una [excepción](https://github.com/MendietaGarciaAlejandro/enie/blob/v0.4.0/EXCEPCION.md) para que los programas hechos con Ñ sean de quien los hace.
+
+**Qué archivo descargar**
+
+| Sistema | Archivo |
+|---|---|
+| Windows, para instalar | `enie-0.4.0-instalador.exe` |
+| Windows, para llevar en un USB | `enie-0.4.0-portable.zip` |
+| Windows, un solo archivo | `enie-0.4.0-unico.exe` |
+| Mac | el `.dmg`: `arm64` para los Apple Silicon y `x64` para los Intel |
+| Linux | el `.AppImage` |
+| Móvil | nada: abre [el editor](https://mendietagarciaalejandro.github.io/enie/editor/) en el navegador |
+
+Las apps no están firmadas, así que Windows y Mac avisan al abrirlas la primera vez. Un programa de Ñ tiene en la app los mismos permisos que tú: no ejecutes los de alguien en quien no confíes.
 
 ## 0.3.0
 
