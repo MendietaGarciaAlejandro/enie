@@ -1,6 +1,6 @@
 import { Audio } from "../web/audio.ts";
 import { Ayudante } from "../web/ayudante.ts";
-import { ayudarAEscribir, colorear, irA, numerar, reemplazar } from "../web/campo.ts";
+import { ayudarAEscribir, colorear, irA, moverCursor, numerar, reemplazar, teclear } from "../web/campo.ts";
 import { EJEMPLOS } from "../web/ejemplos.ts";
 import { LECCIONES } from "../web/lecciones.ts";
 import { Grabadora, nombreDeGrabacion } from "../web/grabar.ts";
@@ -92,6 +92,29 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
       });
       const callar = () => { suelto?.cancelar(); motor.parar(); audio.callar(); puerto.callar(); sonados = []; };
 
+      // Los móviles no dicen si el teclado está en la pantalla, pero se nota: se escribe y hay bastante menos alto que antes.
+      const conDedos = matchMedia("(pointer: coarse)");
+      let tecleando = false;
+      const vigilarTeclado = (codigo: HTMLTextAreaElement, editor: HTMLElement) => {
+        const altos = new Map<number, number>();
+        const mirar = () => {
+          const alto = Math.max(altos.get(innerWidth) ?? 0, innerHeight), ahora = conDedos.matches && document.activeElement === codigo && innerHeight < alto * 0.8;
+          altos.set(innerWidth, alto);
+          if (ahora === tecleando) return;
+          tecleando = ahora;
+          Hilo.alAvanzar?.();
+          // Con menos sitio, que se siga viendo dónde se escribe.
+          if (ahora) requestAnimationFrame(() => {
+            const linea = codigo.value.slice(0, codigo.selectionStart).split("\n").length, uno = parseFloat(getComputedStyle(codigo).lineHeight), y = linea * uno;
+            if (y + uno > editor.scrollTop + editor.clientHeight || y - uno < editor.scrollTop) editor.scrollTop = y - editor.clientHeight / 2;
+          });
+        };
+        addEventListener("resize", mirar);
+        codigo.addEventListener("focus", mirar);
+        codigo.addEventListener("blur", mirar);
+        mirar();
+      };
+
       const montarCampo = (dom: HTMLElement) => {
         dom.className = "editor";
         dom.innerHTML = '<div id="numeros" aria-hidden="true"></div><div class="capas"><pre id="pintado" aria-hidden="true"></pre><textarea id="codigo" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></div>';
@@ -117,6 +140,7 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
           explicar: (texto, linea, columna) => explicar(plataforma.entrada(), entorno(texto), linea, columna),
         });
         ultimo = codigo;
+        vigilarTeclado(codigo, dom);
         const iluminar = () => {
           if (!dom.isConnected) return;
           const t = oido();
@@ -132,9 +156,12 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
           dom.setAttribute("aria-label", "Editor");
           if (codigo.value !== d.valor) {
             // Lo que cambia el programa también se puede deshacer, salvo si es otro documento.
+            const estaba = document.activeElement === codigo;
             if (documento === d.documento) reemplazar(codigo, d.valor); else codigo.value = d.valor;
+            // En un móvil, quedarse ahí sacaría el teclado.
+            if (conDedos.matches && !estaba) codigo.blur();
           }
-          if (documento !== d.documento) { ayudante.cerrar(); codigo.setSelectionRange(0, 0); queueMicrotask(() => codigo.focus()); }
+          if (documento !== d.documento) { ayudante.cerrar(); codigo.setSelectionRange(0, 0); if (!conDedos.matches) queueMicrotask(() => codigo.focus()); }
           documento = d.documento;
           pintar();
         };
@@ -222,6 +249,10 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
           return Array.from({ length: n }, (_, i) => todo[Math.floor((i * (todo.length - 1)) / (n - 1))]);
         },
         campo_de_codigo(nombre: string, valor: string, mal: number[] = [], documento = 0, bloque: unknown) { piezas.poner!("section", montarCampo, { nombre, valor, mal, documento, bloque }); return null; },
+        teclear: (antes: string, despues = "") => { if (ultimo) teclear(ultimo, antes, despues); return null; },
+        mover_cursor: (letras: number) => { if (ultimo) moverCursor(ultimo, Math.trunc(letras)); return null; },
+        deshacer: () => { if (ultimo) { ultimo.focus(); document.execCommand("undo"); } return null; },
+        teclado_a_la_vista: () => tecleando,
         ir_a: (linea: number, columna = 1) => { if (ultimo) irA(ultimo, linea, columna); return null; },
       };
     },

@@ -39,9 +39,28 @@ interface Nodo {
 type Montar = (dom: HTMLElement) => (datos: any) => void;
 /** Para otras bibliotecas que ponen cosas en la página. */
 const deArchivo = new WeakMap<object, File>();
+/** En una app de Android no hay un navegador que descargue: lo guarda la app (src/app/android/Principal.java). */
+interface GuardadorAndroid { abrir(nombre: string, tipo: string): number; escribir(cual: number, base64: string): boolean; cerrar(cual: number, bien: boolean): void }
+async function guardarEnAndroid(app: GuardadorAndroid, nombre: string, contenido: Blob): Promise<void> {
+  const cual = app.abrir(nombre, contenido.type.split(";")[0]);
+  if (!cual) return;
+  let bien = true;
+  try {
+    // Múltiplo de 3, para que cada trozo sea base64 entero.
+    for (let i = 0; bien && i < contenido.size; i += 786_432) {
+      const b = new Uint8Array(await contenido.slice(i, i + 786_432).arrayBuffer());
+      let s = "";
+      for (let j = 0; j < b.length; j += 8192) s += String.fromCharCode(...b.subarray(j, j + 8192));
+      bien = app.escribir(cual, btoa(s));
+    }
+  } catch { bien = false; }
+  app.cerrar(cual, bien);
+}
 /** El archivo de verdad que hay detrás de un `Archivo` de Ñ. */
 export const archivoReal = (a: unknown): File | undefined => (a && typeof a === "object" ? deArchivo.get(a) : undefined);
 export function descargar(nombre: string, contenido: Blob): void {
+  const { EnieAndroid } = globalThis as { EnieAndroid?: GuardadorAndroid };
+  if (EnieAndroid) { void guardarEnAndroid(EnieAndroid, nombre, contenido); return; }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(contenido);
   a.download = nombre;

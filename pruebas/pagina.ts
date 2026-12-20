@@ -30,8 +30,17 @@ app.whenReady().then(async () => {
   // Sin ninguna página abierta, la orden de abajo no tendría quien la contestase.
   await v.loadURL("about:blank");
   v.webContents.debugger.attach();
-  process.on("message", async ({ ir, ev, reducir, papel }) => {
+  process.on("message", async ({ ir, ev, reducir, papel, movil, dedo, teclado }) => {
     try {
+      const cdp = (orden, datos) => v.webContents.debugger.sendCommand(orden, datos);
+      // Un móvil de ese tamaño, o nada para dejarlo como estaba. Con el teclado en la pantalla, queda menos alto.
+      if (movil !== undefined) {
+        await cdp("Emulation.setTouchEmulationEnabled", { enabled: !!movil });
+        await (movil ? cdp("Emulation.setDeviceMetricsOverride", { width: movil[0], height: movil[1], deviceScaleFactor: 2, mobile: true }) : cdp("Emulation.clearDeviceMetricsOverride"));
+      }
+      // Un toque de verdad, que es lo que quita el foco; y lo que escribe el teclado de un móvil, que no dice qué tecla es.
+      if (dedo) await Promise.all([["touchStart", [{ x: dedo[0], y: dedo[1] }]], ["touchEnd", []]].map(([type, touchPoints]) => cdp("Input.dispatchTouchEvent", { type, touchPoints })));
+      if (teclado) await cdp("Input.insertText", { text: teclado });
       // Lo que se vería al imprimir, y el PDF que saldría.
       if (papel) {
         const medio = (media) => v.webContents.debugger.sendCommand("Emulation.setEmulatedMedia", { media });
@@ -549,6 +558,59 @@ test("la ayuda al escribir: sugiere, completa y explica, y no estorba", { timeou
   await s.parar();
 });
 
+test("en un móvil: cabe todo, y al escribir quedan el código, las teclas que faltan y los errores", { timeout: 120_000 }, async () => {
+  const s = await servir(join(raiz, "interfaz/principal.enie"));
+  const pon = `const c = document.getElementById("codigo"); const pon = async (t, en = t.length) => { c.value = t; c.dispatchEvent(new Event("input", { bubbles: true })); c.setSelectionRange(en, en); await ya(); };`;
+  const tocar = async (que: string) => { await pedir({ dedo: await ev(`const r = (${que}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2];`) }); await ev("await ya();"); };
+  const tecla = async (n: string) => { const q = `document.querySelector('.teclas [aria-label="${n}"]')`; await ev(`${q}.scrollIntoView({ inline: "nearest", block: "nearest" }); await ya();`); await tocar(q); };
+  try {
+    await pedir({ movil: [360, 740] });
+    await ir(s.url);
+    assert.deepEqual(await ev(`localStorage.clear(); await hasta(() => document.getElementById("codigo"), "que se abra");
+      const fuera = $$("button, select").filter((b) => b.offsetParent).filter((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 0.5; }).map((b) => b.id || b.textContent);
+      return { dedos: matchMedia("(pointer: coarse)").matches, fuera, ancho: document.documentElement.scrollWidth, foco: document.activeElement.id, teclas: $$(".teclas").length };`),
+    { dedos: true, fuera: [], ancho: 360, foco: "", teclas: 0 });
+
+    // Sale el teclado: queda menos alto, y se sigue viendo la línea en la que se estaba.
+    await ev(`${pon} await pon(Array.from({ length: 40 }, (_, i) => "mostrar(" + i + ")").join("\\n")); c.focus();`);
+    await pedir({ movil: [360, 420] });
+    const r = await ev(`await hasta(() => $$(".teclas button").length, "que salgan las teclas"); await new Promise((x) => setTimeout(x, 100));
+      const ve = (q) => !!document.querySelector(q)?.offsetParent, e = document.querySelector(".editor");
+      return { barra: ve(".barra"), salida: ve("#salida"), tocar: ve("#tocar"), editor: e.clientHeight > 250, cursor: e.scrollTop > 0 && e.scrollTop + e.clientHeight >= 39 * 24, dentro: document.querySelector("footer").getBoundingClientRect().bottom <= innerHeight };`);
+    assert.deepEqual(r, { barra: false, salida: false, tocar: true, editor: true, cursor: true, dentro: true });
+
+    // Cada tecla, con el dedo: escribe y no se pierde el foco.
+    const queda = () => ev(`const c = document.getElementById("codigo"); return c.value.slice(0, c.selectionStart) + "|" + c.value.slice(c.selectionEnd) + (document.activeElement === c ? "" : " SIN FOCO");`);
+    const todo = () => ev(`return document.getElementById("codigo").value;`);
+    await ev(`${pon} await pon('en_vivo "a"');`);
+    await tecla("Llaves"); assert.equal(await queda(), 'en_vivo "a" {\n    |\n}');
+    await pedir({ teclado: "nota" }); await tecla("Paréntesis"); assert.equal(await queda(), 'en_vivo "a" {\n    nota(|)\n}');
+    await tecla("Cursor a la derecha"); assert.equal(await queda(), 'en_vivo "a" {\n    nota()|\n}');
+    await tecla("Cursor a la izquierda"); assert.equal(await queda(), 'en_vivo "a" {\n    nota(|)\n}');
+    await ev(`${pon} await pon('mostrar("hola ")', 14);`); await tecla("Llaves"); assert.equal(await queda(), 'mostrar("hola {|}")');
+    await ev(`${pon} await pon("mostrar(x)"); c.setSelectionRange(8, 9);`); await tecla("Comillas"); assert.equal(await todo(), 'mostrar("x")');
+    await tecla("Deshacer"); assert.equal(await todo(), "mostrar(x)");
+
+    // Un salto de línea que no dice qué tecla es también sangra.
+    assert.equal(await ev(`${pon} await pon("si verdadero {"); const e = new InputEvent("beforeinput", { inputType: "insertLineBreak", bubbles: true, cancelable: true }); c.dispatchEvent(e); return [e.defaultPrevented, c.value].join();`), "true,si verdadero {\n    ");
+
+    // Las comillas de «usar» abren las sugerencias, y se elige una con el dedo.
+    await ev(`${pon} await pon("usar ");`); await tecla("Comillas");
+    await ev(`await hasta(() => $$(".sugerencias li").length && !document.querySelector(".sugerencias").hidden, "que sugiera");`);
+    const primera = await ev(`return $$(".sugerencias li")[0].textContent;`);
+    await tocar(`$$(".sugerencias li")[0]`); assert.equal(await queda(), `usar "${primera}|"`);
+
+    // Ejecutar no quita el teclado, y si hay un error se ve.
+    await ev(`${pon} await pon("mostra(1)");`); await tocar(`document.getElementById("tocar")`);
+    assert.deepEqual(await ev(`await hasta(() => document.querySelector("#salida .error")?.offsetParent, "que se vea el error"); return [document.activeElement.id, $$(".teclas").length];`), ["codigo", 1]);
+
+    // Al guardar el teclado, todo vuelve a su sitio.
+    await pedir({ movil: [360, 740] });
+    assert.deepEqual(await ev(`await hasta(() => !$$(".teclas").length, "que se vayan las teclas"); return [!!document.querySelector(".barra").offsetParent, !!document.querySelector("#salida").offsetParent];`), [true, true]);
+  } finally { await pedir({ movil: null }); }
+  await s.parar();
+});
+
 test("elegir, soltar y descargar archivos", { timeout: 60_000 }, async () => {
   writeFileSync(join(dir, "archivos.enie"), `usar "ñ/web"
 variable visto = ""
@@ -565,6 +627,10 @@ página("A") {
 `);
   const s = await servir("archivos.enie");
   await ir(s.url);
+  // En una app de Android guarda la app, que recibe el archivo a trozos.
+  assert.deepEqual(await ev(`await hasta(() => boton("Guardar"), "que se vea"); const r = [];
+    globalThis.EnieAndroid = { abrir: (n, t) => { r.push(n, t); return 7; }, escribir: (c, b) => { r.push(c, new TextDecoder().decode(Uint8Array.from(atob(b), (x) => x.charCodeAt(0)))); return true; }, cerrar: (c, bien) => r.push(c, bien) };
+    boton("Guardar").click(); await hasta(() => r.length === 6, "que lo guarde la app"); delete globalThis.EnieAndroid; return r;`), ["notas.txt", "text/plain", 7, "piñas", 7, true]);
   assert.deepEqual(await ev(`
     await hasta(() => boton("Elegir"), "que se vea"); const r = {}, p = () => $$("p")[0].textContent;
     const suelta = (tipo, d) => dispatchEvent(new DragEvent(tipo, { dataTransfer: d, cancelable: true }));
@@ -618,9 +684,9 @@ test("la interfaz en Ñ: tus sonidos y la grabación", { timeout: 120_000 }, asy
   assert.deepEqual(await ev(`
     const lista = () => document.getElementById("sonidos")?.innerText ?? ""; await hasta(() => lista().includes("mi_banco") && lista().includes("mi_tono"), "que los recuerde");
     for (const n of ["mi_banco", "mi_tono"]) { document.querySelector('[aria-label="Quitar ' + n + '"]').click(); await ya(); }
-    const vacia = lista(); await new Promise((r) => setTimeout(r, 100)); localStorage.clear(); return vacia;`), "Arrastra aquí un archivo de audio");
+    const vacia = lista(); await new Promise((r) => setTimeout(r, 100)); localStorage.clear(); return vacia;`), "Arrastra aquí un archivo de audio, o añádelo");
   await ir(s.url);
-  assert.equal(await ev(`await hasta(() => document.getElementById("sonidos"), "que se vea"); await new Promise((r) => setTimeout(r, 200)); return document.getElementById("sonidos").innerText;`), "Arrastra aquí un archivo de audio");
+  assert.equal(await ev(`await hasta(() => document.getElementById("sonidos"), "que se vea"); await new Promise((r) => setTimeout(r, 200)); return document.getElementById("sonidos").innerText;`), "Arrastra aquí un archivo de audio, o añádelo");
   await s.parar();
 });
 

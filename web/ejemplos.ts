@@ -3,7 +3,7 @@ export const EJEMPLOS: Record<string, string> = {
 
 tempo(120)
 
-// Cambia algo y pulsa Ctrl + Intro sin parar la música.
+// Cambia algo y vuelve a ejecutarlo (Ctrl + Intro) sin parar la música.
 // ¿Es tu primera vez? Pulsa «Aprender», aquí arriba.
 en_vivo "batería" {
     tocar(bombo)
@@ -143,7 +143,7 @@ en_vivo "bajo" {
 }
 `,
   "Patrones": `// Música con patrones: en vez de decir cuándo suena cada nota, se describe el conjunto
-// y se transforma. Cambia algo y pulsa Ctrl + Intro sin parar.
+// y se transforma. Cambia algo y vuelve a ejecutarlo (Ctrl + Intro) sin parar.
 usar "ñ/patrones"
 
 tempo(124)

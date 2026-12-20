@@ -124,8 +124,9 @@ De los dos proyectos se toman ideas, no código.
 - [x] Licencia: GNU AGPL 3.0, con una excepción para los programas hechos con Ñ
 
 ### Android
-- [ ] Llevar la versión web a Android con Capacitor
-- [ ] Adaptar el editor al teclado táctil, con accesos a `{ }`, `" "` y `( )`
+- [x] Crear apps de Android con las páginas de Ñ, sin más herramientas que las de Android
+- [ ] Probar Ñ en vivo en móviles reales, y publicar su `.apk` con cada versión
+- [x] Adaptar el editor al teclado táctil, con accesos a `{ }`, `" "` y `( )`
 - [ ] Medir el retraso del sonido en móviles reales
 
 ### Comunidad

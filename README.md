@@ -655,6 +655,20 @@ Los archivos y las bases de datos que nombre el programa van a la carpeta de dat
 
 No van firmadas, así que Windows y Mac avisan al abrirlas la primera vez. Los programas que hagas son tuyos, con la licencia que quieras: lo permite la [excepción](EXCEPCION.md).
 
+## Apps de Android
+
+Una página de Ñ puede ser también una app de Android 8 o posterior. La de Ñ en vivo, por ejemplo:
+
+```
+node src/cli.ts app interfaz/principal.enie apps --android --nombre="Ñ en vivo" --version=0.3.0
+```
+
+Deja un archivo `.apk`, que se copia al móvil y se abre allí; Android pide permiso para instalar apps que no vienen de Google Play. Hacen falta Java 17 o posterior y las herramientas de Android, que vienen con Android Studio.
+
+- La página va dentro y funciona sin conexión. Lo que descargue va a la carpeta de descargas del móvil.
+- Solo sirve para páginas (`ñ/web`), y sin `ñ/archivos` ni `ñ/datos`. Un servidor no cabe, pero la página puede pedirle datos con `ñ/red`.
+- Va firmada con la clave de pruebas de Android de tu equipo: vale para instalarla a mano, no para Google Play.
+
 ## Publicar una versión
 
 GitHub pasa las pruebas en Windows, Mac y Linux con cada cambio que se sube. Para publicar, cambia `version` en `package.json` y en `vscode/package.json`, cuenta lo nuevo en [CAMBIOS.md](CAMBIOS.md), guarda el commit y sube una etiqueta con el mismo número:

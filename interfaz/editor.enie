@@ -185,27 +185,48 @@ función lo_que_suena() {
         título("Tus sonidos", 2)
         elemento("ul") {
             constante suyos = sonidos_propios()
-            si suyos.está_vacía() { elemento("li", "Arrastra aquí un archivo de audio").clase("nada") }
+            si suyos.está_vacía() { elemento("li", "Arrastra aquí un archivo de audio, o añádelo").clase("nada") }
             para s en suyos { un_sonido(s) }
         }.atributo("id", "sonidos")
         botón("Añadir sonidos…") { nuevos_sonidos(pedir_archivos("audio/*,.sf2")) }.atributo("id", "anadir")
     }
 }
 
+// En un móvil, lo que cuesta encontrar en su teclado.
+función teclas() {
+    grupo {
+        tecla("\{ \}", "Llaves") { teclear("\{", "\}") }
+        tecla("( )", "Paréntesis") { teclear("(", ")") }
+        tecla("\" \"", "Comillas") { teclear("\"", "\"") }
+        tecla("←", "Cursor a la izquierda") { mover_cursor(-1) }
+        tecla("→", "Cursor a la derecha") { mover_cursor(1) }
+        tecla("↶", "Deshacer") { deshacer() }
+        tecla("⇥", "Sangrar") { teclear("    ") }
+        para x en [",", ".", "=", "=>", "_"] { tecla(x, x) { teclear(x) } }
+        tecla("[ ]", "Corchetes") { teclear("[", "]") }
+    }.clase("teclas").atributo("role", "toolbar").atributo("aria-label", "Teclas")
+}
+función tecla(rótulo: Texto, nombre: Texto, al_pulsar: () => Nada) {
+    botón(rótulo) { al_pulsar() }.atributo("aria-label", nombre).al("pointerdown") { s => s.evitar() }
+}
+
+función pantalla() {
+    grupo {
+        grupo {
+            lienzo(dibujar_tilde).atributo("id", "tilde")
+            texto("N")
+        }.clase("enie")
+        elemento("ol") {
+            constante pulso = pulso_que_suena()
+            para i en 0..3 { elemento("li").clase("ya", pulso != nulo y pulso % 4 == i) }
+        }.atributo("id", "pulsos")
+        constante van = grabando()
+        texto(si van == nulo entonces "" sino en_minutos(van)).atributo("id", "tiempo")
+    }.clase("pantalla").atributo("aria-hidden", "true")
+}
 función mandos() {
     elemento("footer") {
-        grupo {
-            grupo {
-                lienzo(dibujar_tilde).atributo("id", "tilde")
-                texto("N")
-            }.clase("enie")
-            elemento("ol") {
-                constante pulso = pulso_que_suena()
-                para i en 0..3 { elemento("li").clase("ya", pulso != nulo y pulso % 4 == i) }
-            }.atributo("id", "pulsos")
-            constante van = grabando()
-            texto(si van == nulo entonces "" sino en_minutos(van)).atributo("id", "tiempo")
-        }.clase("pantalla").atributo("aria-hidden", "true")
+        si teclado_a_la_vista() { teclas() } sino { pantalla() }
         grupo {
             mando("parar", "Parar", "Parar (Ctrl + punto)", "M6 6h12v12H6z") { detener_programa() }
             mando("tocar", "Ejecutar", "Ejecutar (Ctrl + Intro)", "M7.5 3.5v17l13.5-8.5z") { tocar_programa() }
@@ -228,6 +249,8 @@ función mando(id: Texto, nombre: Texto, ayuda: Texto, dibujo: Texto, al_pulsar:
         .atributo("aria-label", nombre)
         .ayuda(ayuda)
         .al("click") { _ => al_pulsar() }
+        // Sin que se vaya el teclado de la pantalla: se cambia algo, se ejecuta y se sigue escribiendo.
+        .al("pointerdown") { s => si teclado_a_la_vista() { s.evitar() } }
 }
 función atajo_visto(tecla: Texto, qué: Texto) {
     elemento("span") {
@@ -254,5 +277,5 @@ exportar función ventana_del_editor(rótulo: Texto, menús: () => Nada, botones
             }
             mandos()
         }.clase("contenido")
-    }.clase("ventana")
+    }.clase("ventana").clase("escribiendo", teclado_a_la_vista())
 }

@@ -14,7 +14,17 @@ export interface OpcionesApp { nombre?: string; version?: string; instalador: bo
 
 const aqui = fileURLToPath(new URL(".", import.meta.url)), requerir = createRequire(import.meta.url);
 /** Para archivos e identificadores, que no admiten cualquier letra: «Mi Peña» es «mi-pena». */
-const llano = (s: string) => sinTildes(s).toLowerCase().replaceAll("ñ", "n").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "app";
+export const llano = (s: string) => sinTildes(s).toLowerCase().replaceAll("ñ", "n").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "app";
+/** Cómo se llama la app: lo que se diga o, si no, como el archivo. */
+export function tituloDe(p: Programa, nombre?: string): string {
+  const suelto = basename(p.entrada).replace(/\.enie$/i, "").replaceAll("_", " ");
+  return nombre ?? `${suelto[0].toUpperCase()}${suelto.slice(1)}`;
+}
+/** Su dibujo, en publico/icono.png, o el de Ñ. */
+export function iconoDe(p: Programa): string {
+  const suyo = join(dirname(p.entrada), "publico", "icono.png");
+  return existsSync(suyo) ? suyo : join(aqui, "../../escritorio/icono.png");
+}
 /** Un puerto propio para cada app, siempre el mismo. */
 const puertoDe = (s: string) => 20_000 + [...s].reduce((h, c) => (h * 31 + c.codePointAt(0)!) % 20_000, 7);
 
@@ -23,8 +33,7 @@ const esApp = (ruta: string) => existsSync(join(ruta, "resources", "app.asar")) 
 
 /** Prepara en `carpeta` lo que Electron necesita. Aparte, para poder abrirla sin empaquetar. */
 export async function prepararApp(p: Programa, paginas: PaginasHechas, carpeta: string, { nombre, version = "1.0.0" }: Pick<OpcionesApp, "nombre" | "version"> = {}): Promise<{ titulo: string; id: string }> {
-  const servidor = p.bibliotecas.includes("ñ/servidor"), suelto = basename(p.entrada).replace(/\.enie$/i, "").replaceAll("_", " ");
-  const titulo = nombre ?? `${suelto[0].toUpperCase()}${suelto.slice(1)}`, id = llano(titulo), origen = dirname(p.entrada);
+  const servidor = p.bibliotecas.includes("ñ/servidor"), titulo = tituloDe(p, nombre), id = llano(titulo), origen = dirname(p.entrada);
   mkdirSync(carpeta, { recursive: true });
   const APP = { titulo, node: !servidor && necesitaNode(p), servidor, puerto: puertoDe(id) };
   await construir({ entryPoints: [join(aqui, "principal.ts")], outfile: join(carpeta, "principal.cjs"), bundle: true, format: "cjs", platform: "node", external: ["electron"], charset: "utf8", define: { APP: JSON.stringify(APP) }, logLevel: "error" });
@@ -37,8 +46,7 @@ export async function prepararApp(p: Programa, paginas: PaginasHechas, carpeta: 
     });
     for (const c of paginas.carpetas) if (existsSync(join(origen, c))) cpSync(join(origen, c), join(carpeta, c), { recursive: true });
   } else await crearSitio(p, join(carpeta, "pagina"), true);
-  const suyo = join(origen, "publico", "icono.png");
-  cpSync(existsSync(suyo) ? suyo : join(aqui, "../../escritorio/icono.png"), join(carpeta, "icono.png"));
+  cpSync(iconoDe(p), join(carpeta, "icono.png"));
   writeFileSync(join(carpeta, "package.json"), JSON.stringify({ name: id, productName: titulo, version, description: titulo, author: titulo, main: "principal.cjs" }, null, 2));
   return { titulo, id };
 }

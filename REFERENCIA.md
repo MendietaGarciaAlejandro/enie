@@ -1152,6 +1152,9 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 |---|---|
 | `campo_de_código(nombre, valor, líneas_mal = [], documento = 0) { x => … }` | Un editor con colores, que ilumina lo que suena y marca esas líneas. Al cambiar `documento`, empieza otro texto, y deshacer no vuelve al anterior |
 | `ir_a(línea, columna = 1)` | Pone allí el cursor |
+| `teclear(antes, después = "")` | Escribe donde está el cursor, que se queda entre los dos textos; si hay algo seleccionado, lo rodea. `teclear("(", ")")` |
+| `mover_cursor(letras)`, `deshacer()` | Lo que en un móvil no tiene tecla |
+| `teclado_a_la_vista()` | Si se está escribiendo con el teclado de la pantalla |
 | `ejecutar(código, al_mostrar, al_fallar)` | Ejecuta un programa. Si ya sonaba otro, lo cambia sin parar la música |
 | `detener_programa()` | |
 | `dar_formato(código, al_fallar)` | El código ordenado |

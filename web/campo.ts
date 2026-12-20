@@ -23,21 +23,59 @@ export const numerar = (s: string, mal: ReadonlySet<number>): string => s.split(
 export function insertar(codigo: HTMLTextAreaElement, texto: string): void {
   if (!document.execCommand("insertText", false, texto)) codigo.setRangeText(texto, codigo.selectionStart, codigo.selectionEnd, "end");
 }
+/** Pone algo alrededor de lo seleccionado, o del cursor. Una llave al final de la línea abre un bloque. */
+export function teclear(codigo: HTMLTextAreaElement, antes: string, despues = ""): void {
+  codigo.focus();
+  const { value, selectionStart: a, selectionEnd: b } = codigo, inicio = value.lastIndexOf("\n", a - 1) + 1, salto = value.indexOf("\n", b);
+  const delante = value.slice(inicio, a), detras = value.slice(b, salto < 0 ? undefined : salto);
+  if (antes === "{" && despues === "}" && a === b && delante.trim() && !detras.trim()) {
+    const margen = /^[ \t]*/.exec(delante)![0], abre = `${/\s$/.test(delante) ? "" : " "}{\n${margen}    `;
+    insertar(codigo, `${abre}\n${margen}}`);
+    codigo.setSelectionRange(a + abre.length, a + abre.length);
+  } else if (a !== b) {
+    insertar(codigo, antes + value.slice(a, b) + despues);
+    codigo.setSelectionRange(a + antes.length, b + antes.length);
+  } else {
+    // Lo de delante, al final: así la ayuda al escribir ve el cursor en su sitio.
+    if (despues) { insertar(codigo, despues); codigo.setSelectionRange(a, a); }
+    insertar(codigo, antes);
+  }
+}
+export function moverCursor(codigo: HTMLTextAreaElement, letras: number): void {
+  codigo.focus();
+  const { selectionStart: a, selectionEnd: b } = codigo, p = a !== b ? (letras < 0 ? a : b) : Math.max(0, Math.min(codigo.value.length, a + letras));
+  codigo.setSelectionRange(p, p);
+}
 /** Lo que se espera de un editor: sangrar al saltar de línea, con el tabulador y al cerrar una llave. */
 export function ayudarAEscribir(codigo: HTMLTextAreaElement): void {
-  codigo.addEventListener("keydown", (e) => {
+  const saltar = () => {
+    const { value, selectionStart: a } = codigo, margen = /^[ \t]*/.exec(value.slice(value.lastIndexOf("\n", a - 1) + 1, a))![0];
+    insertar(codigo, `\n${margen}${value[a - 1] === "{" ? "    " : ""}`);
+  };
+  const cerrarLlave = () => {
     const { value, selectionStart: a, selectionEnd: b } = codigo;
-    const inicio = value.lastIndexOf("\n", a - 1) + 1;
+    if (a !== b || !/^ {4,}$/.test(value.slice(value.lastIndexOf("\n", a - 1) + 1, a))) return false;
+    codigo.setSelectionRange(a - 4, a);
+    insertar(codigo, "}");
+    return true;
+  };
+  // Los teclados de los móviles no siempre dicen qué tecla se pulsa, pero sí qué van a poner.
+  let poniendo = false;
+  codigo.addEventListener("beforeinput", (e) => {
+    if (poniendo || !e.cancelable) return;
+    poniendo = true;
+    try {
+      if (e.inputType === "insertLineBreak") { e.preventDefault(); saltar(); }
+      else if (e.inputType === "insertText" && e.data === "}" && cerrarLlave()) e.preventDefault();
+    } finally { poniendo = false; }
+  });
+  codigo.addEventListener("keydown", (e) => {
+    const { selectionStart: a, selectionEnd: b } = codigo;
     if (e.key === "Tab" && !e.shiftKey && a === b) { e.preventDefault(); insertar(codigo, "    "); }
     else if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      const margen = /^[ \t]*/.exec(value.slice(inicio, a))![0];
-      insertar(codigo, `\n${margen}${value[a - 1] === "{" ? "    " : ""}`);
-    } else if (e.key === "}" && a === b && /^ {4,}$/.test(value.slice(inicio, a))) {
-      e.preventDefault();
-      codigo.setSelectionRange(a - 4, a);
-      insertar(codigo, "}");
-    }
+      saltar();
+    } else if (e.key === "}" && cerrarLlave()) e.preventDefault();
   });
 }
 export function irA(codigo: HTMLTextAreaElement, linea: number, columna = 1): void {

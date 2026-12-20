@@ -87,12 +87,19 @@ export class Ayudante {
       const r = this.rango(this.desde, this.desde)?.getBoundingClientRect(), e = editor.getBoundingClientRect();
       if (r && r.bottom > e.top && r.top < e.bottom) this.colocar(this.caja, this.desde); else this.cerrar();
     });
+    const elegir = (e: Event) => {
+      const i = [...this.lista.children].indexOf((e.target as Element).closest("li")!);
+      if (i >= 0) { this.elegida = i; this.poner(); }
+    };
+    let conDedo = false;
     this.caja.addEventListener("pointerdown", (e) => {
       // Sin quitarle el foco al editor.
       e.preventDefault();
-      const i = [...this.lista.children].indexOf((e.target as Element).closest("li")!);
-      if (i >= 0) { this.elegida = i; this.poner(); }
+      conDedo = e.pointerType === "touch";
+      if (!conDedo) elegir(e);
     });
+    // Con el dedo, se espera a que se levante: puede que solo esté desplazando la lista.
+    this.caja.addEventListener("click", (e) => { if (conDedo) elegir(e); });
     let encima: { x: number; y: number } | undefined;
     codigo.addEventListener("pointermove", (e) => {
       if (e.pointerType !== "mouse") return;

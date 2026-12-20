@@ -75,6 +75,14 @@ función sonados(): Lista<Sonado>
 función onda(puntos: Número = 256): Lista<Número>
 /* Un editor con colores. Ilumina lo que suena y marca las líneas que se indiquen. Si cambia «documento», es otro texto: se empieza por el principio y no se puede deshacer hasta el anterior. */
 función campo_de_código(nombre: Texto, valor: Texto, líneas_mal: Lista<Número> = [], documento: Número = 0, bloque: (Texto) => Nada)
+/* Escribe en el editor, donde está el cursor, que se queda entre los dos textos. Si hay algo seleccionado, lo rodea. */
+función teclear(antes: Texto, después: Texto = "")
+/* Mueve el cursor del editor unas letras: hacia atrás, con un número negativo. */
+función mover_cursor(letras: Número)
+/* Deshace lo último que se ha escrito en el editor. */
+función deshacer()
+/* Si se está escribiendo con el teclado de la pantalla, como en un móvil. */
+función teclado_a_la_vista(): Lógico
 /* Pone el cursor en un sitio del editor. */
 función ir_a(línea: Número, columna: Número = 1)
 `;
