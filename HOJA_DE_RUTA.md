@@ -142,7 +142,31 @@ De los dos proyectos se toman ideas, no código.
 
 **Hecho cuando** hay gente que usa Ñ sin conocer a su autor.
 
-## Fase 5: Ñ Studio, la 2.0
+## Fase 5: rápido y seguro
+
+Lo que hace falta para pasar de proyecto de aficionado a uno en el que se pueda confiar.
+
+### Rendimiento
+- [ ] Medir cuánto tarda un programa de Ñ frente al mismo escrito en JavaScript, y vigilarlo en las pruebas
+- [ ] Arreglar lo que más pese, también en el móvil
+
+### Seguridad de Ñ
+- [ ] Revisar el compilador y el editor: qué puede hacer un programa de otra persona, y qué se le avisa a quien lo abre
+- [ ] Revisar las apps, que pueden llegar a los archivos del equipo: permisos de la ventana, enlaces y archivos que se abren
+- [ ] Revisar las librerías de las que depende Ñ, y que GitHub avise cuando una tenga un fallo conocido
+- [ ] Decir en un `SECURITY.md` cómo contar un fallo en privado
+- [ ] Firmar las apps, para que se sepa que no las ha cambiado nadie
+
+### Seguridad de lo que se hace con Ñ
+- [ ] Revisar `ñ/usuarios`: contraseñas, sesiones y recuperación de cuentas
+- [ ] Revisar `ñ/servidor` y `ñ/web` con los ataques más habituales, como los de la lista de OWASP: código metido en un texto, peticiones desde otra página, archivos fuera de su carpeta o demasiadas peticiones
+- [ ] Revisar `ñ/datos`: que no se pueda colar una consulta en un dato, y que las contraseñas no salgan en los errores
+- [ ] Que lo seguro sea lo que sale sin hacer nada, y que el compilador avise de lo que no lo es
+- [ ] Una parte de la guía sobre cómo publicar un programa sin sustos: HTTPS, copias de seguridad, claves y datos personales
+
+**Hecho cuando** cada ataque de la lista tiene una prueba que lo intenta y no lo consigue. No sustituye a que lo revise alguien de fuera, que conviene antes de usar Ñ con datos delicados.
+
+## Fase 6: Ñ Studio, la 2.0
 
 Hacer música con Ñ de forma más intuitiva y visual, no solo escribiendo código, y con la calidad de una herramienta profesional. Serán dos programas: Ñ Studio, que crece a partir de Ñ en vivo, y la extensión de VS Code.
 
