@@ -357,6 +357,18 @@ paso("da formato al código y se puede deshacer", async () => {
   await hasta(async () => (await app.texto()) === "si verdadero{\nmostrar( 1 )\n}", "que lo deshaga");
 });
 
+paso("si no puede grabar la sesión en ese momento, lo vuelve a intentar", async () => {
+  // En Windows basta con que un antivirus tenga abierto el archivo. Una carpeta en su sitio lo impide en todos los sistemas.
+  const sesion = join(perfil, "sesion.json");
+  rmSync(sesion, { recursive: true, force: true });
+  mkdirSync(join(sesion, "ocupada"), { recursive: true });
+  await app.poner("mostrar(0) // ocupada");
+  await hasta(() => existsSync(`${sesion}.tmp`) && readFileSync(`${sesion}.tmp`, "utf8").includes("ocupada"), "que lo intente");
+  await new Promise((r) => setTimeout(r, 300));
+  rmSync(sesion, { recursive: true });
+  await hasta(() => existsSync(sesion) && readFileSync(sesion, "utf8").includes("ocupada"), "que lo grabe después", 5000);
+});
+
 paso("pregunta antes de cerrar con cambios, y cancelar no cierra", async () => {
   await app.poner("mostrar(1) // sin guardar");
   await app.responder("showMessageBox", { response: 2 });

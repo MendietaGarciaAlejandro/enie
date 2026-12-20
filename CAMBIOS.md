@@ -8,6 +8,7 @@
 - El editor se adapta a los móviles: al salir el teclado quedan el código, los errores y una fila de teclas con `{ }`, `( )`, `" "`, las flechas y deshacer.
 - `enie app` hace una app de escritorio con una página o un servidor escritos en Ñ, para Windows, Mac o Linux.
 - `enie compilar` incluye las páginas que sirva el programa.
+- Arreglado: en Windows, si otro programa tenía abierto un momento el archivo donde la app guarda lo que no has guardado tú, esos cambios no se recuperaban tras un cierre brusco.
 - Arreglado: la extensión de VS Code, instalada, no podía ejecutar programas.
 - `ñ/datos` y `ñ/usuarios` con PostgreSQL, MySQL y MariaDB, además de SQLite: `abrir("postgres://…")`.
 

@@ -21,15 +21,24 @@ export const abierto: { ruta?: string; carpeta(): string } = { carpeta() { retur
 
 let pendiente: Sesion | undefined, espera: ReturnType<typeof setTimeout> | undefined, archivoSesion = "";
 /** Va a un archivo porque localStorage tarda segundos en llegar al disco, y un cierre brusco lo perdería. */
-export function grabarPendiente(): void {
+export function grabarPendiente(alCerrar = false): void {
   clearTimeout(espera);
   if (!pendiente) return;
-  const s = pendiente;
-  pendiente = undefined;
-  try {
-    writeFileSync(`${archivoSesion}.tmp`, JSON.stringify(s));
-    renameSync(`${archivoSesion}.tmp`, archivoSesion);
-  } catch (e) { console.error("No se pudo grabar la sesión", e); }
+  // En Windows no se puede cambiar un archivo que otro programa tiene abierto, como hace un momento un antivirus.
+  // Sigue pendiente hasta que se pueda. Al cerrar no hay después: se insiste un poco.
+  for (const fin = Date.now() + (alCerrar ? 500 : 0); ;) {
+    try {
+      writeFileSync(`${archivoSesion}.tmp`, JSON.stringify(pendiente));
+      renameSync(`${archivoSesion}.tmp`, archivoSesion);
+      pendiente = undefined;
+      return;
+    } catch (e) {
+      if (Date.now() < fin) continue;
+      console.error("No se pudo grabar la sesión", e);
+      espera = setTimeout(grabarPendiente, 500);
+      return;
+    }
+  }
 }
 
 /** El texto de un archivo. Falla si no es UTF-8, porque al guardarlo se estropearía. */
@@ -43,7 +52,7 @@ export function crearEscritorio(inicio: Inicio): Biblioteca {
   ipcRenderer.on("maximizada", (_, si: boolean) => cambia(() => { maximizada = si; })());
   addEventListener("blur", cambia(() => { activa = false; }));
   addEventListener("focus", cambia(() => { activa = true; }));
-  addEventListener("beforeunload", grabarPendiente);
+  addEventListener("beforeunload", () => grabarPendiente(true));
   return {
     firmas: FIRMAS_ESCRITORIO,
     crear: () => ({
@@ -73,7 +82,7 @@ export function crearEscritorio(inicio: Inicio): Biblioteca {
       elegir_para_guardar: async (sugerida: string) => (await ipcRenderer.invoke("elegir-guardar", sugerida)) ?? null,
       preguntar_si_guardar: (nombre: string) => ipcRenderer.invoke("preguntar-guardar", nombre),
       avisar_de_cambios: (hay: boolean, enArchivo: boolean) => { ipcRenderer.send("estado", hay, enArchivo); return null; },
-      cerrar_ya: () => { grabarPendiente(); ipcRenderer.send("cerrar-ya"); return null; },
+      cerrar_ya: () => { grabarPendiente(true); ipcRenderer.send("cerrar-ya"); return null; },
       sesion(): Sesion {
         // Si es la primera vez o está dañada, se empieza de cero.
         try { const s = JSON.parse(readFileSync(archivoSesion, "utf8")); return { ruta: s.ruta ?? null, texto: s.texto ?? null }; } catch { return { ruta: null, texto: null }; }
