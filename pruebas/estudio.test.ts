@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cambiarCancion, funcionesDe, meterFuncion, pistaNueva, pistasDe, soloFuncion, soloPista } from "../src/nucleo/cancion.ts";
+import { cambiarCancion, cambiarPulsos, funcionesDe, meterFuncion, pistaNueva, pistasDe, pulsosDe, soloFuncion, soloPista } from "../src/nucleo/cancion.ts";
 import { formatear } from "../src/nucleo/formateador.ts";
 import { correr, errores, escenario } from "./ayuda.ts";
 
@@ -44,6 +44,78 @@ test("una canción suena por compases, calla en los huecos y vuelve a empezar", 
   // A 120, un compás son 2 segundos, y la canción dura cuatro compases.
   assert.deepEqual(r.filter((x) => / bombo/.test(x)), ["0 bombo", "2 bombo", "6 bombo", "8 bombo", "10 bombo", "14 bombo", "16 bombo"]);
   assert.deepEqual(r.filter((x) => / 60/.test(x)), ["2 60", "2.5 60", "3 60", "3.5 60", "10 60", "10.5 60", "11 60", "11.5 60"]);
+});
+
+const VALS = `usar "ñ/estudio"
+
+función ritmo() {
+    tocar(bombo)
+    esperar(1)
+    tocar(caja)
+    esperar(2)
+}
+función melodía() {
+    nota(Do4)
+    esperar(1)
+}
+// Un bloque de 4 no cabe dos veces en un compás de 3.
+función larga() {
+    nota(Re4)
+    esperar(4)
+}
+
+canción([
+    pista("a", [bloque(ritmo, compás: 1, dura: 2), bloque(ritmo, compás: 4, dura: 1)]),
+    pista("b", [bloque(melodía, compás: 2, dura: 1), bloque(larga, compás: 3, dura: 2)]),
+], pulsos: 3)
+`;
+
+test("un vals va de tres en tres, y vuelve a empezar en su sitio", async () => {
+  const e = escenario();
+  e.evaluar(VALS);
+  const r = sinCanal(await e.hasta(8.2));
+  assert.deepEqual(e.fallos, []);
+  assert.equal(e.motor.compas, 3);
+  // A 120, un compás de 3 es segundo y medio, y la canción dura cuatro.
+  assert.deepEqual(r.filter((x) => / bombo/.test(x)), ["0 bombo", "1.5 bombo", "4.5 bombo", "6 bombo", "7.5 bombo"]);
+  assert.deepEqual(r.filter((x) => / 60/.test(x)), ["1.5 60", "2 60", "2.5 60", "7.5 60", "8 60"]);
+  assert.deepEqual(r.filter((x) => / 62/.test(x)), ["3 62"]);
+  // Una pista nueva entra al empezar un compás de 3, no de 4.
+  e.evaluar(cambiarCancion(VALS, (ps) => { ps.push({ ...pistaNueva("c"), bloques: [{ nombre: "melodía", compas: 1, dura: 4 }] }); }));
+  const nueva = (await e.hasta(12)).filter((x) => /60/.test(x)).map((x) => Number(x.split(" ")[0])).find((t) => t > 8);
+  assert.equal(nueva! % 1.5, 0);
+  assert.deepEqual(e.fallos, []);
+});
+
+test("cambiar de compás mientras suena vuelve a cuadrar solo", async () => {
+  const e = escenario(), de4 = cambiarPulsos(VALS, 4);
+  for (const [antes, despues, dura] of [[de4, VALS, 1.5], [VALS, de4, 2]] as const) {
+    e.evaluar(antes);
+    const desde = e.motor.salida.ahora();
+    await e.hasta(desde + 3.2);
+    e.evaluar(despues);
+    const r = (await e.hasta(desde + 24)).filter((x) => / bombo/.test(x)).map((x) => Number(x.split(" ")[0])).filter((t) => t > desde + 8);
+    assert.ok(r.length > 4);
+    // A 120 sin cambios de tempo, los compases empiezan siempre en un múltiplo de lo que duran.
+    for (const t of r) { const c = t / dura; assert.ok(Math.abs(c - Math.round(c)) < 0.01, `${t} no empieza un compás de ${dura * 2}`); }
+    assert.deepEqual(e.fallos, []);
+  }
+});
+
+test("el compás se lee y se cambia en el código, y nada más", () => {
+  assert.equal(pulsosDe(VALS), 3);
+  assert.equal(pulsosDe(CANCION), 4);
+  assert.equal(pulsosDe("mostrar(1)"), 4);
+  const tres = cambiarPulsos(CANCION, 3);
+  assert.equal(tres, CANCION.replace(/\]\)\n$/, "], pulsos: 3)\n"));
+  assert.deepEqual(pistasDe(tres), pistasDe(CANCION));
+  assert.equal(cambiarPulsos(tres, 4), CANCION);
+  assert.equal(cambiarPulsos(CANCION, 4), CANCION);
+  assert.equal(pulsosDe(CANCION.replace(/\]\)\n$/, "], 6,)\n")), 6);
+  // Al cambiar los bloques, el compás sigue.
+  assert.equal(pulsosDe(cambiarCancion(tres, (ps) => { ps.push(pistaNueva("otra")); })), 3);
+  assert.deepEqual(errores(tres), []);
+  assert.equal(pistasDe(CANCION.replace(/\]\)\n$/, "], pulsos: n)\n")), undefined);
 });
 
 test("mover un bloque mientras suena entra sin parar la música ni perder el compás", async () => {

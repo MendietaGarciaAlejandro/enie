@@ -14,6 +14,8 @@ export interface Estado {
   sonando: boolean;
   /** El pulso que se está oyendo, desde 0. */
   pulso: number | null;
+  /** Cuántos pulsos tiene un compás. */
+  compas: number;
   bucles: string[];
   /** Si está esperando a que alguien pulse en el panel: sin eso, puede que no deje sonar. */
   dormido: boolean;

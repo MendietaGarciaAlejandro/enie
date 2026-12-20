@@ -68,7 +68,9 @@ exportar función notas(lista: Lista<(Número, Número, Número, Número?)>, dur
 }
 
 // Toca las pistas a la vez y, al llegar al final, vuelve a empezar. Los cambios entran al repetirse cada bloque.
-exportar función canción(pistas: Lista<Pista>) {
+// Los compases son de 4 pulsos si no se dice otra cosa: con pulsos: 3 es un vals.
+exportar función canción(pistas: Lista<Pista>, pulsos: Número = 4) {
+    pulsos_por_compás(pulsos)
     variable total = 0
     constante nombres: Lista<Texto> = []
     para p en pistas {
@@ -78,9 +80,12 @@ exportar función canción(pistas: Lista<Pista>) {
     }
     si total == 0 { devolver }
     constante compases = total
+    // Al cambiar de compás mientras suena, lo que entra espera a que empiece uno de los nuevos.
+    constante sobra = pulso() % pulsos
+    si sobra > 0.001 y sobra < pulsos - 0.001 { esperar(pulsos - sobra) }
     para p en pistas {
         mezclar(p.nombre, si p.callada entonces 0 sino p.volumen, p.lado)
-        en_vivo(p.nombre) { con_sala(p) { seguir(p.bloques, compases) } }
+        en_vivo(p.nombre) { con_sala(p) { seguir(p.bloques, compases, pulsos) } }
     }
 }
 
@@ -93,21 +98,22 @@ función con_eco(cuánto: Número, bloque: () => Nada) {
 }
 
 // Los compases enteros que han pasado. Las cuentas con tercios pueden dejar un pulso un poquito corto.
-función lugar_de(pulso: Número): Número { devolver (pulso / 4 + 0.001).piso() }
+función lugar_de(pulso: Número, pulsos: Número): Número { devolver (pulso / pulsos + 0.001).piso() }
 
 // Lo que toque en el compás en que está, hasta que empiece otro.
-función seguir(bloques: Lista<Bloque>, total: Número) {
+función seguir(bloques: Lista<Bloque>, total: Número, pulsos: Número) {
     constante antes = pulso()
-    constante lugar = lugar_de(antes) % total + 1
+    constante van = lugar_de(antes, pulsos)
+    constante lugar = van % total + 1
     constante b = bloques.buscar(b => lugar >= b.compás y lugar < b.compás + b.dura)
     si b != nulo {
         constante suena = b.suena
         // Si el bloque dura más que su hueco, se corta al acabar.
-        durante((lugar_de(antes) + b.compás + b.dura - lugar) * 4 - antes) { suena() }
+        durante((van + b.compás + b.dura - lugar) * pulsos - antes) { suena() }
     }
     // Se repite mientras quepa otra vez en el compás; si no cabe, espera al siguiente para no descolocarse.
     constante ha_durado = pulso() - antes
-    constante falta = 4 - pulso() % 4
-    si ha_durado < 0.001 o (falta > 0.001 y falta < 3.999 y ha_durado > falta + 0.001) { esperar(falta) }
+    constante falta = pulsos - pulso() % pulsos
+    si ha_durado < 0.001 o (falta > 0.001 y falta < pulsos - 0.001 y ha_durado > falta + 0.001) { esperar(falta) }
 }
 `;

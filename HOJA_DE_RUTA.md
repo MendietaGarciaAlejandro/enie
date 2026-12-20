@@ -181,7 +181,8 @@ Hacer música con Ñ de forma más intuitiva y visual, no solo escribiendo códi
 - [x] Pistas con su volumen, su lado, su eco y su reverberación, que se cambian con mandos y no solo con código
 - [x] Que lo visual y el código sean lo mismo: lo que se mueve en pantalla cambia el programa, y al revés
 - [x] Notas más o menos fuertes
-- [ ] Compases que no sean de 4, y que se use bien en el móvil
+- [x] Compases que no sean de 4
+- [ ] Que se use bien en el móvil
 
 ### Extensión de VS Code
 - [x] Programar música en el IDE: ejecutar, cambiarla sin pararla y detenerla

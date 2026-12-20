@@ -1,7 +1,7 @@
 import { Audio } from "../web/audio.ts";
 import { Ayudante } from "../web/ayudante.ts";
 import { bloqueNuevo, bloqueVisual, cambiarBloque, instrumentos, llamarFuncion, nombreDeNota, percusiones, type BloqueVisual } from "./nucleo/bloques.ts";
-import { cambiarCancion, funcionesDe, meterFuncion, pistaNueva, pistasDe, soloFuncion, soloPista, type PistaPuesta } from "./nucleo/cancion.ts";
+import { cambiarCancion, cambiarPulsos, pulsosDe, funcionesDe, meterFuncion, pistaNueva, pistasDe, soloFuncion, soloPista, type PistaPuesta } from "./nucleo/cancion.ts";
 import { desempaquetar, empaquetar } from "../web/enlaces.ts";
 import { ayudarAEscribir, colorear, irA, moverCursor, numerar, reemplazar, teclear } from "../web/campo.ts";
 import { EJEMPLOS } from "../web/ejemplos.ts";
@@ -284,7 +284,9 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
         solo_funcion: soloFuncion,
         bloque_visual: (codigo: string, nombre: string) => bloqueVisual(codigo, nombre) ?? null,
         cambiar_bloque: (codigo: string, nombre: string, nuevo: BloqueVisual) => cambiarBloque(codigo, nombre, nuevo),
-        bloque_nuevo: (clase: string) => bloqueNuevo(clase === "ritmo" ? "ritmo" : "melodía"),
+        bloque_nuevo: (clase: string, pulsos = 4) => bloqueNuevo(clase === "ritmo" ? "ritmo" : "melodía", pulsos),
+        compas_de: pulsosDe,
+        cambiar_compas: cambiarPulsos,
         fila_de_ritmo: (muestra: string, pasos: string) => ({ muestra, pasos }),
         nota_puesta: (tono: number, pulso: number, dura: number, fuerza = 1) => ({ tono, pulso, dura, fuerza }),
         llamar_funcion: (codigo: string, nombre: string, nuevo: string) => llamarFuncion(codigo, nombre, nuevo) ?? null,
@@ -305,6 +307,7 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
         ejemplo(nombre: string) { if (!Object.hasOwn(EJEMPLOS, nombre)) throw new ErrorEjecucion(`No hay ningún ejemplo que se llame «${nombre}»`); return EJEMPLOS[nombre]; },
         bucles: () => [...motor.bucles.keys()],
         pulso_que_suena: pulsoOido,
+        compas_que_suena: () => motor.compas,
         segundo: oido,
         pulso_en: (s: number) => motor.pulsoEn(s),
         segundo_de: (p: number) => motor.segundos(p),

@@ -925,6 +925,7 @@ Está explicada en la [guía](GUIA.md#música). Estas son sus funciones:
 | `cargar_sonido(nombre, dirección)` | En una página, trae un sonido o un banco `.sf2` |
 | `vuelta()`, `pulso()` | En qué vuelta y en qué pulso está |
 | `tempo(pulsos_por_minuto)` | 120 si no se indica |
+| `pulsos_por_compás(pulsos)` | 4 si no se indica. Los cambios y los bucles nuevos entran al empezar un compás, así que un vals necesita `pulsos_por_compás(3)` para no descolocarse |
 | `esperar(pulsos)` | Avanza en el tiempo |
 | `nota(tono, duración = 1, volumen = 0.7, sinte = "triángulo", …)` | El tono es una nota, una lista o `nulo`. `sinte` es un sintetizador o un [instrumento grabado](GUIA.md#instrumentos-grabados). Además: `ataque`, `caida`, `sosten`, `relajacion`, `corte`, `resonancia`, `lado`, `vibrato` y `barrido` |
 | `tocar(muestra, volumen = 1, velocidad = 1, desde = 0, hasta = 1, pulsos = nulo, …)` | Toca una percusión o un sonido propio. Además: `lado`, `corte`, `resonancia`, `trozo` y `de`, `semitonos` (sin cambiar la duración) y `mantener_tono` (al cambiar la duración) |
@@ -1074,7 +1075,7 @@ En todos, `x` puede ser un valor, una lista o un patrón: `.volumen([0.8, 0.4])`
 
 Incluye todo lo de `ñ/música`. Es una prueba de cómo podría ser Ñ Studio, y puede cambiar.
 
-Una canción se monta con bloques. Cada bloque es una función normal, que suena desde un compás y durante unos cuantos; si dura menos, se repite, y si dura más, se corta. Los compases son de 4 pulsos, y el primero es el 1.
+Una canción se monta con bloques. Cada bloque es una función normal, que suena desde un compás y durante unos cuantos; si dura menos, se repite, y si dura más, se corta. Los compases son de 4 pulsos si no se dice otra cosa, y el primero es el 1.
 
 ```
 canción([
@@ -1085,7 +1086,7 @@ canción([
 
 | Función | Qué hace |
 |---|---|
-| `canción(pistas)` | Toca las pistas a la vez, y al final vuelve a empezar. Los cambios entran al repetirse cada bloque |
+| `canción(pistas, pulsos = 4)` | Toca las pistas a la vez, y al final vuelve a empezar. `pulsos` son los que tiene cada compás: 3 para un vals. Los cambios entran al repetirse cada bloque |
 | `pista(nombre, bloques, volumen = 1, lado = 0, eco = 0, reverberación = 0, callada = falso)` | Una `Pista`. Suena un bloque cada vez. El volumen va de 0 a 2; el lado, de -1 (izquierda) a 1 (derecha); el eco y la reverberación, de 0 a 1 |
 | `rejilla(filas, paso = 0.25)` | Un ritmo dibujado: `rejilla({ bombo: "x...x...", caja: "..x...xo" })`. En cada paso, `x` es un golpe, `o` uno suave, y un punto, nada |
 | `notas(lista, dura = 4, sinte = "triángulo", volumen = 0.7)` | Una melodía dibujada. De cada nota, su altura, en qué pulso empieza, cuántos dura y, si se quiere, su fuerza, donde 1 es lo normal: `notas([(Do4, 0, 1), (Mi4, 1, 2, 0.5)])`. El primer pulso es el 0, y `dura` es lo que ocupa todo |
@@ -1195,8 +1196,9 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `poner_bloque(código, pista, función_, compás, dura = 4)`, `mover_bloque(código, pista, bloque, a_pista, compás, dura)`, `quitar_bloque(código, pista, bloque)`, `poner_pista(código, nombre)`, `cambiar_pista(código, pista, nueva)`, `quitar_pista(código, pista)` | El programa con ese cambio en su canción. Las pistas y los bloques se cuentan desde 0 |
 | `solo_pista(código, pista)`, `mezclar_pista(nombre, volumen, lado)` | El programa con las demás pistas calladas; y cambiar al momento una que suena, sin tocar el programa |
 | `funciones_de(código)`, `meter_función(código, función_)`, `solo_función(código, nombre)` | Las funciones que pueden ser un bloque, como lista de `FunciónEscrita`; el programa con una más; y el programa tocando solo una |
-| `bloque_visual(código, nombre)`, `cambiar_bloque(código, nombre, nuevo)`, `bloque_nuevo(clase)` | Cómo se dibuja una función hecha con `rejilla` o con `notas`, o `nulo` si hace algo más; el programa con otro dibujo; y el código de una para empezar, `"ritmo"` o `"melodía"` |
+| `bloque_visual(código, nombre)`, `cambiar_bloque(código, nombre, nuevo)`, `bloque_nuevo(clase, pulsos = 4)` | Cómo se dibuja una función hecha con `rejilla` o con `notas`, o `nulo` si hace algo más; el programa con otro dibujo; y el código de una para empezar, `"ritmo"` o `"melodía"` |
 | `fila_de_ritmo(muestra, pasos)`, `nota_puesta(tono, pulso, dura, fuerza = 1)` | Para añadirlas a un `BloqueVisual` |
+| `compás_de(código)`, `cambiar_compás(código, pulsos)` | Cuántos pulsos tiene cada compás de la canción; y el programa con otros |
 | `llamar_función(código, nombre, nuevo)` | El programa con otro nombre para esa función, o `nulo` si no vale o ya se usa |
 | `nombre_de_nota(tono)`, `percusiones()`, `instrumentos()` | `"Do4"` para 60, y lo que trae Ñ para tocar |
 | `carpeta_de_música()`, `abrir_carpeta_de_música()` | Dónde guarda Ñ Studio sus archivos en la app, o `nulo` en un navegador; y enseñarla |
@@ -1211,7 +1213,7 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `sonidos_propios()`, `quitar_sonido(sonido)`, `oír_sonido(sonido, instrumento = nulo)` | Los añadidos, como lista de `SonidoPropio` |
 | `grabar()`, `terminar_grabación()` | `grabar` espera hasta que se termina, guarda un WAV y devuelve su nombre |
 | `grabando()` | Los segundos que lleva, o `nulo` |
-| `bucles()`, `pulso_que_suena()` | Los `en_vivo` que suenan y el pulso que se oye |
+| `bucles()`, `pulso_que_suena()`, `compás_que_suena()` | Los `en_vivo` que suenan, el pulso que se oye y cuántos pulsos tiene su compás |
 | `sonados()`, `onda(puntos = 256)` | Lo que ha sonado hace poco, como lista de `Sonado`, y la onda de los altavoces |
 | `segundo()`, `pulso_en(segundo)`, `segundo_de(pulso)` | El reloj de lo que se oye |
 

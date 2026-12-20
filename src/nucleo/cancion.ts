@@ -14,7 +14,9 @@ const CLAVES = Object.keys(NORMALES) as (keyof Ajustes)[], SE_ESCRIBE: Partial<R
 export const pistaNueva = (nombre: string): PistaPuesta => ({ nombre, bloques: [], ...NORMALES });
 /** Un trozo del código con su sitio. */
 interface Sitio { inicio: number; fin: number }
-interface Leida { pistas: PistaPuesta[]; sitio: Sitio; /** Dónde están los dos números de cada bloque, si están escritos. */ numeros: ([Sitio, Sitio] | undefined)[][]; /** Dónde están el nombre y los ajustes de cada pista. */ partes: { nombre: Sitio; ajustes: Sitio }[] }
+/** Los pulsos de un compás si no se dice nada. */
+const PULSOS = 4;
+interface Leida { pistas: PistaPuesta[]; pulsos: number; /** Desde la lista de pistas hasta el último paréntesis. */ suCompas: Sitio; sitio: Sitio; /** Dónde están los dos números de cada bloque, si están escritos. */ numeros: ([Sitio, Sitio] | undefined)[][]; /** Dónde están el nombre y los ajustes de cada pista. */ partes: { nombre: Sitio; ajustes: Sitio }[] }
 
 /** No está escrita de una forma que se pueda mover con el ratón: hay cuentas, listas hechas aparte… */
 class AMano extends Error {}
@@ -85,19 +87,26 @@ function leer(codigo: string): Leida | "a mano" | undefined {
       pistas.push(p);
       numeros.push(suyos);
     });
-    si(",");
-    const { fin } = pedir(")");
-    return { pistas, sitio: { inicio, fin }, numeros, partes };
+    const desde = ts[i - 1].fin;
+    let pulsos = PULSOS;
+    if (si(",") && !es(ts[i], ")")) {
+      if (es(ts[i + 1], ":")) { pedir("pulsos"); pedir(":"); }
+      [pulsos] = numero();
+      si(",");
+    }
+    const cierra = pedir(")");
+    return { pistas, pulsos, suCompas: { inicio: desde, fin: cierra.inicio }, sitio: { inicio, fin: cierra.fin }, numeros, partes };
   } catch (e) { if (e instanceof AMano) return "a mano"; throw e; }
 }
 
 const texto = (s: string) => `"${s.replace(/[\\"{}]/g, "\\$&").replaceAll("\n", "\\n")}"`;
 const ajustes = (p: Ajustes) => CLAVES.filter((k) => p[k] !== NORMALES[k]).map((k) => `, ${SE_ESCRIBE[k] ?? k}: ${typeof p[k] === "boolean" ? (p[k] ? "verdadero" : "falso") : +p[k].toFixed(2)}`).join("");
-function escribir(pistas: PistaPuesta[]): string {
+const conPulsos = (n: number) => (n === PULSOS ? "" : `, pulsos: ${n}`);
+function escribir(pistas: PistaPuesta[], pulsos = PULSOS): string {
   const deUna = (p: PistaPuesta) => (p.bloques.length
     ? `    pista(${texto(p.nombre)}, [\n${p.bloques.map((b) => `        bloque(${b.nombre}, compás: ${b.compas}, dura: ${b.dura}),\n`).join("")}    ]${ajustes(p)}),\n`
     : `    pista(${texto(p.nombre)}, []${ajustes(p)}),\n`);
-  return `canción([\n${pistas.map(deUna).join("")}])`;
+  return `canción([\n${pistas.map(deUna).join("")}]${conPulsos(pulsos)})`;
 }
 const cambiar = (s: string, { inicio, fin }: Sitio, por: string) => s.slice(0, inicio) + por + s.slice(fin);
 
@@ -105,6 +114,16 @@ const cambiar = (s: string, { inicio, fin }: Sitio, por: string) => s.slice(0, i
 export function pistasDe(codigo: string): PistaPuesta[] | undefined {
   const l = leer(codigo);
   return l === "a mano" ? undefined : l?.pistas ?? [];
+}
+
+/** Cuántos pulsos tiene cada compás de la canción. */
+export function pulsosDe(codigo: string): number {
+  const l = leer(codigo);
+  return typeof l === "object" ? l.pulsos : PULSOS;
+}
+export function cambiarPulsos(codigo: string, pulsos: number): string {
+  const s = normalizar(codigo), l = leer(s);
+  return typeof l === "object" && l.pulsos !== pulsos ? cambiar(s, l.suCompas, conPulsos(pulsos)) : codigo;
 }
 
 /** Cambia la canción del programa. Si solo se mueven bloques, se tocan sus números y nada más: los comentarios siguen ahí. */
@@ -119,7 +138,7 @@ export function cambiarCancion(codigo: string, como: (pistas: PistaPuesta[]) => 
     return `${usa}${s.trimEnd()}\n\n${escribir(pistas)}\n`;
   }
   const iguales = pistas.length === l.pistas.length && pistas.every((p, i) => p.bloques.length === l.pistas[i].bloques.length && p.bloques.every((b, j) => b.nombre === l.pistas[i].bloques[j].nombre && l.numeros[i][j]));
-  if (!iguales) return cambiar(s, l.sitio, escribir(pistas));
+  if (!iguales) return cambiar(s, l.sitio, escribir(pistas, l.pulsos));
   const cambios = pistas.flatMap((p, i): [Sitio, string][] => [
     ...p.bloques.flatMap((b, j): [Sitio, string][] => { const [c, d] = l.numeros[i][j]!; return [[c, String(b.compas)], [d, String(b.dura)]]; }),
     ...(p.nombre === l.pistas[i].nombre ? [] : [[l.partes[i].nombre, texto(p.nombre)] as [Sitio, string]]),

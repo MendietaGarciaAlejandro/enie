@@ -16,9 +16,21 @@ función medir(pasos: Texto, n: Número): Texto {
     devolver pasos.repetido((n / mate.máximo(1, pasos.longitud())).techo()).parte(0, n)
 }
 
-exportar función editor_de_ritmo(b: BloqueVisual, cambia: (BloqueVisual) => Nada) {
-    constante pasos = si b.filas.está_vacía() entonces 16 sino b.filas[0].pasos.longitud()
-    constante por_compás = 4 / b.paso
+// Al cambiar los pulsos del compás, un bloque de dos compases sigue siendo de dos compases.
+exportar función al_compás(b: BloqueVisual, eran: Número, son: Número) {
+    si b.clase == "melodía" {
+        si b.dura % eran == 0 { b.dura = b.dura / eran * son }
+        devolver
+    }
+    si b.filas.está_vacía() { devolver }
+    constante compases = b.filas[0].pasos.longitud() * b.paso / eran
+    constante pasos = compases * son / b.paso
+    si compases.es_entero() y pasos.es_entero() { para f en b.filas { f.pasos = medir(f.pasos, pasos) } }
+}
+
+exportar función editor_de_ritmo(b: BloqueVisual, pulsos: Número, cambia: (BloqueVisual) => Nada) {
+    constante pasos = si b.filas.está_vacía() entonces pulsos / b.paso sino b.filas[0].pasos.longitud()
+    constante por_compás = pulsos / b.paso
     grupo {
         para f en b.filas {
             grupo {
@@ -29,6 +41,7 @@ exportar función editor_de_ritmo(b: BloqueVisual, cambia: (BloqueVisual) => Nad
                         .clase("golpe", f.pasos[i] == "x")
                         .clase("suave", f.pasos[i] == "o")
                         .clase("pulso", i * b.paso % 1 == 0)
+                        .clase("compás", i > 0 y i * b.paso % pulsos == 0)
                         .atributo("aria-label", "{f.muestra}, paso {i + 1}: {cómo(f.pasos[i])}")
                         .al("click") { _ =>
                             f.pasos = con_signo(f.pasos, i, siguiente(f.pasos[i]))
@@ -112,7 +125,7 @@ función centrar(b: BloqueVisual) {
     techo = mate.máximo(aguda, ((aguda + grave + ALTURAS) / 2).redondear())
 }
 
-exportar función editor_de_melodía(quién: Texto, b: BloqueVisual, cambia: (BloqueVisual) => Nada) {
+exportar función editor_de_melodía(quién: Texto, b: BloqueVisual, pulsos: Número, cambia: (BloqueVisual) => Nada) {
     si de_quién != quién {
         de_quién = quién
         en_mano = nulo
@@ -130,6 +143,7 @@ exportar función editor_de_melodía(quién: Texto, b: BloqueVisual, cambia: (Bl
             si m != nulo y m.cuál == nulo { elemento("b").clase("nota").clase("moviendo").estilo("left", "{m.pulso / REJA * ANCHO}px").estilo("top", "{(techo - m.tono) * ALTO}px").estilo("width", "{m.dura / REJA * ANCHO}px") }
         }
             .clase("notas")
+            .estilo("--un-compas", "{pulsos / REJA * ANCHO}px")
             .estilo("width", "{b.dura / REJA * ANCHO}px")
             .estilo("height", "{ALTURAS * ALTO}px")
             .al("pointerdown") { s =>
@@ -146,7 +160,7 @@ exportar función editor_de_melodía(quién: Texto, b: BloqueVisual, cambia: (Bl
         texto(si f == nulo entonces "Fuerza" sino por_cien(f.cuánta)).clase("rótulo-fuerza")
         grupo {
             elemento("i").estilo("top", "{ALTO_FUERZA - ALTO_FUERZA / MÁS_FUERZA}px")
-            para n en b.notas {
+            para n en b.notas.filtrar(n => n.pulso < b.dura) {
                 constante suya = si f != nulo y f.pulso == n.pulso entonces f.cuánta sino n.fuerza
                 elemento("b").estilo("left", "{n.pulso / REJA * ANCHO}px").estilo("height", "{mate.mínimo(suya, MÁS_FUERZA) / MÁS_FUERZA * ALTO_FUERZA}px")
             }
@@ -168,9 +182,9 @@ exportar función editor_de_melodía(quién: Texto, b: BloqueVisual, cambia: (Bl
             b.sinte = x
             cambia(b)
         }
-        opciones("Compases", [1, 2, 4], b.dura / 4) { n =>
-            b.dura = n * 4
-            b.notas = b.notas.filtrar(n => n.pulso < b.dura)
+        // Las notas que quedan fuera no suenan, pero siguen en el código: al alargarlo, vuelven.
+        opciones("Compases", [1, 2, 4], b.dura / pulsos) { n =>
+            b.dura = n * pulsos
             cambia(b)
         }
         grupo {
@@ -189,7 +203,7 @@ función fuerza_en(y: Número): Número { devolver con_tope((ALTO_FUERZA - y) / 
 función apretar(s: Suceso, b: BloqueVisual) {
     variable cerca = ANCHO
     variable pulso = -1
-    para n en b.notas {
+    para n en b.notas.filtrar(n => n.pulso < b.dura) {
         constante lejos = (n.pulso / REJA * ANCHO + 5 - s.x).absoluto()
         si lejos < cerca {
             cerca = lejos
@@ -208,6 +222,7 @@ función dejar_fuerza(b: BloqueVisual, cambia: (BloqueVisual) => Nada) {
 
 función una_nota(b: BloqueVisual, i: Número, cambia: (BloqueVisual) => Nada) {
     constante n = b.notas[i]
+    si n.pulso >= b.dura { devolver }
     constante m = en_mano
     constante mía = m != nulo y m.cuál == i
     constante tono = si m != nulo y mía entonces m.tono sino n.tono

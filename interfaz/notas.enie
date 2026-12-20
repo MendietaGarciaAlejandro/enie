@@ -40,7 +40,7 @@ exportar función dibujar_notas(p: Pincel) {
     si pulso_que_suena() != nulo {
         variable pulso = mate.máximo(0, pulso_en(t - VENTANA).techo())
         mientras pulso <= pulso_en(t + VENTANA * (1 - AHORA)) {
-            p.color(si pulso % 4 == 0 entonces "#ffffff3d" sino "#ffffff14")
+            p.color(si pulso % compás_que_suena() == 0 entonces "#ffffff3d" sino "#ffffff14")
             p.rectángulo(x(segundo_de(pulso)).redondear(), 0, 1, p.alto)
             pulso += 1
         }

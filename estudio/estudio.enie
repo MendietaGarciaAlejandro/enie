@@ -49,12 +49,32 @@ variable ver_código: Lógico = guardado("estudio-código") ?? verdadero
 
 variable leído = ""
 variable pistas: Lista<PistaPuesta>? = []
+variable por_compás = 4
 función canción(): Lista<PistaPuesta>? {
     si leído != código {
         leído = código
         pistas = pistas_de(código)
+        por_compás = compás_de(código)
     }
     devolver pistas
+}
+// Los pulsos que tiene un compás de esta canción.
+función pulsos(): Número {
+    canción()
+    devolver por_compás
+}
+// Los bloques dibujados que ocupan compases enteros siguen ocupando los mismos. Es un solo cambio, y se puede deshacer.
+función poner_compás(n: Número) {
+    constante eran = pulsos()
+    variable nuevo = cambiar_compás(código, n)
+    para f en funciones_de(código) {
+        constante b = bloque_visual(nuevo, f.nombre)
+        si b != nulo {
+            al_compás(b, eran, n)
+            nuevo = cambiar_bloque(nuevo, f.nombre, b)
+        }
+    }
+    cambiar(nuevo)
 }
 función compases(ps: Lista<PistaPuesta>): Número {
     variable total = 0
@@ -176,6 +196,9 @@ función menú_de_canciones() {
                     título_escrito = nulo
                     llamar_canción(s.valor)
                 }
+                constante n = pulsos()
+                constante posibles = [2, 3, 4, 5, 6, 7, 8]
+                si canción() != nulo { opciones("Pulsos por compás", si posibles.contiene(n) entonces posibles sino posibles + [n], n) { x => poner_compás(x) } }
                 elemento("ul") {
                     para i en 0..<canciones.longitud() {
                         elemento("li") { botón(canciones[i].nombre) { abrir_canción(i) }.atributo("aria-current", "{si i == abierta entonces "true" sino "false"}") }.clave("{i} {canciones[i].nombre}")
@@ -340,7 +363,7 @@ función añadir(texto: Texto) {
 }
 // Uno para dibujar, ya puesto en la pista elegida.
 función nuevo_bloque(clase: Texto) {
-    añadir(bloque_nuevo(clase))
+    añadir(bloque_nuevo(clase, pulsos()))
     constante ps = canción()
     constante e = elegido
     si ps != nulo y e != nulo { dibujando = ps[e[0]].bloques[e[1]].nombre }
@@ -524,7 +547,7 @@ función soltar() {
 // Por dónde va la canción.
 función aguja(p: Pincel, total: Número) {
     si total == 0 o pulso_que_suena() == nulo o bucles().contiene("escucha") { devolver }
-    constante x = pulso_en(segundo()) / 4 % total * ANCHO
+    constante x = pulso_en(segundo()) / pulsos() % total * ANCHO
     si x < 0 { devolver }
     p.color("#ffffff")
     p.rectángulo(x - 1, 0, 2, p.alto)
@@ -597,8 +620,8 @@ función mesa_de_dibujo(nombre: Texto) {
             botón("Cerrar") { dibujando = nulo }.clase("cerrar")
         }.clase("cabeza")
         si b == nulo { párrafo("Este bloque está escrito a mano, así que se cambia en el código.").clase("nada") }
-        sino si b.clase == "ritmo" { editor_de_ritmo(b) { x => cambiar(cambiar_bloque(código, nombre, x)) } }
-        sino { editor_de_melodía(nombre, b) { x => cambiar(cambiar_bloque(código, nombre, x)) } }
+        sino si b.clase == "ritmo" { editor_de_ritmo(b, pulsos()) { x => cambiar(cambiar_bloque(código, nombre, x)) } }
+        sino { editor_de_melodía(nombre, b, pulsos()) { x => cambiar(cambiar_bloque(código, nombre, x)) } }
     }.clase("dibujo").clave("dibujo {nombre}").estilo("--color", color_de(nombre))
 }
 

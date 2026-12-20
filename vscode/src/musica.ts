@@ -13,7 +13,7 @@ const EN_TERMINAL = "Para usarlo, ejecuta el programa en la terminal, con «Ñ: 
 const AUSENTES = { "ñ/archivos": EN_TERMINAL, "ñ/datos": EN_TERMINAL, "ñ/servidor": EN_TERMINAL, "ñ/usuarios": EN_TERMINAL, "ñ/web": EN_TERMINAL, "ñ/enie": EN_TERMINAL, "ñ/osc": EN_LA_APP };
 /** Cuántas versiones de un programa se recuerdan: al cambiarlo, lo anterior aún suena hasta que acaba su compás. */
 const RECUERDA = 8;
-const CALLADO: Estado = { sonando: false, pulso: null, bucles: [], dormido: false };
+const CALLADO: Estado = { sonando: false, pulso: null, compas: 4, bucles: [], dormido: false };
 
 export class EnVivo implements vscode.WebviewViewProvider, vscode.Disposable {
   estado: Estado = CALLADO;
@@ -128,7 +128,7 @@ export class EnVivo implements vscode.WebviewViewProvider, vscode.Disposable {
       return;
     }
     if (e.pulso === null) { this.barra.hide(); return; }
-    this.barra.text = `$(debug-stop) ♪ ${Math.floor(e.pulso / 4) + 1}.${(e.pulso % 4) + 1}`;
+    this.barra.text = `$(debug-stop) ♪ ${Math.floor(e.pulso / e.compas) + 1}.${(e.pulso % e.compas) + 1}`;
     this.barra.show();
   }
 

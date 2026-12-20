@@ -97,9 +97,9 @@ export function cambiarBloque(codigo: string, nombre: string, b: BloqueVisual): 
   return poner(s, l.sitio, escribir(b));
 }
 
-/** El código de un bloque para empezar. */
-export function bloqueNuevo(clase: BloqueVisual["clase"]): string {
-  const b: BloqueVisual = { ...NADA, clase, filas: ["bombo", "caja", "charles"].map((muestra) => ({ muestra, pasos: ".".repeat(16) })), notas: [], sinte: clase === "ritmo" ? NADA.sinte : "piano" };
+/** El código de un bloque para empezar, de un compás. */
+export function bloqueNuevo(clase: BloqueVisual["clase"], pulsos = 4): string {
+  const b: BloqueVisual = { ...NADA, clase, filas: ["bombo", "caja", "charles"].map((muestra) => ({ muestra, pasos: ".".repeat(Math.round(pulsos / NADA.paso)) })), notas: [], dura: clase === "ritmo" ? NADA.dura : pulsos, sinte: clase === "ritmo" ? NADA.sinte : "piano" };
   return `función ${clase}() {\n    ${escribir(b)}\n}`;
 }
 

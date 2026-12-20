@@ -314,7 +314,7 @@ El tiempo va en pulsos. Cada `en_vivo` tiene su propio reloj, que solo avanza co
 Al volver a ejecutar sin parar la música:
 
 - los bucles que ya sonaban cambian al empezar su siguiente vuelta;
-- los nuevos entran en el siguiente compás;
+- los nuevos entran en el siguiente compás, que es de 4 pulsos o de los que digas con `pulsos_por_compás(3)`;
 - los borrados terminan su vuelta y se van;
 - si una versión nueva falla, vuelve la anterior.
 

@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- Compases que no son de 4. En Ñ Studio se elige en el menú de la canción, y en el código es `canción([…], pulsos: 3)`. Para cualquier otra música, `pulsos_por_compás(3)`: los cambios entran al empezar un compás, y un vals ya no se descoloca.
 - En Ñ Studio, cada nota de una melodía puede sonar más o menos fuerte: se arrastra su barra, debajo del teclado. En el código es un cuarto valor: `(Do4, 0, 1, 0.5)`.
 - A una tupla le pueden faltar los últimos valores si admiten `nulo`: `(1, 2)` vale donde se espera `(Número, Número, Número?)`.
 

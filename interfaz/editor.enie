@@ -242,7 +242,8 @@ función pantalla() {
         }.clase("enie")
         elemento("ol") {
             constante pulso = pulso_que_suena()
-            para i en 0..3 { elemento("li").clase("ya", pulso != nulo y pulso % 4 == i) }
+            constante compás = compás_que_suena()
+            para i en 0..<compás { elemento("li").clase("ya", pulso != nulo y pulso % compás == i) }
         }.atributo("id", "pulsos")
         constante van = grabando()
         texto(si van == nulo entonces "" sino en_minutos(van)).atributo("id", "tiempo")

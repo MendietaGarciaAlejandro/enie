@@ -75,8 +75,12 @@ estructura BloqueVisual {
 función bloque_visual(código: Texto, nombre: Texto): BloqueVisual?
 /* El programa con esa función dibujada de otra forma */
 función cambiar_bloque(código: Texto, nombre: Texto, nuevo: BloqueVisual): Texto
-/* El código de un bloque para empezar, "ritmo" o "melodía" */
-función bloque_nuevo(clase: Texto): Texto
+/* El código de un bloque de un compás para empezar, "ritmo" o "melodía" */
+función bloque_nuevo(clase: Texto, pulsos: Número = 4): Texto
+/* Cuántos pulsos tiene cada compás de la canción de un programa */
+función compás_de(código: Texto): Número
+/* El programa con la canción en compases de otros pulsos */
+función cambiar_compás(código: Texto, pulsos: Número): Texto
 /* Una fila, para añadirla a un ritmo */
 función fila_de_ritmo(muestra: Texto, pasos: Texto): FilaDeRitmo
 /* Una nota, para añadirla a una melodía */
@@ -173,6 +177,8 @@ función lecciones(): Lista<Lección>
 función bucles(): Lista<Texto>
 /* El pulso que se está oyendo, sin decimales; nulo si no suena nada. */
 función pulso_que_suena(): Número?
+/* Cuántos pulsos tiene el compás de lo que suena. */
+función compás_que_suena(): Número
 /* El segundo que se está oyendo. */
 función segundo(): Número
 /* El reloj de lo que se oye */

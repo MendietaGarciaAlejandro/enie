@@ -82,7 +82,7 @@ interface Tramo { pulso: number; seg: number; bpm: number }
 const PULSO = Symbol("pulso"), VERSION = Symbol("version"), VUELTA = Symbol("vuelta"), EFECTOS = Symbol("efectos");
 const SEMILLA = Symbol("semilla"), CUENTAS = Symbol("cuentas"), RECIBIDOS = Symbol("recibidos"), SINCRONIZADO = Symbol("sincronizado"), LUGAR = Symbol("lugar"), SOLTAR = Symbol("soltar"), LIMITE = Symbol("límite"), AHORA_MISMO = Symbol("ahora mismo");
 interface Aviso { id: number; pulso: number; valor: unknown }
-const COMPAS = 4;
+const COMPAS = 4, MAX_COMPAS = 16;
 
 /**
  * Reloj musical. Cada hilo lleva su propia posición en pulsos, que solo avanza con `esperar`:
@@ -106,6 +106,9 @@ export class MotorMusical {
   /** Lo que hay que hacer cuando se oiga cierto momento. */
   private porOir: { seg: number; bloque: unknown; datos: Record<symbol, unknown> }[] = [];
   private version: unknown;
+  /** Los pulsos de un compás, y qué versión del programa lo pidió. */
+  compas = COMPAS;
+  private compasDe: unknown;
   private esperando: { nombre: string; hilo: Hilo; seguir: (valor: unknown) => void }[] = [];
   private nAvisos = 0;
   /** El volumen y el lado de cada bucle, y qué versión del programa los pidió. */
@@ -137,8 +140,8 @@ export class MotorMusical {
     this.principal?.cancelar();
     let inicio = 0;
     const pronto = this.salida.ahora() + this.anticipo;
-    if (this.sonando) inicio = Math.ceil(this.pulsoEn(pronto) / COMPAS - 1e-6) * COMPAS;
-    else this.tramos = [{ pulso: 0, seg: pronto, bpm: 120 }];
+    if (this.sonando) inicio = Math.ceil(this.pulsoEn(pronto) / this.compas - 1e-6) * this.compas;
+    else { this.tramos = [{ pulso: 0, seg: pronto, bpm: 120 }]; this.compas = COMPAS; }
     const version = this.version = {};
     const hilo = this.principal = new Hilo(gen, { [PULSO]: inicio, [VERSION]: version, [AZAR]: new Azar("0"), [LUGAR]: { bucle: "", fuente } });
     hilo.iniciar();
@@ -149,6 +152,7 @@ export class MotorMusical {
       if (this.principal === hilo && !hilo.cancelado) {
         for (const [k, e] of this.escuchas) if (e.version !== version) { e.cerrar(); this.escuchas.delete(k); }
         if (this.externo?.version !== version) this.externo = undefined;
+        if (this.compasDe !== version) this.compas = COMPAS;
         // Un programa que ya no dice nada de un bucle lo deja como estaba al principio.
         for (const [n, c] of this.canales) if (c.version !== version) { this.canal(n, 1, 0); this.canales.delete(n); }
       }
@@ -290,6 +294,11 @@ export class MotorMusical {
     cuentas.set(nombre, n + 1);
     return n;
   }
+  pulsosPorCompas(n: number): void {
+    if (!Number.isInteger(n) || n < 1 || n > MAX_COMPAS) throw new ErrorEjecucion(`Un compás tiene entre 1 y ${MAX_COMPAS} pulsos enteros`);
+    this.compas = n;
+    this.compasDe = Hilo.actual?.datos[VERSION];
+  }
   tempo(bpm: number): void {
     if (!(bpm >= 20 && bpm <= 999)) throw new ErrorEjecucion("El tempo tiene que estar entre 20 y 999");
     // Si el tempo lo marca otro, el del programa no cuenta.
@@ -419,7 +428,7 @@ export class MotorMusical {
         this.alFallar(b.nombre, e, true);
         b.actual = b.previo;
         b.previo = undefined;
-        yield this.hasta((Math.floor(this.pulso() / COMPAS) + 1) * COMPAS);
+        yield this.hasta((Math.floor(this.pulso() / this.compas) + 1) * this.compas);
       }
     }
     return null;
@@ -547,6 +556,8 @@ ${Object.keys(NOTAS).map((n) => `constante ${n}: Número`).join("\n")}
 ${MUESTRAS.map((n) => `constante ${n}: Texto`).join("\n")}
 /* A qué velocidad va la música. Si no se indica, 120 */
 función tempo(pulsos_por_minuto: Número)
+/* Cuántos pulsos tiene un compás, 4 si no se dice. Los cambios y los bucles nuevos entran al empezar uno: con 3, un vals no se descoloca. */
+función pulsos_por_compás(pulsos: Número)
 /* Deja pasar esos pulsos antes de seguir. esperar(0.5) es medio pulso */
 suspende función esperar(pulsos: Número)
 /* Toca una nota (Do4), una lista de notas a la vez o un silencio (nulo). «sinte» es el instrumento */
@@ -598,6 +609,7 @@ función escala(raíz: Número, tipo: Texto = "mayor", octavas: Número = 1): Li
         ...NOTAS,
         ...Object.fromEntries(MUESTRAS.map((x) => [x, x])),
         tempo: (bpm: number) => { m.tempo(bpm); return null; },
+        pulsos_por_compas: (n: number) => { m.pulsosPorCompas(n); return null; },
         esperar: (p: number) => m.esperar(p),
         nota(tono: unknown, duracion?: number, volumen = 0.7, sinte = "triangulo", ataque: N = null, caida: N = null, sosten: N = null, relajacion: N = null, corte: N = null, resonancia = 0, lado = 0, vibrato = 0, barrido = 0) {
           sinte = sinTildes(sinte);

@@ -101,12 +101,12 @@ const oido = () => audio.ahora() - audio.retraso();
 let estabaAsi = "", iluminado = "";
 function mirar() {
   const pulso = motor.sonando ? Math.max(0, Math.floor(motor.pulsoEn(oido()))) : null;
-  const estado: Estado = { sonando: motor.sonando, pulso, bucles: [...motor.bucles.keys()], dormido };
+  const estado: Estado = { sonando: motor.sonando, pulso, compas: motor.compas, bucles: [...motor.bucles.keys()], dormido };
   const asi = JSON.stringify(estado);
   if (asi !== estabaAsi) {
     estabaAsi = asi;
     parar.disabled = !estado.sonando;
-    compas.textContent = pulso === null ? "En silencio" : `Compás ${Math.floor(pulso / 4) + 1}, pulso ${(pulso % 4) + 1}`;
+    compas.textContent = pulso === null ? "En silencio" : `Compás ${Math.floor(pulso / motor.compas) + 1}, pulso ${(pulso % motor.compas) + 1}`;
     bucles.textContent = estado.bucles.join(" · ");
     decir({ que: "estado", estado });
   }
