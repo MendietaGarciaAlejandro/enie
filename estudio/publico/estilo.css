@@ -17,6 +17,15 @@ p { margin: 0; }
 header { flex: none; display: flex; align-items: center; gap: 1.25rem; padding: .6rem 1rem; border-bottom: 1px solid var(--raya); }
 header > button:last-child { margin-left: auto; }
 .mandos { display: flex; gap: .5rem; }
+.canciones { position: relative; min-width: 0; }
+.cuál { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desplegado { position: absolute; z-index: 10; top: calc(100% + .4rem); left: 0; width: min(22rem, 92vw); padding: .9rem; display: flex; flex-direction: column; gap: .75rem; background: #222b35; border: 1px solid #3b4855; border-radius: 8px; box-shadow: 0 8px 28px #0008; }
+.desplegado input[type="text"] { width: 100%; }
+.desplegado ul { list-style: none; margin: 0; padding: 0; max-height: 14rem; overflow: auto; }
+.desplegado li button { width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border-color: transparent; }
+.desplegado li button:hover { background: #33404d; }
+.desplegado li button[aria-current="true"] { border-color: var(--foco); }
+.órdenes { display: flex; flex-wrap: wrap; gap: .4rem; }
 button { min-height: 2rem; padding: .2rem .8rem; font: inherit; color: var(--tinta); background: #28323d; border: 1px solid #3b4855; border-radius: 5px; cursor: pointer; }
 button:hover:not(:disabled) { background: #33404d; }
 button:disabled { color: #71808e; cursor: default; }

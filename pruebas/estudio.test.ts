@@ -65,6 +65,29 @@ test("un bloque que no espera, o que dura un compás y pico, no descoloca a los 
   assert.deepEqual([e.fallos, r.filter((x) => / bombo/.test(x)), r.filter((x) => / 60/.test(x))], [[], ["0 bombo", "2 bombo", "4 bombo", "6 bombo"], ["0 60", "4 60"]]);
 });
 
+test("durante corta un bloque a su tiempo, con sus notas, y sigue en su pulso", async () => {
+  const e = escenario();
+  e.evaluar(`durante(2) { nota(Do4, 8)\n esperar(1.5)\n nota(Re4)\n esperar(1)\n nota(Mi4) }\nnota(Fa4)\nesperar(1)
+durante(4) { nota(Sol4)\n esperar(1) }\nnota(La4)\nesperar(1)
+durante(3) { durante(1) { mientras verdadero { tocar(bombo)\n esperar(0.5) } }\n con_efecto("eco") { esperar(9) } }\nnota(Si4)
+intentar { durante(1) { lanzar "ay" } } capturar x { nota(Do5) }
+intentar { durante(0) { nota(Do4) } } capturar x { nota(Re5) }`);
+  // A 120, un pulso es medio segundo.
+  assert.deepEqual(await e.hasta(6), ["0 60", "0.75 62", "1 65", "1.5 67", "2 69", "2.5 bombo", "2.75 bombo", "4 71", "4 72", "4 74"]);
+  assert.deepEqual(e.fallos, []);
+  assert.deepEqual(e.sonados.slice(0, 3).map((s) => +s.duracion.toFixed(3)), [1, 0.25, 0.5]);
+});
+
+test("un bloque más largo que su hueco se corta al acabar, y no se mete en el siguiente", async () => {
+  const e = escenario();
+  e.evaluar(`usar "ñ/estudio"\nfunción largo() { nota(Do4, 8)\n esperar(6)\n nota(Re4)\n esperar(2) }\nfunción otro() { nota(Mi4)\n esperar(4) }
+canción([pista("a", [bloque(largo, 1, 1), bloque(otro, 2, 1), bloque(largo, 3, 3)])])`);
+  // El tercero dura tres compases: cabe una vez entero, y la segunda se corta a la mitad.
+  assert.deepEqual(sinCanal(await e.hasta(10.5)), ["0 60", "2 64", "4 60", "7 62", "8 60", "10 60"]);
+  assert.deepEqual(e.fallos, []);
+  assert.deepEqual(e.sonados.filter((s) => s.tono === 60).map((s) => +s.duracion.toFixed(3)), [2, 4, 2, 2]);
+});
+
 test("lo que está mal puesto se explica", async () => {
   const con = (x: string) => correr(`usar "ñ/estudio"\nfunción f() { esperar(1) }\n${x}`);
   assert.match((await con("bloque(f, compás: 0)")).join(), /el primero es el 1/);

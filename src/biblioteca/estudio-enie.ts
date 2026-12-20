@@ -56,14 +56,18 @@ función con_eco(cuánto: Número, bloque: () => Nada) {
     si cuánto > 0 { con_efecto("eco", 0.45, mezcla: cuánto) { bloque() } } sino { bloque() }
 }
 
+// Los compases enteros que han pasado. Las cuentas con tercios pueden dejar un pulso un poquito corto.
+función lugar_de(pulso: Número): Número { devolver (pulso / 4 + 0.001).piso() }
+
 // Lo que toque en el compás en que está, hasta que empiece otro.
 función seguir(bloques: Lista<Bloque>, total: Número) {
     constante antes = pulso()
-    constante lugar = (antes / 4 + 0.001).piso() % total + 1
+    constante lugar = lugar_de(antes) % total + 1
     constante b = bloques.buscar(b => lugar >= b.compás y lugar < b.compás + b.dura)
     si b != nulo {
         constante suena = b.suena
-        suena()
+        // Si el bloque dura más que su hueco, se corta al acabar.
+        durante((lugar_de(antes) + b.compás + b.dura - lugar) * 4 - antes) { suena() }
     }
     // Se repite mientras quepa otra vez en el compás; si no cabe, espera al siguiente para no descolocarse.
     constante ha_durado = pulso() - antes

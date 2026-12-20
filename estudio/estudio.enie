@@ -11,7 +11,17 @@ constante ANCHO = 44
 constante ALTO = 64
 constante MÍNIMO = 16
 
-variable código: Texto = guardado("estudio") ?? INICIAL
+// Las canciones que hay en este navegador, y cuál está abierta. Se guardan solas a cada cambio.
+estructura Canción {
+    nombre: Texto
+    código: Texto
+}
+// La primera versión solo tenía una, y la guardaba aparte.
+variable canciones: Lista<Canción> = guardado("estudio-canciones") ?? [Canción("Mi primera canción", guardado("estudio") ?? INICIAL)]
+variable abierta: Número = guardado("estudio-abierta") ?? 0
+si abierta >= canciones.longitud() { abierta = 0 }
+
+variable código: Texto = canciones[abierta].código
 variable documento = 1
 variable fallos: Lista<Fallo> = []
 variable dice = ""
@@ -53,11 +63,97 @@ función cambiar(nuevo: Texto) {
 }
 función poner_código(nuevo: Texto) {
     código = nuevo
-    guardar("estudio", código)
+    guardar_canción()
     dice = ""
     fallos = []
     si sonando() { tocar_canción() }
 }
+
+función guardar_canción() {
+    canciones[abierta].código = código
+    guardar("estudio-canciones", canciones)
+    guardar("estudio-abierta", abierta)
+}
+
+// ── Las canciones ──────────────────────────────────
+
+variable menú = falso
+
+función abrir_canción(i: Número) {
+    detener_programa()
+    abierta = i
+    código = canciones[i].código
+    // Es otro programa: no se puede deshacer hasta el anterior, ni sigue elegido nada de él.
+    documento += 1
+    antes.vaciar()
+    después.vaciar()
+    escribiendo = falso
+    elegido = nulo
+    sola = nulo
+    pista_elegida = 0
+    fallos = []
+    dice = ""
+    menú = falso
+    guardar_canción()
+}
+función nombre_libre(base: Texto): Texto {
+    variable nombre = base
+    variable n = 2
+    mientras canciones.alguno(c => c.nombre == nombre) {
+        nombre = "{base} {n}"
+        n += 1
+    }
+    devolver nombre
+}
+función añadir_canción(nombre: Texto, programa: Texto) {
+    canciones.agregar(Canción(nombre_libre(nombre), programa))
+    abrir_canción(canciones.longitud() - 1)
+}
+función llamar_canción(nombre: Texto) {
+    constante n = nombre.recortar()
+    si n == "" o n == canciones[abierta].nombre { devolver }
+    canciones[abierta].nombre = ""
+    canciones[abierta].nombre = nombre_libre(n)
+    guardar_canción()
+}
+función borrar_canción() {
+    si no confirmar("¿Borrar «{canciones[abierta].nombre}»? No se puede recuperar.") { devolver }
+    canciones.quitar(abierta)
+    si canciones.está_vacía() { canciones.agregar(Canción("Canción nueva", NUEVA)) }
+    abrir_canción(mate.mínimo(abierta, canciones.longitud() - 1))
+}
+función abrir_archivos() {
+    para a en pedir_archivos(".enie") { añadir_canción(a.nombre.reemplazar(".enie", ""), a.texto()) }
+}
+
+función menú_de_canciones() {
+    grupo {
+        botón("{canciones[abierta].nombre} ▾") { menú = no menú }.clase("cuál").atributo("aria-expanded", "{si menú entonces "true" sino "false"}").ayuda("Tus canciones")
+        si menú {
+            grupo {
+                campo("Nombre de la canción", título_escrito ?? canciones[abierta].nombre) { x => título_escrito = x }.al("change") { s =>
+                    título_escrito = nulo
+                    llamar_canción(s.valor)
+                }
+                elemento("ul") {
+                    para i en 0..<canciones.longitud() {
+                        elemento("li") { botón(canciones[i].nombre) { abrir_canción(i) }.atributo("aria-current", "{si i == abierta entonces "true" sino "false"}") }.clave("{i} {canciones[i].nombre}")
+                    }
+                }
+                grupo {
+                    botón("Nueva") { añadir_canción("Canción nueva", NUEVA) }
+                    botón("Duplicar") { añadir_canción(canciones[abierta].nombre, código) }
+                    botón("Abrir un archivo…") { abrir_archivos() }
+                    botón("Descargar") { descargar("{canciones[abierta].nombre}.enie", código) }
+                    botón("Borrar") { borrar_canción() }
+                }.clase("órdenes")
+                párrafo("Se guardan solas en este navegador. Para no perderlas, descárgalas.").clase("nada")
+            }.clase("desplegado")
+        }
+    }.clase("canciones").al_pulsar_fuera { menú = falso }
+}
+// El nombre a medio escribir, como el de las pistas.
+variable título_escrito: Texto? = nulo
 
 // ── Deshacer ───────────────────────────────────────
 
@@ -420,6 +516,7 @@ hoja_de_estilo("estilo.css")
 página("Ñ Studio") {
     elemento("header") {
         título("Ñ Studio")
+        menú_de_canciones()
         grupo {
             botón(si sonando() entonces "Volver a tocar" sino "Tocar") { tocar_canción() }.clase("principal")
             botón("Parar") { detener_programa() }.desactivado(no sonando())
@@ -465,5 +562,5 @@ función cambiar_a_mano(nuevo: Texto) {
     elegido = nulo
     sola = nulo
     fallos = []
-    guardar("estudio", código)
+    guardar_canción()
 }

@@ -80,7 +80,7 @@ interface Pendiente { pulso: number; hilo: Hilo; seguir: () => void }
 interface Tramo { pulso: number; seg: number; bpm: number }
 
 const PULSO = Symbol("pulso"), VERSION = Symbol("version"), VUELTA = Symbol("vuelta"), EFECTOS = Symbol("efectos");
-const SEMILLA = Symbol("semilla"), CUENTAS = Symbol("cuentas"), RECIBIDOS = Symbol("recibidos"), SINCRONIZADO = Symbol("sincronizado"), LUGAR = Symbol("lugar"), SOLTAR = Symbol("soltar"), AHORA_MISMO = Symbol("ahora mismo");
+const SEMILLA = Symbol("semilla"), CUENTAS = Symbol("cuentas"), RECIBIDOS = Symbol("recibidos"), SINCRONIZADO = Symbol("sincronizado"), LUGAR = Symbol("lugar"), SOLTAR = Symbol("soltar"), LIMITE = Symbol("límite"), AHORA_MISMO = Symbol("ahora mismo");
 interface Aviso { id: number; pulso: number; valor: unknown }
 const COMPAS = 4;
 
@@ -223,8 +223,29 @@ export class MotorMusical {
     if (!(pulsos >= 0.01)) throw new ErrorEjecucion("Hay que esperar al menos 0.01 pulsos");
     return this.hasta(this.pulso() + pulsos);
   }
-  private hasta(pulso: number): Espera {
-    return { suscribir: (hilo, seguir) => this.encolar(pulso, hilo, seguir) };
+  private hasta(pulso: number): Espera & { pulso: number } {
+    return { pulso, suscribir: (hilo, seguir) => this.encolar(pulso, hilo, seguir) };
+  }
+  /** Hasta qué pulso puede sonar lo que toque este hilo. */
+  get limite(): number { return (Hilo.actual?.datos[LIMITE] as number | undefined) ?? Infinity; }
+  /** Ejecuta un bloque y, si a los `pulsos` no ha acabado, lo deja ahí y sigue. */
+  *durante(pulsos: number, bloque: unknown): Gen {
+    const { datos } = Hilo.actual!, antes = datos[LIMITE], fin = Math.min(this.limite, this.pulso() + pulsos), gen = llamar(bloque);
+    datos[LIMITE] = fin;
+    try {
+      let r = gen.next();
+      while (!r.done) {
+        // Lo que espere más allá del final ya no llega a pasar.
+        if ((r.value as { pulso?: number }).pulso! >= fin - 1e-6) { gen.return(undefined); yield this.hasta(fin); return null; }
+        let x: unknown;
+        try { x = yield r.value; } catch (e) { r = gen.throw(e); continue; }
+        r = gen.next(x);
+      }
+      return null;
+    } finally {
+      gen.return(undefined);
+      datos[LIMITE] = antes;
+    }
   }
   private encolar(pulso: number, hilo: Hilo, seguir: () => void) {
     hilo.datos[PULSO] = pulso;
@@ -538,6 +559,8 @@ función marcar_origen(marcas: Lista<(Texto, Número, Número)>)
 función pulsos_de(muestra: Texto): Número
 /* Aplica un efecto a todo lo que suene dentro del bloque */
 suspende función con_efecto(efecto: Texto, cantidad: Número = 0.5, mezcla: Número? = nulo, pulsos: Número = 0.75, corte: Número? = nulo, resonancia: Número? = nulo, frecuencia: Número? = nulo, retardo: Número? = nulo, realimentación: Número? = nulo, ancho: Número? = nulo, onda: Texto? = nulo, bloque: (EfectoActivo) => Nada)
+/* Ejecuta el bloque, pero a los tantos pulsos lo corta, con las notas que aún sonaran. Si acaba antes, sigue */
+suspende función durante(pulsos: Número, bloque: () => Nada)
 /* Repite el bloque para siempre. Al volver a ejecutar, se cambia sin parar la música */
 función en_vivo(nombre: Texto, bloque: () => Nada)
 /* Cambia el volumen (de 0 a 2) y el lado (de -1 a 1) de todo lo que suena en un en_vivo. Se oye al momento */
@@ -585,7 +608,7 @@ función escala(raíz: Número, tipo: Texto = "mayor", octavas: Número = 1): Li
           entre(barrido, -8, 8, "El barrido");
           colocado(corte, resonancia, lado);
           const timbre: Timbre = { sinte, volumen, efectos: m.efectos, ataque, caida, sosten, relajacion, corte, resonancia, lado, vibrato, barrido };
-          const p = m.pulso(), cuando = m.segundos(p), segs = m.segundos(p + (duracion ?? (m.conTecla ? 64 : 1))) - cuando;
+          const p = m.pulso(), cuando = m.segundos(p), segs = m.segundos(Math.min(m.limite, p + (duracion ?? (m.conTecla ? 64 : 1)))) - cuando;
           const voces = (Array.isArray(tono) ? tono : tono == null ? [] : [tono]).map(tonoValido);
           m.suena(cuando, segs, volumen, { tonos: voces });
           const suenan = voces.map((t) => (segs > 0 && volumen >= 0 ? m.salida.nota(cuando, t, segs, timbre) : undefined));
@@ -651,6 +674,7 @@ función escala(raíz: Número, tipo: Texto = "mayor", octavas: Número = 1): Li
             },
           });
         },
+        durante(pulsos: number, bloque: unknown) { if (!(pulsos > 0)) throw new ErrorEjecucion("Hay que decir cuántos pulsos, y más de 0"); return m.durante(pulsos, bloque); },
         en_vivo: (nombre: string, bloque: unknown) => { m.enVivo(nombre, bloque); return null; },
         mezclar(nombre: string, volumen = 1, lado = 0) {
           entre(volumen, 0, 2, "El volumen de un bucle");

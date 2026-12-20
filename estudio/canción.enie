@@ -50,3 +50,23 @@ canción([
     ]),
 ])
 """
+
+// Con la que empieza una nueva.
+exportar constante NUEVA = """usar "ñ/estudio"
+
+tempo(120)
+
+// Escribe aquí tus bloques: cada función que no reciba nada lo es.
+función ritmo() \{
+    tocar(bombo)
+    esperar(1)
+    tocar(caja)
+    esperar(1)
+\}
+
+canción([
+    pista("Pista 1", [
+        bloque(ritmo, compás: 1, dura: 4),
+    ]),
+])
+"""

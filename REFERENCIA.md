@@ -909,6 +909,7 @@ Está explicada en la [guía](GUIA.md#música). Estas son sus funciones:
 | Función | Qué hace |
 |---|---|
 | `en_vivo "nombre" { … }` | Repite el bloque para siempre; al volver a ejecutar, se cambia sin parar |
+| `durante(pulsos) { … }` | Ejecuta el bloque, pero a los tantos pulsos lo corta, con las notas que aún sonaran. Los golpes acaban de sonar. Si el bloque acaba antes, sigue sin esperar |
 | `mezclar(nombre, volumen = 1, lado = 0)` | El volumen (de 0 a 2) y el lado (de -1 a 1) de todo lo que suena en un `en_vivo`. Se oye al momento, sin esperar a su vuelta. La primera vez, dilo antes del `en_vivo`: si va después, entra en la siguiente vuelta |
 | `detener(nombre)` | Termina un `en_vivo` al acabar su vuelta |
 | `callar()` | Para todos los `en_vivo` y calla en el momento |
@@ -1065,7 +1066,7 @@ En todos, `x` puede ser un valor, una lista o un patrón: `.volumen([0.8, 0.4])`
 
 Incluye todo lo de `ñ/música`. Es una prueba de cómo podría ser Ñ Studio, y puede cambiar.
 
-Una canción se monta con bloques. Cada bloque es una función normal, que suena desde un compás y durante unos cuantos; si dura menos, se repite. Los compases son de 4 pulsos, y el primero es el 1.
+Una canción se monta con bloques. Cada bloque es una función normal, que suena desde un compás y durante unos cuantos; si dura menos, se repite, y si dura más, se corta. Los compases son de 4 pulsos, y el primero es el 1.
 
 ```
 canción([

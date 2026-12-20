@@ -777,6 +777,18 @@ test("Ñ Studio: mover un bloque cambia el código, y cambiar el código mueve e
       true, true, "    ], volumen: 0.5),", "    ], volumen: 0.5, lado: -0.3, eco: 0.2),", true, "    ], volumen: 0.5, lado: -0.3, eco: 0.2, callada: verdadero),", 1, true, "Ya hay una pista que se llama «Bajo»", 2, true, "    ], volumen: 0.5),", true, 3, 0,
     ]);
 
+    // Varias canciones: cada una con su nombre, y todas siguen ahí al volver.
+    const despues = await ev(`${AQUI} const r = [], abre = async () => { if (!$$(".desplegado").length) { document.querySelector(".cuál").click(); await ya(); } }, nombre = () => document.querySelector(".cuál").textContent, era = c().value, manda = async (t) => { await abre(); boton(t).click(); await ya(); await ya(); };
+      r.push(nombre()); await manda("Nueva"); r.push(nombre(), bloques().join(), boton("Deshacer").disabled);
+      await abre(); const n = document.querySelector(".desplegado input"); n.value = "Mi primera canción"; n.dispatchEvent(new Event("input", { bubbles: true })); n.dispatchEvent(new Event("change", { bubbles: true })); await ya(); r.push(nombre());
+      await manda("Duplicar"); r.push(nombre()); c().value = c().value.replace("tempo(120)", "tempo(90)"); c().dispatchEvent(new Event("input", { bubbles: true })); await ya();
+      await abre(); r.push($$(".desplegado li").map((x) => x.textContent).join("|")); $$(".desplegado li button")[0].click(); await ya(); r.push(nombre(), c().value === era, $$(".desplegado").length);
+      let pregunta; window.confirm = (t) => { pregunta = t; return true; }; await abre(); $$(".desplegado li button")[1].click(); await ya(); await manda("Borrar"); r.push(pregunta, nombre(), canta("tempo(90)")); return r;`);
+    assert.deepEqual(despues, ["Mi primera canción ▾", "Canción nueva ▾", "ritmo, del compás 1 al 4", true, "Mi primera canción 2 ▾", "Mi primera canción 2 2 ▾", "Mi primera canción|Mi primera canción 2|Mi primera canción 2 2", "Mi primera canción ▾", true, 0, "¿Borrar «Mi primera canción 2»? No se puede recuperar.", "Mi primera canción 2 2 ▾", true]);
+    await ir("about:blank");
+    await ir(s.url);
+    assert.deepEqual(await ev(`${AQUI} await hasta(() => $$(".bloque").length, "que vuelva"); const r = [document.querySelector(".cuál").textContent, canta("tempo(90)")]; document.querySelector(".cuál").click(); await ya(); r.push($$(".desplegado li").length); $$(".desplegado li button")[0].click(); await ya(); r.push($$(".bloque").length); return r;`), ["Mi primera canción 2 2 ▾", true, 2, 4]);
+
     // Un bloque guardado sirve en otra canción.
     assert.deepEqual(await ev(`${AQUI} boton("Guardar").click(); await hasta(() => dice().includes("guardado"), "que lo guarde"); c().value = 'usar "ñ/estudio"\\n'; c().dispatchEvent(new Event("input", { bubbles: true })); await ya();
       const r = [$$(".bloque").length]; $$("aside ul")[1].querySelector("button:nth-of-type(2)").click(); await hasta(() => $$(".bloque").length === 1, "que lo ponga"); r.push(bloques()[0], canta("función ritmo()"), canta("// Un ritmo sencillo"), c().value.split("función ritmo").length);
