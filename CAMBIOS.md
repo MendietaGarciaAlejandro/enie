@@ -1,10 +1,33 @@
 # Cambios
 
-## Sin publicar
+## 0.6.0
 
-- Compases que no son de 4. En Ñ Studio se elige en el menú de la canción, y en el código es `canción([…], pulsos: 3)`. Para cualquier otra música, `pulsos_por_compás(3)`: los cambios entran al empezar un compás, y un vals ya no se descoloca.
-- En Ñ Studio, cada nota de una melodía puede sonar más o menos fuerte: se arrastra su barra, debajo del teclado. En el código es un cuarto valor: `(Do4, 0, 1, 0.5)`.
+Ñ Studio aprende a tocar más o menos fuerte, y a contar hasta tres.
+
+**Ñ Studio, en pruebas**
+- Cada nota de una melodía tiene su fuerza: se arrastra su barra, debajo del teclado. En el código es un cuarto valor, `(Do4, 0, 1, 0.5)`, y las melodías de antes valen igual.
+- Compases de 2 a 8 pulsos. Se elige en el menú de la canción, y los bloques dibujados se adaptan. En el código es `canción([…], pulsos: 3)`.
+- En el móvil sigue costando un poco.
+
+**El lenguaje**
+- `pulsos_por_compás(3)` sirve para cualquier música: los cambios entran al empezar un compás, y un vals ya no se descoloca al tocarlo en directo. Ñ en vivo y la extensión de VS Code cuentan igual.
 - A una tupla le pueden faltar los últimos valores si admiten `nulo`: `(1, 2)` vale donde se espera `(Número, Número, Número?)`.
+
+**Licencia:** GNU AGPL 3.0, con una [excepción](https://github.com/MendietaGarciaAlejandro/enie/blob/v0.6.0/EXCEPCION.md) para que los programas hechos con Ñ sean de quien los hace.
+
+**Qué archivo descargar**
+
+| Sistema | Archivo |
+|---|---|
+| Windows, para instalar | `enie-0.6.0-instalador.exe` |
+| Windows, para llevar en un USB | `enie-0.6.0-portable.zip` |
+| Windows, un solo archivo | `enie-0.6.0-unico.exe` |
+| Mac | el `.dmg`: `arm64` para los Apple Silicon y `x64` para los Intel |
+| Linux | el `.AppImage` |
+| VS Code | `enie-vscode.vsix`: se instala desde el menú de las extensiones, con «Instalar desde VSIX…» |
+| Móvil | nada: abre [el editor](https://mendietagarciaalejandro.github.io/enie/editor/) en el navegador |
+
+Las apps no están firmadas, así que Windows y Mac avisan al abrirlas la primera vez. En el editor de la app, un programa de Ñ tiene los mismos permisos que tú: no ejecutes los de alguien en quien no confíes.
 
 ## 0.5.0
 
