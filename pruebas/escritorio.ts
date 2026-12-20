@@ -23,7 +23,10 @@ const carpeta = mkdtempSync(join(tmpdir(), "enie ñ-"));
 const perfil = join(carpeta, "perfil");
 const marcoPropio = process.platform !== "darwin";
 
+const carpetaDeEstudio = join(carpeta, "mi estudio ñ");
 const opciones = [
+  // La de verdad es de quien usa el equipo.
+  `--carpeta-estudio=${carpetaDeEstudio}`,
   `--user-data-dir=${perfil}`, "--sin-foco",
   // Sin tarjeta de sonido (ni ruido): el reloj del audio avanza igual.
   "--disable-audio-output",
@@ -74,10 +77,10 @@ async function puertoUdpLibre(): Promise<number> {
 }
 
 /** Conexión con el protocolo de depuración de Chromium o de Node. */
-async function conectar(puerto: number, tipo?: string, rendirse?: () => boolean) {
+async function conectar(puerto: number, tipo?: string, rendirse?: () => boolean, cual = "construido/index.html") {
   const url = await hasta(async () => {
     const l = await (await fetch(`http://127.0.0.1:${puerto}/json`)).json() as { type: string; url: string; webSocketDebuggerUrl: string }[];
-    return l.find((x) => !tipo || (x.type === tipo && x.url.endsWith("index.html")))?.webSocketDebuggerUrl;
+    return l.find((x) => !tipo || (x.type === tipo && x.url.endsWith(cual)))?.webSocketDebuggerUrl;
   }, `conectar con ${tipo ?? "el proceso principal"}`, 60_000, rendirse);
   const ws = new WebSocket(url), esperas = new Map<number, { bien(d: any): void; mal(e: Error): void }>();
   let n = 0, parada = "";
@@ -119,7 +122,7 @@ async function abrir(...args: string[]) {
   // La página se comporta como si tuviera el foco, aunque haya otra ventana delante.
   await pagina.enviar("Emulation.setFocusEmulationEnabled", { enabled: true });
   const app = {
-    fin, pagina, principal,
+    fin, pagina, principal, puerto: p1,
     // Con la señal normal, en Mac y Linux la app preguntaría si guardar en vez de cerrarse.
     matar: () => { proceso.kill("SIGKILL"); return fin; },
     texto: (): Promise<string> => pagina.ev(`${$("codigo")}.value`),
@@ -346,6 +349,57 @@ if (process.platform === "win32") paso("los botones de la ventana funcionan", as
   await pulsar("minimizar");
   await hasta(() => app.principal.ev(`${VENTANAS}[0].isMinimized()`), "que minimice");
   await app.principal.ev(`${VENTANAS}[0].restore()`);
+});
+
+paso("Ñ Studio se abre en su ventana y guarda en su carpeta", async () => {
+  const en = (...r: string[]) => join(carpetaDeEstudio, ...r), leer = (...r: string[]) => (existsSync(en(...r)) ? readFileSync(en(...r), "utf8") : "");
+  const abrirlo = async () => {
+    await app.menu("Ñ Studio (en pruebas)");
+    const p = await conectar(app.puerto, "page", undefined, "estudio/index.html");
+    await p.enviar("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await hasta(() => p.ev(`document.querySelectorAll(".bloque").length > 0`), "que se vea la canción");
+    return p;
+  };
+  const boton = (t: string) => `[...document.querySelectorAll("button")].find((b) => b.textContent === ${JSON.stringify(t)})`;
+  const cuantas = () => app.principal.ev(`${VENTANAS}.length`);
+  let p = await abrirlo();
+  await hasta(() => leer("canciones", "Mi primera canción.enie").includes("canción(["), "que guarde la primera");
+  // Como en la web, lo que se abre aquí no puede llegar al equipo: solo a su carpeta.
+  assert.deepEqual(await p.ev("[typeof require, typeof process, typeof module]"), ["undefined", "undefined", "undefined"]);
+  await p.ev(`EnieEstudio.guardar("bloques", "../fuera", "x")`);
+  await hasta(() => p.ev(`document.querySelector(".dice").textContent.includes("no vale como nombre")`), "que lo impida");
+  assert.ok(!existsSync(en("fuera.enie")));
+
+  // Lo que se cambia va al archivo, con un nombre que valga.
+  await p.ev(`{ document.querySelector(".cuál").click(); 1 }`);
+  await hasta(() => p.ev(`!!document.querySelector(".desplegado input")`), "el menú");
+  assert.ok((await p.ev(`document.querySelector(".desplegado").textContent`)).includes(carpetaDeEstudio));
+  await p.ev(`{ const c = document.querySelector(".desplegado input"); c.value = "Tema 1/2"; c.dispatchEvent(new Event("input", { bubbles: true })); c.dispatchEvent(new Event("change", { bubbles: true })); }`);
+  await hasta(() => leer("canciones", "Tema 1 2.enie") && !leer("canciones", "Mi primera canción.enie"), "que cambie el nombre del archivo");
+  await p.ev(`${boton("+ Ritmo")}.click()`);
+  await hasta(() => leer("canciones", "Tema 1 2.enie").includes("bloque(ritmo_2"), "que guarde el cambio");
+  // Lo que cambia otro programa se ve aquí, y se puede deshacer.
+  const era = leer("canciones", "Tema 1 2.enie");
+  writeFileSync(en("canciones", "Tema 1 2.enie"), era.replace("tempo(112)", "tempo(97)"));
+  await hasta(async () => (await p.ev(`${$("codigo")}.value`)).includes("tempo(97)"), "que lea el cambio de fuera");
+  await p.ev(`${boton("Deshacer")}.click()`);
+  await hasta(() => leer("canciones", "Tema 1 2.enie") === era, "que lo deshaga también en el archivo");
+
+  await p.ev(`${boton("Guardar")}.click()`);
+  await hasta(() => leer("bloques", "ritmo.enie").includes("función ritmo()"), "que guarde el bloque");
+  writeFileSync(en("bloques", "de_fuera.enie"), "función de_fuera() { esperar(1) }\n");
+  await hasta(() => p.ev(`document.querySelector("aside").textContent.includes("de fuera")`), "que aparezca el de fuera");
+  await p.ev(`${boton("Tocar")}.click()`);
+  await hasta(() => p.ev(`!!${boton("Volver a tocar")}`), "que suene");
+
+  // Al abrirla otra vez sigue en la misma canción. Pedirla dos veces no abre dos.
+  const cerrarla = async () => { await app.principal.ev(`${VENTANAS}.find((v) => v.webContents.getURL().includes("estudio/")).close()`); await hasta(async () => (await cuantas()) === 1, "que se cierre"); p.cerrar(); };
+  await cerrarla();
+  p = await abrirlo();
+  assert.ok((await p.ev(`document.querySelector(".cuál").textContent`)).startsWith("Tema 1 2"));
+  await app.menu("Ñ Studio (en pruebas)");
+  assert.equal(await cuantas(), 2);
+  await cerrarla();
 });
 
 paso("da formato al código y se puede deshacer", async () => {

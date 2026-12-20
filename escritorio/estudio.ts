@@ -1,0 +1,52 @@
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { BrowserWindow, ipcMain, shell } from "electron";
+import { Estanteria, type Estante } from "./estanteria.ts";
+
+/**
+ * La ventana de Ñ Studio. Es la misma página que en la web, y como allí, una canción no puede llegar al equipo:
+ * así se puede abrir la de otra persona sin más. Solo guarda en su carpeta.
+ */
+
+let ventana: BrowserWindow | undefined, estantes: Estanteria | undefined;
+
+/** Lo que pide la página. Se comprueba que sea ella, y un fallo se le cuenta. */
+function atender() {
+  const suya = (e: { sender: Electron.WebContents }) => !!ventana && e.sender === ventana.webContents;
+  const hacer = (canal: string, f: (s: Estanteria, ...datos: string[]) => void) => ipcMain.on(canal, (e, ...datos: string[]) => {
+    if (!suya(e) || !estantes) return;
+    try { f(estantes, ...datos); } catch (x) { e.sender.send("estudio-fallo", (x as Error).message); }
+  });
+  ipcMain.on("estudio-carpeta", (e) => { e.returnValue = suya(e) ? estantes!.carpeta : null; });
+  ipcMain.handle("estudio-leer", (e, estante: Estante) => (suya(e) ? estantes!.leer(estante) : []));
+  hacer("estudio-guardar", (s, estante, nombre, codigo) => s.guardar(estante as Estante, nombre, String(codigo)));
+  hacer("estudio-renombrar", (s, estante, nombre, nuevo) => s.renombrar(estante as Estante, nombre, nuevo));
+  hacer("estudio-borrar", (s, estante, nombre) => s.borrar(estante as Estante, nombre));
+  hacer("estudio-abrir", (s) => { mkdirSync(s.carpeta, { recursive: true }); void shell.openPath(s.carpeta); });
+}
+
+export function abrirEstudio(carpeta: string, sinFoco: boolean): void {
+  if (ventana) {
+    if (ventana.isMinimized()) ventana.restore();
+    if (!sinFoco) ventana.focus();
+    return;
+  }
+  if (!estantes) atender();
+  const decir = (canal: string, ...datos: unknown[]) => { if (ventana && !ventana.isDestroyed()) ventana.webContents.send(canal, ...datos); };
+  const suyos = estantes = new Estanteria(carpeta, (mensaje) => decir("estudio-fallo", mensaje));
+  const v = ventana = new BrowserWindow({
+    show: !sinFoco, width: 1280, height: 860, minWidth: 420, minHeight: 420, backgroundColor: "#14191f", title: "Ñ Studio", icon: resolve(__dirname, "icono.png"),
+    webPreferences: { preload: resolve(__dirname, "puente.cjs"), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required", spellcheck: false },
+  });
+  if (sinFoco) v.showInactive();
+  // Los menús son los del editor, y aquí no harían lo que dicen. En Mac están arriba, en la barra del sistema.
+  if (process.platform !== "darwin") v.removeMenu();
+  v.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  v.webContents.on("will-navigate", (e) => e.preventDefault());
+  v.on("closed", () => { suyos.cerrar(); if (ventana === v) ventana = undefined; });
+  try { suyos.vigilar(() => decir("estudio-cambio")); } catch (e) { v.webContents.once("did-finish-load", () => decir("estudio-fallo", `No se puede usar la carpeta ${carpeta}: ${(e as Error).message}`)); }
+  void v.loadFile(resolve(__dirname, "estudio/index.html"));
+}

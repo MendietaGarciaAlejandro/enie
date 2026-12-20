@@ -175,15 +175,17 @@ Hacer música con Ñ de forma más intuitiva y visual, no solo escribiendo códi
 ### Ñ Studio
 - [x] Un prototipo (`estudio/`) que demuestra lo más difícil: la canción es el código, y la línea de tiempo lo lee y lo cambia
 - [x] Guardar bloques de código musical, con su nombre, para usarlos en otras canciones
-- [ ] Reutilizarlos de forma visual: verlos, escucharlos y colocarlos en una línea de tiempo, al estilo de Suno Studio
+- [x] Reutilizarlos de forma visual: verlos, escucharlos y colocarlos en una línea de tiempo, al estilo de Suno Studio
+- [x] Abrirlo desde la app y desde la web, con las canciones y los bloques en archivos cuando es la app
 - [x] Crear bloques sin escribir código: una rejilla para los ritmos y un teclado para las melodías
 - [x] Pistas con su volumen, su lado, su eco y su reverberación, que se cambian con mandos y no solo con código
 - [x] Que lo visual y el código sean lo mismo: lo que se mueve en pantalla cambia el programa, y al revés
+- [ ] Notas más o menos fuertes, compases que no sean de 4 y que se use bien en el móvil
 
 ### Extensión de VS Code
 - [x] Programar música en el IDE: ejecutar, cambiarla sin pararla y detenerla
 - [x] Ver lo que suena, con el código iluminado, como en Ñ en vivo
-- [ ] Usar los mismos bloques guardados que en Ñ Studio
+- [x] Usar los mismos bloques guardados que en Ñ Studio
 
 **Hecho cuando** alguien que no programa puede montar una canción con bloques, y quien programa puede abrir esa misma canción y seguirla en código.
 

@@ -140,8 +140,14 @@ fieldset button { margin-left: auto; }
 .detalle p, .nota-ayuda p { margin: 0 0 .25rem; }
 .detalle code, .nota-ayuda code { font: .85rem/1.4 var(--mono); color: #444; overflow-wrap: anywhere; }
 
+/* Con poco ancho, todo seguido y con una sola barra de desplazamiento. */
 @media (max-width: 800px) {
-  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: auto; }
+  header { flex-wrap: wrap; gap: .5rem; }
+  header h1 { white-space: nowrap; }
+  main { display: block; overflow: auto; }
   aside { border-right: 0; border-bottom: 1px solid var(--raya); max-height: 14rem; }
+  .mesa { overflow: visible; }
+  .tiempo { position: static; max-height: none; }
+  .editor { max-height: 70vh; }
   .rótulos { width: 9rem; }
 }

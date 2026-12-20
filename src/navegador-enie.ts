@@ -52,6 +52,18 @@ export interface PlataformaEnie {
   /** Guarda una grabación; devuelve si lo ha hecho. */
   guardarAudio(audio: Blob, nombre: string): Promise<boolean>;
 }
+/** La carpeta de Ñ Studio, que en la app pone escritorio/puente.ts. En un navegador no hay. */
+export interface CarpetaDeMusica {
+  carpeta: string;
+  leer(estante: string): Promise<{ nombre: string; codigo: string }[]>;
+  guardar(estante: string, nombre: string, codigo: string): void;
+  renombrar(estante: string, nombre: string, nuevo: string): void;
+  borrar(estante: string, nombre: string): void;
+  abrir(): void;
+  alCambiar(f: () => void): void;
+  alFallar(f: (mensaje: string) => void): void;
+}
+const carpetaDeMusica = () => (globalThis as { EnieEstudio?: CarpetaDeMusica }).EnieEstudio;
 const EN_PAGINA: PlataformaEnie = {
   entrada: () => ENTRADA, bibliotecas: () => ({}), leer: () => undefined, resolver: (_, r) => r,
   ausentes: { "ñ/archivos": EN_ESCRITORIO, "ñ/datos": EN_ESCRITORIO, "ñ/osc": EN_ESCRITORIO },
@@ -276,6 +288,17 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
         fila_de_ritmo: (muestra: string, pasos: string) => ({ muestra, pasos }),
         nota_puesta: (tono: number, pulso: number, dura: number) => ({ tono, pulso, dura }),
         llamar_funcion: (codigo: string, nombre: string, nuevo: string) => llamarFuncion(codigo, nombre, nuevo) ?? null,
+        carpeta_de_musica: () => carpetaDeMusica()?.carpeta ?? null,
+        leer_musica: async (estante: string) => (await carpetaDeMusica()?.leer(estante)) ?? [],
+        guardar_musica: (estante: string, nombre: string, codigo: string) => { carpetaDeMusica()?.guardar(estante, nombre, codigo); return null; },
+        renombrar_musica: (estante: string, nombre: string, nuevo: string) => { carpetaDeMusica()?.renombrar(estante, nombre, nuevo); return null; },
+        borrar_musica: (estante: string, nombre: string) => { carpetaDeMusica()?.borrar(estante, nombre); return null; },
+        abrir_carpeta_de_musica: () => { carpetaDeMusica()?.abrir(); return null; },
+        al_cambiar_musica(falla: unknown, bloque: unknown) {
+          carpetaDeMusica()?.alCambiar(() => piezas.reaccionar!(bloque));
+          carpetaDeMusica()?.alFallar((m) => piezas.reaccionar!(falla, m));
+          return null;
+        },
         nombre_de_nota: nombreDeNota, percusiones, instrumentos,
         ejemplos: () => Object.keys(EJEMPLOS),
         lecciones: () => LECCIONES,

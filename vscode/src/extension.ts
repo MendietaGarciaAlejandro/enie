@@ -8,6 +8,7 @@ import type { Entorno } from "../../src/nucleo/compilador.ts";
 import type { ErrorEnie } from "../../src/nucleo/errores.ts";
 import { formatear } from "../../src/nucleo/formateador.ts";
 import { BIBLIOTECAS } from "../../src/terminal.ts";
+import { guardarBloque, ponerBloque } from "./bloques.ts";
 import { EnVivo } from "./musica.ts";
 
 /** La extensión usa el propio compilador de Ñ: lo que enseña es exactamente lo que dirá al ejecutar. */
@@ -125,6 +126,8 @@ export function activate(contexto: vscode.ExtensionContext): { vivo: EnVivo } {
     vscode.window.onDidChangeActiveTextEditor((e) => { if (e?.document.languageId === "enie") mirarSiSuena(alDia(e.document)); }),
     vscode.commands.registerCommand("enie.tocar", tocar),
     vscode.commands.registerCommand("enie.parar", () => vivo.parar()),
+    vscode.commands.registerCommand("enie.ponerBloque", ponerBloque),
+    vscode.commands.registerCommand("enie.guardarBloque", guardarBloque),
     vscode.workspace.onDidOpenTextDocument(pronto),
     vscode.workspace.onDidChangeTextDocument((e) => { if (e.contentChanges.length) vivo.cambiado(e.document); pronto(e.document); }),
     vscode.workspace.onDidSaveTextDocument(pronto),

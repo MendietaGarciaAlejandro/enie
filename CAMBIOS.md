@@ -4,8 +4,8 @@
 
 - `durante(4) { … }` ejecuta un bloque y lo corta a los 4 pulsos.
 - `mezclar("batería", volumen: 0.5, lado: -0.3)` cambia al momento todo lo que suena en un `en_vivo`.
-- `ñ/estudio`, en pruebas: canciones hechas con bloques, que son funciones puestas en pistas. Con un prototipo de Ñ Studio para moverlos con el ratón y para dibujar ritmos y melodías.
-- La extensión de VS Code toca música: `Ctrl + Intro` para tocar o cambiar lo que suena, y `Ctrl + .` para parar. El código se ilumina al sonar, como en Ñ en vivo.
+- **Ñ Studio, en pruebas:** canciones hechas con bloques que se mueven con el ratón, con ritmos y melodías que se dibujan. Está en la web, y en la app en el menú Ver, donde guarda cada canción y cada bloque en un archivo. Por debajo es la biblioteca `ñ/estudio`.
+- La extensión de VS Code toca música: `Ctrl + Intro` para tocar o cambiar lo que suena, y `Ctrl + .` para parar. El código se ilumina al sonar, como en Ñ en vivo. También guarda y pone los bloques de Ñ Studio.
 
 ## 0.4.2
 

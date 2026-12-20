@@ -32,7 +32,9 @@
       { "command": "enie.ejecutar", "title": "Ejecutar el programa", "category": "Ñ", "icon": "$(play)" },
       { "command": "enie.probar", "title": "Pasar las pruebas", "category": "Ñ", "icon": "$(beaker)" },
       { "command": "enie.tocar", "title": "Tocar, o cambiar lo que suena", "category": "Ñ", "icon": "$(unmute)" },
-      { "command": "enie.parar", "title": "Parar la música", "category": "Ñ", "icon": "$(debug-stop)" }
+      { "command": "enie.parar", "title": "Parar la música", "category": "Ñ", "icon": "$(debug-stop)" },
+      { "command": "enie.ponerBloque", "title": "Poner un bloque guardado…", "category": "Ñ" },
+      { "command": "enie.guardarBloque", "title": "Guardar como bloque", "category": "Ñ" }
     ],
     "keybindings": [
       { "command": "enie.tocar", "key": "ctrl+enter", "mac": "cmd+enter", "when": "editorTextFocus && editorLangId == enie && enie.suena" },
@@ -45,6 +47,10 @@
         { "command": "enie.tocar", "when": "resourceLangId == enie && enie.suena", "group": "navigation@1" },
         { "command": "enie.parar", "when": "resourceLangId == enie && enie.sonando", "group": "navigation@2" }
       ],
+      "editor/context": [
+        { "command": "enie.ponerBloque", "when": "editorLangId == enie && enie.suena", "group": "1_enie@1" },
+        { "command": "enie.guardarBloque", "when": "editorLangId == enie && enie.suena", "group": "1_enie@2" }
+      ],
       "editor/title/run": [
         { "command": "enie.ejecutar", "when": "resourceLangId == enie", "group": "1" },
         { "command": "enie.probar", "when": "resourceLangId == enie", "group": "2" }
@@ -53,8 +59,16 @@
         { "command": "enie.ejecutar", "when": "editorLangId == enie" },
         { "command": "enie.probar", "when": "editorLangId == enie" },
         { "command": "enie.tocar", "when": "editorLangId == enie" },
-        { "command": "enie.parar", "when": "enie.sonando" }
+        { "command": "enie.parar", "when": "enie.sonando" },
+        { "command": "enie.ponerBloque", "when": "editorLangId == enie" },
+        { "command": "enie.guardarBloque", "when": "editorLangId == enie" }
       ]
+    },
+    "configuration": {
+      "title": "Ñ",
+      "properties": {
+        "enie.carpetaDeEstudio": { "type": "string", "default": "", "scope": "machine", "description": "La carpeta de Ñ Studio, de donde salen los bloques guardados. Vacío, es «Ñ Studio» en tu carpeta personal, la misma que usa la app." }
+      }
     },
     "configurationDefaults": {
       "[enie]": {

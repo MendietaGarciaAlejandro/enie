@@ -1191,6 +1191,9 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `fila_de_ritmo(muestra, pasos)`, `nota_puesta(tono, pulso, dura)` | Para añadirlas a un `BloqueVisual` |
 | `llamar_función(código, nombre, nuevo)` | El programa con otro nombre para esa función, o `nulo` si no vale o ya se usa |
 | `nombre_de_nota(tono)`, `percusiones()`, `instrumentos()` | `"Do4"` para 60, y lo que trae Ñ para tocar |
+| `carpeta_de_música()`, `abrir_carpeta_de_música()` | Dónde guarda Ñ Studio sus archivos en la app, o `nulo` en un navegador; y enseñarla |
+| `leer_música(estante)`, `guardar_música(estante, nombre, código)`, `renombrar_música(estante, nombre, nuevo)`, `borrar_música(estante, nombre)` | Lo que hay en ella, como lista de `MúsicaGuardada`. El estante es `"canciones"` o `"bloques"` |
+| `al_cambiar_música(falla) { … }` | Cuando otro programa cambia algo en esa carpeta. `falla` recibe un texto si algo no se puede guardar |
 | `ejemplos()`, `ejemplo(nombre)` | Los programas de ejemplo |
 | `enlace_de(código, página = "")` | Un enlace que lleva el programa dentro, sin pasar por ningún servidor. `página` dice dónde está el editor, contando desde esta |
 | `programa_de_enlace(ruta)` | El programa que lleva, dada su `ruta()`, o `nulo` |
@@ -1204,7 +1207,7 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `sonados()`, `onda(puntos = 256)` | Lo que ha sonado hace poco, como lista de `Sonado`, y la onda de los altavoces |
 | `segundo()`, `pulso_en(segundo)`, `segundo_de(pulso)` | El reloj de lo que se oye |
 
-Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`. Una `PistaPuesta`, `nombre`, `bloques`, `volumen`, `lado`, `eco`, `reverberación` y `callada`; un `BloquePuesto`, `nombre`, `compás` y `dura`; una `FunciónEscrita`, `nombre` y `código`. Un `BloqueVisual`, `clase`, `filas`, `paso`, `notas`, `dura`, `sinte` y `volumen`; una `FilaDeRitmo`, `muestra` y `pasos`; una `NotaPuesta`, `tono`, `pulso` y `dura`. Una `Lección`, `título`, `explicación`, `código`, `reto` y `solución`.
+Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`. Una `PistaPuesta`, `nombre`, `bloques`, `volumen`, `lado`, `eco`, `reverberación` y `callada`; un `BloquePuesto`, `nombre`, `compás` y `dura`; una `FunciónEscrita` y una `MúsicaGuardada`, `nombre` y `código`. Un `BloqueVisual`, `clase`, `filas`, `paso`, `notas`, `dura`, `sinte` y `volumen`; una `FilaDeRitmo`, `muestra` y `pasos`; una `NotaPuesta`, `tono`, `pulso` y `dura`. Una `Lección`, `título`, `explicación`, `código`, `reto` y `solución`.
 
 ### ñ/red
 

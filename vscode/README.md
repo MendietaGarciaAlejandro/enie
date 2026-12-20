@@ -16,6 +16,7 @@ En un programa que usa `ñ/música`:
 - **Ctrl + Intro** lo toca, sin guardarlo. Si ya suena, el cambio entra en el siguiente compás, sin parar.
 - **Ctrl + .** para la música. También se puede con los botones de arriba a la derecha, o en la barra de abajo.
 - **Se ilumina lo que suena** en el propio código.
+- **Los bloques de Ñ Studio:** con el botón derecho se guarda una función como bloque, o se pone uno guardado. Están en la carpeta `Ñ Studio` de tu carpeta personal, la misma que usa la app.
 - Si un bucle falla, se señala su línea y sigue sonando la versión anterior.
 
 En Mac es Cmd en lugar de Ctrl. El sonido sale del panel «Ñ en vivo», que se abre solo. La primera vez que tocas en cada ventana hay que pulsar un botón en él, porque VS Code no deja sonar a una extensión sin permiso.

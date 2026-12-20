@@ -13,7 +13,7 @@
   "scripts": {
     "enie": "node src/cli.ts",
     "web": "node src/cli.ts web interfaz/principal.enie --puerto=4321",
-    "web:construir": "node src/cli.ts web portada/portada.enie sitio && node src/cli.ts web interfaz/principal.enie sitio/editor",
+    "web:construir": "node src/cli.ts web portada/portada.enie sitio && node src/cli.ts web interfaz/principal.enie sitio/editor && node src/cli.ts web estudio/estudio.enie sitio/estudio",
     "tipos": "tsc",
     "pruebas": "node --test \"pruebas/*.test.ts\"",
     "escritorio": "node escritorio/construir.ts && electron .",

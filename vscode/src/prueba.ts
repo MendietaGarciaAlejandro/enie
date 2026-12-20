@@ -160,9 +160,29 @@ async function musica() {
   });
 }
 
+async function bloques() {
+  await paso("guarda un bloque y lo pone en otro programa", async () => {
+    const estudio = join(carpeta, "estudio"), guardado = join(estudio, "bloques", "mi_ritmo.enie");
+    await vscode.workspace.getConfiguration("enie").update("carpetaDeEstudio", estudio, vscode.ConfigurationTarget.Global);
+    const a = await abrir("uno.enie", 'usar "ñ/estudio"\r\n\r\n// Con su comentario.\r\nfunción mi_ritmo() {\r\n    rejilla({ bombo: "x..." })\r\n}\r\n'), p = en(a, "rejilla");
+    vscode.window.activeTextEditor!.selection = new vscode.Selection(p, p);
+    await vscode.commands.executeCommand("enie.guardarBloque");
+    assert.equal(readFileSync(guardado, "utf8"), '// Con su comentario.\nfunción mi_ritmo() {\n    rejilla({ bombo: "x..." })\n}');
+    const b = await abrir("dos.enie", 'usar "ñ/música"\r\nmostrar("hola")\r\n');
+    const puesto = vscode.commands.executeCommand("enie.ponerBloque");
+    // La lista tarda un momento en salir: se acepta hasta que se cierra.
+    const reloj = setInterval(() => void vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem"), 200);
+    try { await hasta(() => b.getText().includes("mi_ritmo"), "que lo ponga"); await puesto; } finally { clearInterval(reloj); }
+    assert.equal(b.getText(), 'usar "ñ/estudio"\r\nusar "ñ/música"\r\nmostrar("hola")\r\n\r\n// Con su comentario.\r\nfunción mi_ritmo() {\r\n    rejilla({ bombo: "x..." })\r\n}\r\n\r\n');
+    assert.equal(b.getText(vscode.window.activeTextEditor!.selection), "mi_ritmo");
+    await b.save();
+  });
+}
+
 export async function run(): Promise<void> {
   anotar("VS Code " + vscode.version);
   await todo();
   await musica();
+  await bloques();
   anotar("Todo bien");
 }

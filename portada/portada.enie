@@ -71,6 +71,7 @@ página("Ñ, un lenguaje de programación en español") {
         elemento("nav") {
             enlace("Editor", "editor/")
             enlace("Aprender", "editor/#aprender")
+            enlace("Ñ Studio", "estudio/")
             enlace("Descargar", "#descargar")
             enlace("Código", CÓDIGO)
         }
@@ -89,6 +90,10 @@ página("Ñ, un lenguaje de programación en español") {
 
         título("Se comparte con un enlace", 2)
         párrafo("En el editor hay un botón que mete el programa entero dentro de un enlace. Se lo mandas a alguien, lo abre y lo toca. No se sube a ningún sitio.")
+
+        título("Canciones sin escribir código", 2)
+        párrafo("En Ñ Studio los ritmos se marcan en una rejilla, las melodías se dibujan sobre un teclado, y los bloques se colocan con el ratón en una línea de tiempo. Debajo está el programa, que cambia contigo. Todavía está en pruebas, y se usa mejor en un ordenador que en el móvil.")
+        elemento("p") { enlace("Probar Ñ Studio", "estudio/").clase("boton") }
 
         título("No es solo para música", 2)
         párrafo("La música es una biblioteca más. Con el mismo lenguaje se hacen páginas, servidores con base de datos y programas para la terminal. Esta portada está escrita en Ñ, y el editor también. Una página con un botón que cuenta es esto:")

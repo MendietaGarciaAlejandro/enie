@@ -87,6 +87,25 @@ función nombre_de_nota(tono: Número): Texto
 función percusiones(): Lista<Texto>
 /* Los sintetizadores que trae Ñ */
 función instrumentos(): Lista<Texto>
+/* Una canción o un bloque de la carpeta de Ñ Studio */
+estructura MúsicaGuardada {
+  nombre: Texto
+  código: Texto
+}
+/* Dónde guarda Ñ Studio sus archivos en la app. En un navegador no hay carpeta, y es nulo. */
+función carpeta_de_música(): Texto?
+/* Lo que hay en un estante de esa carpeta: "canciones" o "bloques". Sin carpeta, nada. */
+suspende función leer_música(estante: Texto): Lista<MúsicaGuardada>
+/* Guarda algo en un estante de la carpeta de Ñ Studio */
+función guardar_música(estante: Texto, nombre: Texto, código: Texto)
+/* Cambia el nombre de algo que hay en la carpeta de Ñ Studio */
+función renombrar_música(estante: Texto, nombre: Texto, nuevo: Texto)
+/* Borra algo de la carpeta de Ñ Studio. No va a la papelera. */
+función borrar_música(estante: Texto, nombre: Texto)
+/* Enseña la carpeta de Ñ Studio en el equipo */
+función abrir_carpeta_de_música()
+/* Ejecuta el bloque cuando otro programa cambia algo en la carpeta, y «falla» si no se puede guardar. */
+función al_cambiar_música(falla: (Texto) => Nada, bloque: () => Nada)
 /* Una función de un programa, con su código. */
 estructura FunciónEscrita {
   nombre: Texto

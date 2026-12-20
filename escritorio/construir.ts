@@ -7,7 +7,8 @@ import { FIRMAS_ENIE } from "../src/biblioteca/enie.ts";
 import { crearWeb } from "../src/biblioteca/web.ts";
 import { compilar } from "../src/nucleo/compilador.ts";
 import { dibujarError, ErroresCompilacion } from "../src/nucleo/errores.ts";
-import { comoCodigo } from "../src/sitio.ts";
+import type { Programa } from "../src/nucleo/compilador.ts";
+import { comoCodigo, crearSitio } from "../src/sitio.ts";
 import { FIRMAS_ESCRITORIO } from "./firmas.ts";
 
 const raiz = fileURLToPath(new URL("..", import.meta.url)), salida = `${raiz}construido/`;
@@ -32,14 +33,14 @@ writeFileSync(`${salida}index.html`, `<!doctype html>
 </html>
 `);
 
-/** La interfaz, escrita en Ñ, como código de JavaScript. */
-function interfaz(): string {
-  const entrada = resolve(raiz, "interfaz/escritorio.enie"), leer = (id: string) => (existsSync(id) ? readFileSync(id, "utf8") : undefined);
+/** Las dos pantallas, la del editor y la de Ñ Studio, están escritas en Ñ. */
+function compilada(programa: string): Programa {
+  const entrada = resolve(raiz, programa), leer = (id: string) => (existsSync(id) ? readFileSync(id, "utf8") : undefined);
   try {
-    return comoCodigo(compilar(entrada, {
+    return compilar(entrada, {
       leer, resolver: (desde, r) => resolve(dirname(desde), r.endsWith(".enie") ? r : `${r}.enie`),
       firmas: { "ñ/web": crearWeb({ fallar() {} }).firmas, "ñ/enie": FIRMAS_ENIE, "ñ/escritorio": FIRMAS_ESCRITORIO, "ñ/matematicas": matematicas.firmas, "ñ/tiempo": tiempo.firmas },
-    }));
+    });
   } catch (e) {
     if (!(e instanceof ErroresCompilacion)) throw e;
     for (const x of e.errores) console.error(dibujarError(x, leer(x.modulo)));
@@ -50,9 +51,12 @@ function interfaz(): string {
 const comun = { bundle: true, minify: true, platform: "node", external: ["electron", "pg-native"], charset: "utf8", target: "es2024" } satisfies BuildOptions;
 await Promise.all([
   build({ ...comun, entryPoints: [`${raiz}escritorio/principal.ts`], outfile: `${salida}principal.cjs`, format: "cjs" }),
+  build({ ...comun, entryPoints: [`${raiz}escritorio/puente.ts`], outfile: `${salida}puente.cjs`, format: "cjs" }),
+  // La misma página que en la web, sin nada que venga de fuera.
+  crearSitio(compilada("estudio/estudio.enie"), `${salida}estudio`, false, true),
   build({ ...comun, entryPoints: [`${raiz}escritorio/red.ts`], outfile: `${salida}red.cjs`, format: "cjs" }),
   build({
     ...comun, outfile: `${salida}pantalla.js`, format: "iife",
-    stdin: { contents: `import { abrirVentana } from "./pantalla.ts";\nabrirVentana(${interfaz()});`, resolveDir: `${raiz}escritorio`, loader: "js" },
+    stdin: { contents: `import { abrirVentana } from "./pantalla.ts";\nabrirVentana(${comoCodigo(compilada("interfaz/escritorio.enie"))});`, resolveDir: `${raiz}escritorio`, loader: "js" },
   }),
 ]);

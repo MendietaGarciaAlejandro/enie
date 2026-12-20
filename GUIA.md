@@ -46,7 +46,7 @@ node src/cli.ts web ejemplos/tareas.enie      ver una página hecha en Ñ; con u
 npm run escritorio                            app de escritorio
 npm run escritorio:instalador                 la app para este sistema, en instaladores/
 npm run vscode                                extensión de VS Code, en instaladores/
-npm run web:construir                         la web, con la portada y el editor, en sitio/
+npm run web:construir                         la web, con la portada, el editor y Ñ Studio, en sitio/
 npm run pruebas                               lenguaje, música y ejemplos
 npm run pruebas:escritorio                    maneja la app y páginas de verdad, y mide cada sonido: abre ventanas unos segundos
 npm run pruebas:vscode                        prueba la extensión en el VS Code instalado
@@ -70,6 +70,15 @@ En Mac se crea un `.dmg` y en Linux un `.AppImage`. Cada formato se crea en su p
 
 Un programa de Ñ tiene en la app los mismos permisos que tú: no ejecutes los de alguien en quien no confíes.
 
+## Ñ Studio
+
+Está en pruebas, y puede cambiar. Sirve para montar canciones con bloques: los ritmos se marcan en una rejilla, las melodías se dibujan sobre un teclado, y todo se coloca en una línea de tiempo. Debajo está el programa, que cambia a la vez.
+
+- **En la app:** menú Ver → Ñ Studio. Cada canción y cada bloque es un archivo `.enie` de la carpeta `Ñ Studio`, que está en tu carpeta personal; en la versión portable, en `datos`. Se puede tener la misma canción abierta en otro editor: al guardarla allí, cambia aquí.
+- **En la web:** <https://mendietagarciaalejandro.github.io/enie/estudio/>. Las canciones se quedan en el navegador. Si borras sus datos se pierden, así que descarga las que te importen.
+
+Una canción de Ñ Studio no puede usar archivos, bases de datos ni nada del equipo, tampoco en la app.
+
 ## VS Code
 
 ```
@@ -80,6 +89,8 @@ code --install-extension instaladores/enie-vscode.vsix
 Da colores, errores mientras escribes, sugerencias, ayuda al pasar el ratón, ir a la definición, formato y botones para ejecutar y pasar las pruebas. Usa el mismo compilador que la orden `enie`, así que dice siempre lo mismo.
 
 También toca música: `Ctrl + Intro` toca el programa, o cambia lo que suena sin pararlo, y `Ctrl + .` lo para. Mientras, se ilumina en el código lo que se oye. La primera vez en cada ventana hay que pulsar un botón en el panel «Ñ en vivo», porque VS Code no deja sonar a una extensión sin permiso.
+
+Los bloques son los mismos que en la app de Ñ Studio. Con el botón derecho, «Guardar como bloque» guarda la función donde está el cursor, y «Poner un bloque guardado…» la añade a otro programa.
 
 ## El lenguaje
 
@@ -711,7 +722,7 @@ vscode           la extensión de VS Code; lo que sabe del código está en src/
 rendimiento      los mismos programas en Ñ y en JavaScript, para comparar: node rendimiento/medir.ts
 web              el sonido (audio.ts), el campo donde se escribe (campo.ts) y los ejemplos
 portada          la portada de la web, escrita en Ñ
-estudio          un prototipo de Ñ Studio: node src/cli.ts web estudio/estudio.enie
+estudio          Ñ Studio, en pruebas: node src/cli.ts web estudio/estudio.enie
 interfaz         la interfaz, escrita en Ñ: editor.enie (la ventana), escritorio.enie (la app) y principal.enie (la web)
 escritorio       lo que la app necesita del sistema: principal.ts (ventana, menús y diálogos) y biblioteca.ts (archivos)
 ```
