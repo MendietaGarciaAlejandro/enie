@@ -142,6 +142,23 @@ De los dos proyectos se toman ideas, no código.
 
 **Hecho cuando** hay gente que usa Ñ sin conocer a su autor.
 
+## Fase 5: Ñ Studio, la 2.0
+
+Hacer música con Ñ de forma más intuitiva y visual, no solo escribiendo código, y con la calidad de una herramienta profesional. Serán dos programas: Ñ Studio, que crece a partir de Ñ en vivo, y la extensión de VS Code.
+
+### Ñ Studio
+- [ ] Guardar bloques de código musical, con su nombre, en una biblioteca propia
+- [ ] Reutilizarlos de forma visual: verlos, escucharlos y colocarlos en una línea de tiempo, al estilo de Suno Studio
+- [ ] Pistas con su volumen, su lado y sus efectos, que se cambian con mandos y no solo con código
+- [ ] Que lo visual y el código sean lo mismo: lo que se mueve en pantalla cambia el programa, y al revés
+
+### Extensión de VS Code
+- [ ] Programar música en el IDE: ejecutar, cambiarla sin pararla y detenerla
+- [ ] Ver lo que suena, con el código iluminado, como en Ñ en vivo
+- [ ] Usar los mismos bloques guardados que en Ñ Studio
+
+**Hecho cuando** alguien que no programa puede montar una canción con bloques, y quien programa puede abrir esa misma canción y seguirla en código.
+
 ## Más adelante, si hace falta
 
 - Sintetizadores propios en WebAssembly, si Web Audio se queda corto
