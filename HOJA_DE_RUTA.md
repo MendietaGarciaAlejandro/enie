@@ -132,6 +132,7 @@ De los dos proyectos se toman ideas, no código.
 ### Comunidad
 - [x] Autocompletado y ayuda dentro del editor
 - [x] Un tutorial musical que enseñe Ñ desde cero, dentro del editor
+- [ ] Un README que dé ganas de probarlo: con capturas, qué es Ñ, la app de música, el móvil y las apps, contado con naturalidad, como lo contaría una persona
 - [ ] Web del lenguaje, con el editor para probarlo sin instalar nada
 - [ ] Forma de compartir canciones y bibliotecas
 - [ ] Pedir que GitHub reconozca Ñ; exige que lo usen cientos de repositorios de personas distintas
