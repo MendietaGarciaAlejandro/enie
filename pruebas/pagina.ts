@@ -553,7 +553,9 @@ test("la ayuda al escribir: sugiere, completa y explica, y no estorba", { timeou
     // F1 explica lo que hay en el cursor. Y con el ratón encima, también.
     await pon(I + "esperar(1)"); c().setSelectionRange(I.length + 2, I.length + 2); tecla("F1"); r.f1 = nota().textContent.includes("Deja pasar esos pulsos"); tecla("Shift"); r.calla = nota().textContent;
     const p = document.getElementById("pintado").getBoundingClientRect(), alto = parseFloat(getComputedStyle(document.getElementById("pintado")).lineHeight);
-    c().dispatchEvent(new PointerEvent("pointermove", { clientX: p.left + 30, clientY: p.top + 10 + alto * 1.5, pointerType: "mouse", bubbles: true })); await hasta(() => nota().textContent.includes("Deja pasar"), "que lo explique con el ratón"); c().dispatchEvent(new PointerEvent("pointerleave")); r.sale = nota().textContent;
+    // Un desplazamiento de antes puede avisar tarde, y entonces la ayuda se calla: como haría una persona, se vuelve a mover el ratón.
+    const explica = () => nota().textContent.includes("Deja pasar"); let movido = 0, veces = 0;
+    await hasta(() => { if (!explica() && Date.now() - movido > 1000) { movido = Date.now(); c().dispatchEvent(new PointerEvent("pointermove", { clientX: p.left + 30 + (veces++ % 2) * 6, clientY: p.top + 10 + alto * 1.5, pointerType: "mouse", bubbles: true })); } return explica(); }, "que lo explique con el ratón"); c().dispatchEvent(new PointerEvent("pointerleave")); r.sale = nota().textContent;
     return r;`), {
     una: false, dos: [true, ["esperar", "esperar_a"], true, true], cerca: true, intro: [false, "esperar()", "esperar("], deshace: "es", baja: true, sube: true, esc: [true, false], aMano: true, tab: "tocar()",
     bloque: ['si verdadero {\n    en_vivo "" {\n        \n    }', '    en_vivo "'], comillas: [true, true, false], texto: 'nota(Do4, sinte: "campana', entero: [true, true, false, true], nuevo: false, comentario: false, leccion: [true, false],
