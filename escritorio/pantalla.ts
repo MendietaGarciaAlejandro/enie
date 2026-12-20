@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { ipcRenderer } from "electron";
 import { crearOsc } from "../src/biblioteca/osc.ts";
 import { archivos, datos } from "../src/biblioteca/servidor.ts";
@@ -9,6 +9,7 @@ import type { Udp } from "../src/biblioteca/udp.ts";
 import type { CuerpoModulo } from "../src/ejecucion/ejecutor.ts";
 import { crearEnie } from "../src/navegador-enie.ts";
 import { iniciarWeb } from "../src/navegador.ts";
+import { darPorBueno, vieneDeFuera } from "./procedencia.ts";
 import { abierto, crearEscritorio, grabarPendiente, leerPrograma, type Inicio, type MenuPropio } from "./biblioteca.ts";
 import type { Aviso, Orden } from "./red.ts";
 
@@ -58,7 +59,15 @@ export async function abrirVentana(modulos: [string, CuerpoModulo][]): Promise<v
     },
     cargarJs: async (n) => createRequire(join(abierto.carpeta(), "x.js"))(n),
     // Las rutas de un programa se cuentan desde su carpeta.
-    antesDeEjecutar() { grabarPendiente(); process.chdir(abierto.carpeta()); },
+    async antesDeEjecutar() {
+      if (abierto.ruta && vieneDeFuera(abierto.ruta)) {
+        if (!(await ipcRenderer.invoke("preguntar-confiar", basename(abierto.ruta)))) return false;
+        darPorBueno(abierto.ruta);
+      }
+      grabarPendiente();
+      process.chdir(abierto.carpeta());
+      return true;
+    },
     async guardarAudio(audio, nombre) {
       const r: string | undefined = await ipcRenderer.invoke("elegir-guardar-audio", join(abierto.carpeta(), nombre));
       if (!r) return false;

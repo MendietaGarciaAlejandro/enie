@@ -102,6 +102,14 @@ ipcMain.handle("preguntar-guardar", async (_, nombre: string) => {
   return ["guardar", "descartar", "cancelar"][response];
 });
 
+ipcMain.handle("preguntar-confiar", async (_, nombre: string) => {
+  const { response } = await dialog.showMessageBox(ventana!, {
+    type: "warning", message: `«${nombre}» ha llegado de internet`, detail: "Un programa de Ñ puede leer, cambiar y borrar tus archivos. Ejecútalo solo si te fías de quien lo ha hecho.",
+    buttons: ["No ejecutarlo", "Ejecutarlo"], defaultId: 0, cancelId: 0, noLink: true,
+  });
+  return response === 1;
+});
+
 const orden = (label: string, accelerator: string, que: string, registerAccelerator = true): MenuItemConstructorOptions =>
   ({ label, accelerator, registerAccelerator, click: () => ordenar(que) });
 const separador: MenuItemConstructorOptions = { type: "separator" };

@@ -357,6 +357,35 @@ paso("da formato al código y se puede deshacer", async () => {
   await hasta(async () => (await app.texto()) === "si verdadero{\nmostrar( 1 )\n}", "que lo deshaga");
 });
 
+paso("antes de ejecutar un programa que ha llegado de internet, pregunta", async () => {
+  // Windows lo apunta en un archivo escondido dentro del propio archivo. Mac hace algo parecido, y en Linux no hay nada.
+  if (process.platform !== "win32") return;
+  const ajeno = archivo("ajeno.enie", `usar "ñ/archivos"\nescribir("ejecutado.txt", "sí")\nmostrar("hecho")\n`), marca = `${ajeno}:Zone.Identifier`;
+  writeFileSync(marca, "[ZoneTransfer]\r\nZoneId=3\r\n");
+  await app.responder("showOpenDialog", { filePaths: [ajeno] });
+  await app.responder("showMessageBox", { response: 1 });
+  await app.menu("Abrir…");
+  await hasta(async () => (await app.texto()).includes("ejecutado"), "que lo abra");
+  await app.responder("showMessageBox", { response: 0 });
+  await app.ejecutar();
+  await app.preguntado();
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(!existsSync(join(carpeta, "ejecutado.txt")) && existsSync(marca));
+  await app.responder("showMessageBox", { response: 1 });
+  await app.ejecutar();
+  await hasta(async () => (await app.salida()).includes("hecho"), "que lo ejecute");
+  // Ya se ha decidido: no vuelve a preguntar.
+  assert.ok(existsSync(join(carpeta, "ejecutado.txt")) && !existsSync(marca));
+  await app.responder("showMessageBox", { response: 0 });
+  await app.ejecutar();
+  await hasta(async () => (await app.salida()).includes("hecho"), "que lo ejecute otra vez");
+  assert.equal(await app.principal.ev("process.preguntas"), 0);
+  await app.responder("showOpenDialog", { filePaths: [cancion] });
+  await app.responder("showMessageBox", { response: 1 });
+  await app.menu("Abrir…");
+  await hasta(async () => (await app.titulo()).startsWith("canción.enie"), "que vuelva a la canción");
+});
+
 paso("si no puede grabar la sesión en ese momento, lo vuelve a intentar", async () => {
   // En Windows basta con que un antivirus tenga abierto el archivo. Una carpeta en su sitio lo impide en todos los sistemas.
   const sesion = join(perfil, "sesion.json");

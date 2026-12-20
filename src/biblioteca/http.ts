@@ -17,8 +17,8 @@ export interface EntornoServidor {
   pagina?(programa: string, app: string): Promise<{ html: string; js: string }>;
   /** En un programa compilado, las páginas que ya van hechas dentro, por su ruta y su programa. */
   paginas?: Record<string, { html: string; js: string }>;
-  /** Dentro de una app, el servidor es solo para su ventana: usa este puerto, y le dice cuál ha sido. */
-  app?: { puerto: number; abierto(puerto: number): void };
+  /** Dentro de una app, el servidor es solo para su ventana: usa este puerto, y le dice cuál ha sido. La clave solo la sabe ella. */
+  app?: { puerto: number; clave: string; abierto(puerto: number): void };
 }
 
 const MAX_CUERPO = 5 * 1024 * 1024;
@@ -155,6 +155,8 @@ suspende función escuchar(puerto: Número = 8080, red: Lógico = falso)
         const host = pet.headers.host ?? "";
         // Otra página abierta en el mismo navegador no puede usar este servidor en nombre de quien la visita.
         if (!red && !LOCAL.test(host)) return rechazo(403, "Este servidor solo atiende a su propio equipo");
+        // Al equipo llegan también otros programas, y otras personas que tengan cuenta en él.
+        if (!red && entorno().app && pet.headers["x-enie-app"] !== entorno().app!.clave) return rechazo(403, "Este servidor solo atiende a su app");
         const { origin } = pet.headers;
         if (origin && !/^(GET|HEAD|OPTIONS)$/.test(pet.method!) && URL.parse(origin)?.host !== host) return rechazo(403, "La petición viene de otra página");
         const url = URL.parse(pet.url!, "http://local");

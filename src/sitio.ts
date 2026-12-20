@@ -64,13 +64,16 @@ async function empaquetar(p: Programa, desarrollo: boolean, recargar = desarroll
 }
 
 /** Crea una carpeta que funciona en cualquier alojamiento de páginas. */
-export async function crearSitio(p: Programa, carpeta: string, enApp = false): Promise<void> {
+/** Una app solo ejecuta lo que lleva dentro. El editor y algunas librerías sí necesitan crear código sobre la marcha. */
+const soloLoSuyo = (p: Programa) => `<meta http-equiv="Content-Security-Policy" content="script-src 'self' blob:${p.bibliotecas.includes("ñ/enie") || p.externos.some((x) => x !== "js") ? " 'unsafe-eval'" : ""}; object-src 'none'; base-uri 'none'">`;
+export async function crearSitio(p: Programa, carpeta: string, enApp = false, cerrada = enApp): Promise<void> {
   const app = await empaquetar(p, false, false, enApp);
   mkdirSync(carpeta, { recursive: true });
   const publico = join(dirname(p.entrada), PUBLICO);
   if (existsSync(publico)) cpSync(publico, carpeta, { recursive: true, filter: (r) => r !== join(publico, CABECERA) });
   const suya = join(publico, CABECERA);
-  writeFileSync(join(carpeta, "index.html"), pagina("app.js", existsSync(suya) ? readFileSync(suya, "utf8") : undefined));
+  const cabecera = existsSync(suya) ? readFileSync(suya, "utf8") : "<title>Ñ</title>";
+  writeFileSync(join(carpeta, "index.html"), pagina("app.js", cerrada ? `${soloLoSuyo(p)}\n${cabecera}` : cabecera));
   writeFileSync(join(carpeta, "app.js"), app);
 }
 /** Lo publicado no debe contar en qué carpetas de este equipo estaba el programa. */
@@ -98,7 +101,7 @@ export async function hacerPaginas(p: Programa, leer: (id: string) => string | u
 /** Un programa de Node como código de JavaScript: lo que necesita para funcionar, y él. */
 export function codigoDePrograma(p: Programa, { paginas }: PaginasHechas, enApp = false): string {
   const externos = p.externos.filter((x) => x !== "js"), aqui = fileURLToPath(new URL(".", import.meta.url));
-  const suyo = [...(Object.keys(paginas).length ? [`paginas: ${JSON.stringify(paginas)}`] : []), ...(enApp ? ["carpeta: import.meta.dirname", "app: { puerto: Number(process.env.ENIE_APP_PUERTO), abierto: (puerto) => process.parentPort.postMessage({ puerto }) }"] : [])];
+  const suyo = [...(Object.keys(paginas).length ? [`paginas: ${JSON.stringify(paginas)}`] : []), ...(enApp ? ["carpeta: import.meta.dirname", "app: { puerto: Number(process.env.ENIE_APP_PUERTO), clave: process.env.ENIE_APP_CLAVE, abierto: (puerto) => process.parentPort.postMessage({ puerto }) }"] : [])];
   return `import { iniciar${suyo.length ? ", servidor" : ""} } from ${JSON.stringify(join(aqui, "terminal.ts"))};
 ${externos.map((x, i) => `import * as x${i} from ${JSON.stringify(x.slice(3))};`).join("\n")}
 ${suyo.length ? `Object.assign(servidor, { ${suyo.join(", ")} });` : ""}

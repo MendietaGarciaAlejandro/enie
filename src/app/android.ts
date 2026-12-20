@@ -59,7 +59,7 @@ export async function crearAppAndroid(p: Programa, salida: string, { nombre, ver
   const obra = mkdtempSync(join(tmpdir(), "enie-android-")), en = (...r: string[]) => join(obra, ...r);
   try {
     for (const c of ["res/drawable", "res/mipmap-anydpi-v26", "clases", "dentro/assets"]) mkdirSync(en(c), { recursive: true });
-    await crearSitio(p, en("dentro/assets/sitio"));
+    await crearSitio(p, en("dentro/assets/sitio"), false, true);
     cpSync(iconoDe(p), en("res/drawable/icono.png"));
     writeFileSync(en("res/mipmap-anydpi-v26/icono.xml"), `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
@@ -72,7 +72,7 @@ export async function crearAppAndroid(p: Programa, salida: string, { nombre, ver
   <uses-sdk android:minSdkVersion="${MINIMA}" android:targetSdkVersion="${PENSADA}"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <application${depurar ? ' android:debuggable="true"' : ""} android:label="${enXml(titulo)}" android:icon="@mipmap/icono" android:allowBackup="true" android:enableOnBackInvokedCallback="false" android:theme="@android:style/Theme.Material.NoActionBar">
-    <activity android:name="es.enie.Principal" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+    <activity android:name="es.enie.Principal" android:exported="true" android:launchMode="singleTask" android:taskAffinity="" android:windowSoftInputMode="adjustResize"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|locale">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>

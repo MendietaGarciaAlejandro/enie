@@ -66,6 +66,8 @@ export async function crearApp(p: Programa, paginas: PaginasHechas, salida: stri
     const { version } = requerir("electron/package.json") as { version: string }, destino = process.platform === "win32" ? "nsis" : process.platform === "darwin" ? "dmg" : "AppImage";
     const config = {
       appId: `es.enie.app.${id.replaceAll("-", "")}`, productName: titulo, artifactName: `${id}-\${version}-\${os}-\${arch}.\${ext}`, electronVersion: version, electronDist: dist, electronLanguages: ["es", "en-US", "en"],
+      // Que nadie pueda usar la app para ejecutar otra cosa en su nombre.
+      electronFuses: { runAsNode: false, enableNodeOptionsEnvironmentVariable: false, enableNodeCliInspectArguments: false, onlyLoadAppFromAsar: true },
       directories: { output: hecho, buildResources: carpeta }, files: ["**/*"], icon: "icono.png", npmRebuild: false,
       win: { target: destino === "nsis" ? ["nsis"] : [], executableName: id }, nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, language: "3082" },
       // Mac guarda las letras con tilde en dos partes, y el nombre tiene que estar escrito igual que los archivos.

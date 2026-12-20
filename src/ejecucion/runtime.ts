@@ -95,6 +95,14 @@ function funcion(f: unknown): F {
 }
 export function* llamar(f: unknown, ...args: unknown[]): Gen { return yield* esperar(funcion(f)(...args)); }
 
+/** Por aquí se llega de cualquier valor a las tripas de JavaScript, y de ahí a ejecutar lo que sea. Quien lo necesite tiene `usar "js"`. */
+const VEDADOS = new Set(["constructor", "prototype", "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__"]);
+/** Un dato sí se puede llamar así, como en { constructor: "Obras Peña" }. */
+function vedado(o: any, n: unknown, original: unknown = n): boolean {
+  const cual = [n, original].find((x) => VEDADOS.has(String(x)));
+  return cual !== undefined && !(typeof o === "object" && o !== null && Object.hasOwn(o, cual as string));
+}
+
 /** Anota de qué parte del código sale la llamada que viene justo después. */
 function en<T>(desde: number, hasta: number, valor: T): T { origen.tramo = [desde, hasta]; return valor; }
 
@@ -383,6 +391,7 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
   }
   const miembro = (o: any, n: string, original: string) => {
     if (o == null) return fallo(`Se intentó leer «${original}» de un valor nulo`);
+    if (vedado(o, n, original)) return fallo(`«${original}» no se puede leer así`);
     return (n in Object(o) ? o[n] : o[original]) ?? null;
   };
 
@@ -442,6 +451,7 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
       if (o == null) return fallo("Se intentó usar [ ] con un valor nulo");
       if (Array.isArray(o) || typeof o === "string") return o[hay(o, i)];
       if (esMapa(o)) return Object.hasOwn(o, i) ? o[i] ?? null : fallo(`No existe la clave ${aTexto(i, true)}`);
+      if (vedado(o, i)) return fallo(`«${i}» no se puede leer así`);
       return o[i] ?? null;
     },
     /** Como `indice`, cuando se sabe que es una lista, una tupla o un texto. En un sitio que no existe no hay nada, y entonces se mira por qué. */
@@ -453,10 +463,12 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
     poner(o: any, i: any, v: unknown): void {
       if (o == null) fallo("Se intentó usar [ ] con un valor nulo");
       if (Array.isArray(o)) hay(o, i);
+      else if (Object.getPrototypeOf(Object(o)) !== null && vedado(o, i)) fallo(`«${i}» no se puede cambiar así`);
       o[i] = v;
     },
     ponerMiembro(o: any, n: string, original: string, v: unknown): void {
       if (o == null) fallo(`Se intentó cambiar «${original}» de un valor nulo`);
+      if (Object.getPrototypeOf(Object(o)) !== null && vedado(o, n, original)) fallo(`«${original}» no se puede cambiar así`);
       o[n in Object(o) ? n : original] = haciaJs(v);
     },
     *llamarMetodo(o: any, n: string, original: string, ...args: unknown[]): Gen {

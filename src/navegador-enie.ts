@@ -45,7 +45,8 @@ export interface PlataformaEnie {
   leer(id: string): string | undefined;
   resolver(desde: string, ruta: string): string;
   cargarJs(nombre: string): Promise<unknown>;
-  antesDeEjecutar?(): void;
+  /** Si da falso, no se ejecuta. */
+  antesDeEjecutar?(): Promise<boolean>;
   /** Guarda una grabación; devuelve si lo ha hecho. */
   guardarAudio(audio: Blob, nombre: string): Promise<boolean>;
 }
@@ -189,7 +190,7 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
           }
           if (p.bibliotecas.includes("ñ/motor_midi")) await puerto.preparar().catch((e: Error) => { throw new ErrorEjecucion(`No se puede usar MIDI: ${e.message}`); });
 
-          plataforma.antesDeEjecutar?.();
+          if ((await plataforma.antesDeEjecutar?.()) === false) return null;
 
           programa = p;
           const suyas: Prueba[] = pruebas = [], mostrar = (s: string) => decir(alMostrar, s || " ");

@@ -96,6 +96,15 @@ leer_todas()
   assert.deepEqual(await a.ev(`await hasta(() => $$(".nota").length, "que siga la nota"); return $$(".nota").map((x) => x.textContent);`), ["Piñas y <b>uvas</b>"]);
   await a.cerrar();
 
+  // Nadie puede usarla como si fuera Node para ejecutar otra cosa en su nombre.
+  const otro = join(dir, "otro.js"), marca = join(dir, "colado.txt");
+  writeFileSync(otro, `require("fs").writeFileSync(${JSON.stringify(marca)}, "sí"); process.exit(0);`);
+  const p = spawn(exe, [otro, `--user-data-dir=${join(dir, "datos-otro")}`, "--sin-foco", ...(process.platform === "linux" && process.env.CI ? ["--no-sandbox"] : [])], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", NODE_OPTIONS: `--require ${JSON.stringify(otro)}` }, stdio: "ignore" });
+  procesos.push(p);
+  await Promise.race([new Promise((r) => p.on("exit", r)), new Promise((r) => setTimeout(r, 3000))]);
+  p.kill("SIGKILL");
+  assert.ok(!existsSync(marca), "la app ha ejecutado un programa ajeno");
+
   // Se puede volver a crear encima, pero no encima de otra cosa.
   assert.equal((await enie("app", "notas.enie", salida, "--nombre=Cuaderno de Peña"))[0], 0);
   mkdirSync(join(salida, "Ocupada"));
@@ -114,7 +123,8 @@ async function preparada(programa: string, datos: string) {
 
 test("una página que no usa el equipo no puede llegar a él", { timeout: 60_000 }, async () => {
   const a = await preparada(join(raiz, "ejemplos/tareas.enie"), "tareas");
-  assert.deepEqual(await a.ev(`await hasta(() => boton("Añadir"), "que se vea"); escribir("¿Qué hay que hacer?", "Regar"); await ya(); boton("Añadir").click(); await hasta(() => $$(".tarea").length === 1, "la tarea"); return [typeof require, typeof process, $$(".tarea .casilla")[0].innerText.trim()];`), ["undefined", "undefined", "Regar"]);
+  assert.deepEqual(await a.ev(`await hasta(() => boton("Añadir"), "que se vea"); escribir("¿Qué hay que hacer?", "Regar"); await ya(); boton("Añadir").click(); await hasta(() => $$(".tarea").length === 1, "la tarea"); window.robos = 0; const d = document.createElement("div"); document.body.append(d); d.innerHTML = '<img src="no-existe" onerror="robos++">'; const g = document.createElement("script"); g.textContent = "robos++"; document.body.append(g); await new Promise((x) => setTimeout(x, 200)); if (robos) return ["ha ejecutado código ajeno"];
+    return [typeof require, typeof process, $$(".tarea .casilla")[0].innerText.trim()];`), ["undefined", "undefined", "Regar"]);
   await a.cerrar();
 });
 
@@ -123,6 +133,9 @@ test("el programa de gestión, como app: el servidor va dentro y recuerda a quie
   let a = await preparada(join(dir, "gestion/servidor.enie"), "gestion-datos");
   const r = await a.ev(`await hasta(() => boton("Crear la cuenta"), "que pida la cuenta"); escribir("Nombre", "Begoña"); escribir("Contraseña", "pan con tomate"); await ya(); boton("Crear la cuenta").click(); await hasta(() => document.body.innerText.includes("Empieza por"), "que entre"); localStorage.setItem("x", "1"); return [typeof require, location.host];`);
   assert.equal(r[0], "undefined");
+  // El servidor es solo para su ventana: ni otro programa del equipo ni otra persona que lo use pueden pedirle nada.
+  for (const ruta of ["/", "/quien", "/datos", "/app.js"]) assert.equal((await fetch(`http://${r[1]}${ruta}`)).status, 403, ruta);
+  assert.equal((await fetch(`http://${r[1]}/quien`, { headers: { "x-enie-app": "me la invento" } })).status, 403);
   assert.match(r[1], /^localhost:2|^localhost:3/);
   assert.ok(existsSync(join(dir, "gestion-datos", "gestion.db")));
   // Al cerrar la ventana se para también el servidor.

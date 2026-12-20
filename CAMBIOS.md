@@ -1,5 +1,14 @@
 # Cambios
 
+## Sin publicar
+
+**Seguridad**
+- Un programa que no usa `"js"` ya no puede llegar a JavaScript por otro camino. En la web, uno que viniera en un enlace podía hacerlo sin que saltase el aviso.
+- Las apps hechas con un servidor dentro solo atienden a su propia ventana. Antes podía pedirles datos cualquier otro programa del equipo.
+- Las apps solo ejecutan lo que llevan dentro, y nadie puede usarlas para ejecutar otra cosa.
+- En Windows y Mac, Ñ en vivo pregunta antes de ejecutar por primera vez un programa que se ha descargado de internet.
+- `SECURITY.md` dice cómo contar un fallo en privado, y la guía, cómo publicar un programa sin sustos.
+
 ## 0.4.1
 
 Arregla fallos de seguridad y va más rápido.

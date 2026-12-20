@@ -90,7 +90,7 @@ test("la guía nombra todos los sintetizadores, percusiones y efectos", () => {
 });
 test("los enlaces de los textos llegan a algún sitio", () => {
   const anclas = (s: string) => new Set([...s.matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replaceAll(" ", "-")));
-  for (const f of ["README.md", "GUIA.md", "REFERENCIA.md", "HOJA_DE_RUTA.md"]) {
+  for (const f of ["README.md", "GUIA.md", "REFERENCIA.md", "HOJA_DE_RUTA.md", "SECURITY.md"]) {
     const texto = leer(f).replace(/^```[\s\S]*?^```$/gm, "");
     for (const [, a, b] of texto.matchAll(/\]\(([^)\s]+)\)|<img src="([^"]+)"/g)) {
       const enlace = a ?? b;

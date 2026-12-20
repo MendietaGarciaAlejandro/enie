@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { sitioDe, usuarios } from "../src/biblioteca/usuarios.ts";
-import { errores } from "./ayuda.ts";
+import { correr, errores } from "./ayuda.ts";
 
 /** Cada ataque, intentado de verdad contra un servidor de prueba. Si alguno vuelve a funcionar, aquí se ve. */
 
@@ -125,6 +125,25 @@ test("los intentos se cuentan por la red de la que vienen", () => {
   // Y recordarlos no llena la memoria: los más antiguos se olvidan.
   for (let i = 0; i < 30_000; i++) intento(`x${i}`, "127.0.0.1");
   assert.equal(intento("ana", "2001:db8:9:9::1"), true);
+});
+
+test("sin usar «js» no se llega a JavaScript por ningún camino", async () => {
+  const fuga = `("return 'FUGA'")()`;
+  for (const c of [
+    `constante x: Cualquiera = [1]\nmostrar(x.constructor.constructor${fuga})`, `constante x: Cualquiera = "a"\nmostrar(x.constructor.constructor${fuga})`,
+    `constante x: Cualquiera = [1]\nmostrar(x.__proto__.constructor.constructor${fuga})`, `constante x: Cualquiera = 1\nconstante n: Cualquiera = "constructor"\nmostrar(x[n][n]${fuga})`,
+    `constante x: Cualquiera = [1]\nconstante { constructor } = x\nmostrar(constructor.constructor${fuga})`, `constante x: Cualquiera = \{ a: 1 \}\nmostrar(x.constrúctor.constructor${fuga})`.replaceAll("\\", ""),
+    `estructura P { n: Número }\nconstante x: Cualquiera = P(1)\nmostrar(x.constructor("otro"))`, `constante x: Cualquiera = Decimal("1")\nmostrar(x.constructor)`, `constante x: Cualquiera = [1]\nx.__defineGetter__("a", () => 1)`,
+    `constante x: Cualquiera = [1]\nx.__proto__ = [2]`, `constante x: Cualquiera = [1]\nx.__proto__.colado = 1`,
+  ]) {
+    const es = errores(c);
+    if (es.length) continue;
+    const r = (await correr(c)).join();
+    assert.match(r, /^! \d+: .*(no se puede (leer|cambiar) así|No existe la posición)/, c);
+    assert.equal(([] as { colado?: unknown }).colado, undefined);
+  }
+  // Un dato que se llama así es un dato como otro cualquiera.
+  assert.deepEqual(await correr('constante x: Cualquiera = { constructor: "Obras Peña" }\nmostrar(x.constructor)\nx.prototype = 2\nmostrar(x["prototype"])'), ["Obras Peña", "2"]);
 });
 
 test("una consulta solo se puede escribir en el programa, nunca traer de fuera", () => {

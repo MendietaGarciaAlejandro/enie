@@ -672,6 +672,21 @@ Deja un archivo `.apk`, que se copia al móvil y se abre allí; Android pide per
 - Con `--depurar`, la página se puede inspeccionar con el móvil conectado, desde `chrome://inspect` en el Chrome del ordenador. No es para repartirla.
 - Va firmada con la clave de pruebas de Android de tu equipo: vale para instalarla a mano, no para Google Play.
 
+## Publicar un programa sin sustos
+
+Ñ hace por su cuenta bastantes cosas: las consultas viajan separadas de los datos, los textos de una página nunca se leen como HTML, las contraseñas se guardan cifradas y otra web no puede usar tu servidor en nombre de quien la visita. Lo que queda depende de ti:
+
+- **HTTPS.** `escuchar` atiende sin cifrar. Para abrirlo a internet pon delante un servidor que lo haga, como Caddy o nginx, y que mande `X-Forwarded-Proto`: así la cookie de la sesión no viaja nunca sin cifrar. Ese servidor es también quien debe frenar a quien mande muchas peticiones, porque para Ñ todas llegan del mismo equipo.
+- **Cierra por defecto.** En `antes_de_atender`, apunta lo que puede ver cualquiera y rechaza lo demás, como hace el [programa de gestión](ejemplos/gestion/servidor.enie). Al revés, lo que se te olvide queda abierto.
+- **Crea tú la primera cuenta** antes de que la dirección la conozca alguien más: es la que administra.
+- **Que entrar no baste.** Si cada persona solo puede ver lo suyo, compruébalo en cada petición, con `cuentas.quién(p)`. Que la página no enseñe un botón no impide pedirlo.
+- **Las claves, fuera del programa.** La contraseña de la base de datos o de un servicio va en una variable del sistema, no en un archivo que acabe en GitHub: `js.process.env.MI_CLAVE`.
+- **Copias de seguridad.** De un archivo de SQLite, cópialo con el programa parado. Guarda alguna en otro sitio y prueba alguna vez a recuperarla.
+- **Solo los datos que necesites.** Si guardas los de otras personas, la ley te pide cuidarlos y borrarlos si te lo dicen.
+- **Actualiza Ñ** y vuelve a crear el programa cuando salga una versión con arreglos de seguridad. Lo dicen las [notas](CAMBIOS.md).
+
+Si encuentras un fallo en Ñ, en [SECURITY.md](SECURITY.md) pone cómo contarlo.
+
 ## Publicar una versión
 
 GitHub pasa las pruebas en Windows, Mac y Linux con cada cambio que se sube. Para publicar, cambia `version` en `package.json` y en `vscode/package.json`, cuenta lo nuevo en [CAMBIOS.md](CAMBIOS.md), guarda el commit y sube una etiqueta con el mismo número:
