@@ -12,7 +12,7 @@ export const LECCIONES: Leccion[] = [
   {
     titulo: "Tu primer sonido",
     explicacion: [
-      "Esto de la izquierda es un programa: una lista de órdenes que el ordenador sigue de arriba abajo.",
+      "Lo que ves en el editor es un programa: una lista de órdenes que el ordenador sigue de arriba abajo.",
       'La primera línea, `usar "ñ/música"`, trae las órdenes para hacer música. La segunda toca una nota: el Do del centro del piano.',
       "Pulsa el botón redondo de abajo, o Ctrl + Intro, para ejecutarlo.",
     ],

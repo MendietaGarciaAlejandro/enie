@@ -48,7 +48,7 @@ async function buscarJava(): Promise<(n: string) => string> {
 
 const enXml = (s: string) => s.replace(/[\\'"@?]/g, "\\$&").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-export async function crearAppAndroid(p: Programa, salida: string, { nombre, version = "1.0.0" }: Pick<OpcionesApp, "nombre" | "version">): Promise<string> {
+export async function crearAppAndroid(p: Programa, salida: string, { nombre, version = "1.0.0", depurar = false }: Pick<OpcionesApp, "nombre" | "version"> & { depurar?: boolean }): Promise<string> {
   const numeros = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(version)?.slice(1).map(Number);
   if (!numeros) throw new Error("la versión de una app de Android son tres números, como 1.2.0");
   const sdk = buscarSdk();
@@ -71,7 +71,7 @@ export async function crearAppAndroid(p: Programa, salida: string, { nombre, ver
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="${paquete}" android:versionCode="${numeros[0] * 1e6 + numeros[1] * 1e3 + numeros[2] || 1}" android:versionName="${version}">
   <uses-sdk android:minSdkVersion="${MINIMA}" android:targetSdkVersion="${PENSADA}"/>
   <uses-permission android:name="android.permission.INTERNET"/>
-  <application android:label="${enXml(titulo)}" android:icon="@mipmap/icono" android:allowBackup="true" android:enableOnBackInvokedCallback="false" android:theme="@android:style/Theme.Material.NoActionBar">
+  <application${depurar ? ' android:debuggable="true"' : ""} android:label="${enXml(titulo)}" android:icon="@mipmap/icono" android:allowBackup="true" android:enableOnBackInvokedCallback="false" android:theme="@android:style/Theme.Material.NoActionBar">
     <activity android:name="es.enie.Principal" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|locale">
       <intent-filter>

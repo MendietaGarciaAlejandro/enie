@@ -125,9 +125,11 @@ De los dos proyectos se toman ideas, no código.
 
 ### Android
 - [x] Crear apps de Android con las páginas de Ñ, sin más herramientas que las de Android
-- [ ] Probar Ñ en vivo en móviles reales, y publicar su `.apk` con cada versión
+- [x] Probar Ñ en vivo en un móvil real
+- [ ] Publicar su `.apk` con cada versión, firmado con una clave propia
 - [x] Adaptar el editor al teclado táctil, con accesos a `{ }`, `" "` y `( )`
-- [ ] Medir el retraso del sonido en móviles reales
+- [x] Mirar el retraso del sonido: un Xiaomi 23108RN04Y declara unos 250 ms, sin cortes; pidiendo el mínimo, unos 180
+- [ ] Medir ese retraso con un micrófono, y en móviles que Android marque como de baja latencia
 
 ### Comunidad
 - [x] Autocompletado y ayuda dentro del editor

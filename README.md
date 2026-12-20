@@ -667,6 +667,7 @@ Deja un archivo `.apk`, que se copia al móvil y se abre allí; Android pide per
 
 - La página va dentro y funciona sin conexión. Lo que descargue va a la carpeta de descargas del móvil.
 - Solo sirve para páginas (`ñ/web`), y sin `ñ/archivos` ni `ñ/datos`. Un servidor no cabe, pero la página puede pedirle datos con `ñ/red`.
+- Con `--depurar`, la página se puede inspeccionar con el móvil conectado, desde `chrome://inspect` en el Chrome del ordenador. No es para repartirla.
 - Va firmada con la clave de pruebas de Android de tu equipo: vale para instalarla a mano, no para Google Play.
 
 ## Publicar una versión

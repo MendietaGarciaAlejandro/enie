@@ -282,6 +282,9 @@ kbd { font: inherit; padding: 0 .35rem; border: 1px solid #7d93a5; border-radius
 .transporte button { min-height: 0 !important; }
 .teclas { display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: none; }
 .teclas button { flex: none; min-width: 2.6rem; min-height: 2.6rem; padding: 0 .5rem; font: 600 1.05rem var(--mono); touch-action: pan-x; }
+.teclas::-webkit-scrollbar { display: none; }
+/* Con el dedo no hay nada que se quede encima: la tecla pulsada vuelve a su color. */
+@media (hover: none) { .teclas button:hover:not(:active) { border-color: #707070; background: linear-gradient(#f4f4f4, #ebebeb 49%, #dddddd 50%, #cfcfcf); } }
 body:has(.escribiendo) .sugerencias ul { max-height: 6.6rem; }
 body:has(.escribiendo) .detalle { display: none; }
 @media (prefers-reduced-motion: reduce) { #notas, #ver-notas { display: none; } #bucles li::after { animation: none !important; } }

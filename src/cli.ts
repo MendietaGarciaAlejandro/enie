@@ -26,7 +26,8 @@ const AYUDA = `Ñ ${version}
                                          con --puerto=4321 se elige dónde se abre
   enie app programa.enie [carpeta]       hace una app de escritorio con una página o un servidor; con --instalador, su instalador;
                                          y se le puede dar --nombre="Mi app" y --version=1.0.0
-  enie app programa.enie --android       hace con una página una app de Android, en un archivo .apk
+  enie app programa.enie --android       hace con una página una app de Android, en un archivo .apk;
+                                         con --depurar, se puede inspeccionar desde Chrome, en chrome://inspect
   enie contraseña datos.db [nombre]      pone otra contraseña a quien la haya olvidado, en un programa con ñ/usuarios`;
 
 const nombre = (id: string) => relative(process.cwd(), id) || id;
@@ -181,7 +182,7 @@ async function app(entrada: string, carpeta: string) {
   if (process.argv.includes("--android")) {
     if (esServidor) throw new Error("un servidor no puede ser una app de Android: hazla con su página, y que le pida los datos al servidor");
     const { crearAppAndroid } = await import("./app/android.ts");
-    console.log(`Creado ${nombre(await crearAppAndroid(compilar(entrada, entornoWeb), carpeta, { nombre: titulo, version: opcion("version") }))}`);
+    console.log(`Creado ${nombre(await crearAppAndroid(compilar(entrada, entornoWeb), carpeta, { nombre: titulo, version: opcion("version"), depurar: process.argv.includes("--depurar") }))}`);
     return;
   }
   const p = compilar(entrada, esServidor ? entorno : entornoApp), paginas = esServidor ? await susPaginas(p) : { paginas: {}, carpetas: [] };
@@ -191,7 +192,7 @@ async function app(entrada: string, carpeta: string) {
   for (const r of await crearApp(p, paginas, carpeta, { nombre: titulo, version: opcion("version"), instalador: process.argv.includes("--instalador") })) console.log(`Creado ${nombre(r)}`);
 }
 
-const args = process.argv.slice(2).filter((a) => !/^--(comprobar|instalador|preparada|android)$|^--(puerto|nombre|version)=/.test(a)), soloComprobar = process.argv.includes("--comprobar");
+const args = process.argv.slice(2).filter((a) => !/^--(comprobar|instalador|preparada|android|depurar)$|^--(puerto|nombre|version)=/.test(a)), soloComprobar = process.argv.includes("--comprobar");
 const puerto = Number(process.argv.find((a) => a.startsWith("--puerto="))?.slice(9) ?? process.env.PORT ?? 4300);
 if (!(Number.isInteger(puerto) && puerto >= 0 && puerto <= 65535)) { console.error("Error: el puerto tiene que ser un número entre 0 y 65535"); process.exit(1); }
 const orden = ["ejecutar", "revisar", "compilar", "probar", "formatear", "web", "app", "contraseña"].includes(args[0]?.normalize("NFC")) ? args.shift()!.normalize("NFC") : "ejecutar";
