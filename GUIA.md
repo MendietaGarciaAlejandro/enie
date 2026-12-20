@@ -707,6 +707,7 @@ Si encuentras un fallo en Ñ, en [SECURITY.md](SECURITY.md) pone cómo contarlo.
 - `main` es lo publicado: siempre tiene que funcionar. Al subirla, si pasa las pruebas, se actualiza la web.
 - `dev` es donde se junta lo nuevo antes de llegar a `main`.
 - Para trabajar se crea una rama desde `dev`: `feat/…` si es algo nuevo, `fix/…` si es un arreglo. Con las pruebas en verde se une a `dev` y se borra.
+- Cuando `dev` está probada, se une a `main`, y `dev` se vuelve a sacar de `main`.
 
 ## Publicar una versión
 
