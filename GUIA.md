@@ -709,6 +709,7 @@ vscode           la extensión de VS Code; lo que sabe del código está en src/
 rendimiento      los mismos programas en Ñ y en JavaScript, para comparar: node rendimiento/medir.ts
 web              el sonido (audio.ts), el campo donde se escribe (campo.ts) y los ejemplos
 portada          la portada de la web, escrita en Ñ
+estudio          un prototipo de Ñ Studio: node src/cli.ts web estudio/estudio.enie
 interfaz         la interfaz, escrita en Ñ: editor.enie (la ventana), escritorio.enie (la app) y principal.enie (la web)
 escritorio       lo que la app necesita del sistema: principal.ts (ventana, menús y diálogos) y biblioteca.ts (archivos)
 ```

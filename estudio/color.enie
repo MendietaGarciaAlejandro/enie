@@ -1,0 +1,8 @@
+constante COLORES = ["#2f7fd1", "#b8731a", "#3c8f4a", "#b5476a", "#7a5cc4", "#1f8a86", "#a8542c", "#6d7a1f"]
+constante puestos: Mapa<Texto> = {}
+
+// Cada bloque tiene siempre el mismo color, esté donde esté.
+exportar función color_de(bloque: Texto): Texto {
+    si no puestos.tiene(bloque) { puestos[bloque] = COLORES[puestos.longitud() % COLORES.longitud()] }
+    devolver puestos[bloque]
+}

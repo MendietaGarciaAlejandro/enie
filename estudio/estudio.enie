@@ -1,0 +1,359 @@
+// Ñ Studio, en pruebas: una canción que se monta con bloques y que es, a la vez, el programa de abajo.
+// Para abrirlo: node src/cli.ts web estudio/estudio.enie
+usar "ñ/web"
+usar "ñ/enie"
+usar "ñ/matemáticas" como mate
+usar "./canción"
+usar "./color"
+
+// Lo que mide en la pantalla un compás de ancho y una pista de alto.
+constante ANCHO = 44
+constante ALTO = 64
+constante MÍNIMO = 16
+
+variable código: Texto = guardado("estudio") ?? INICIAL
+variable documento = 1
+variable fallos: Lista<Fallo> = []
+variable dice = ""
+variable ver_código: Lógico = guardado("estudio-código") ?? verdadero
+
+// ── La canción, leída del código ───────────────────
+
+variable leído = ""
+variable pistas: Lista<PistaPuesta>? = []
+función canción(): Lista<PistaPuesta>? {
+    si leído != código {
+        leído = código
+        pistas = pistas_de(código)
+    }
+    devolver pistas
+}
+función compases(ps: Lista<PistaPuesta>): Número {
+    variable total = 0
+    para p en ps { para b en p.bloques { total = mate.máximo(total, b.compás + b.dura - 1) } }
+    devolver total
+}
+función sonando(): Lógico { devolver no bucles().está_vacía() }
+
+función tocar_canción() {
+    fallos = []
+    ejecutar(código, decir, apuntar)
+}
+función apuntar(f: Fallo) { fallos.agregar(f) }
+función decir(x: Texto) { dice = x }
+// Los cambios se oyen sin volver a darle a Tocar.
+función cambiar(nuevo: Texto) {
+    si nuevo == código { devolver }
+    código = nuevo
+    guardar("estudio", código)
+    dice = ""
+    fallos = []
+    si sonando() { tocar_canción() }
+}
+
+// ── Elegir y mover bloques ─────────────────────────
+
+// Mientras se arrastra, el bloque se ve en su sitio nuevo, pero el código no cambia hasta que se suelta.
+estructura Arrastre {
+    pista: Número
+    bloque: Número
+    alargar: Lógico
+    // Por dónde se ha cogido, en compases desde su principio.
+    agarre: Número
+    a_pista: Número
+    compás: Número
+    dura: Número
+}
+variable arrastre: Arrastre? = nulo
+variable elegido: (Número, Número)? = nulo
+variable pista_elegida = 0
+// Tras un cambio, el cursor se va al código: tiene que volver al bloque para seguir con el teclado.
+variable que_vuelva = falso
+
+función es_el_elegido(p: Número, b: Número): Lógico {
+    constante e = elegido
+    devolver e != nulo y e[0] == p y e[1] == b
+}
+// Si hay sitio en esa pista, sin contar el propio bloque.
+función cabe(ps: Lista<PistaPuesta>, pista: Número, compás: Número, dura: Número, de: Número, salvo: Número): Lógico {
+    si compás < 1 o dura < 1 o pista < 0 o pista >= ps.longitud() { devolver falso }
+    constante bs = ps[pista].bloques
+    para i en 0..<bs.longitud() {
+        si no (pista == de y i == salvo) y compás < bs[i].compás + bs[i].dura y bs[i].compás < compás + dura { devolver falso }
+    }
+    devolver verdadero
+}
+// Los bloques se ordenan por compás: tras un cambio, el elegido puede estar en otro lugar de la lista.
+función elegir_en(pista: Número, compás: Número) {
+    constante ps = canción()
+    si ps == nulo { devolver }
+    constante lugar = ps[pista].bloques.posición(ps[pista].bloques.buscar(b => b.compás == compás) ?? lanzar "Ese bloque ya no está")
+    pista_elegida = pista
+    elegido = si lugar == nulo entonces nulo sino (pista, lugar)
+}
+función poner_en(a: Arrastre) {
+    constante ps = canción()
+    si ps == nulo { devolver }
+    si no cabe(ps, a.a_pista, a.compás, a.dura, a.pista, a.bloque) {
+        dice = "Ahí ya hay otro bloque"
+        devolver
+    }
+    cambiar(mover_bloque(código, a.pista, a.bloque, a.a_pista, a.compás, a.dura))
+    elegir_en(a.a_pista, a.compás)
+    que_vuelva = verdadero
+}
+// Con el teclado: flechas para mover, más y menos para alargar o acortar, y Suprimir.
+función con_tecla(tecla: Texto, s: Suceso) {
+    constante ps = canción()
+    constante e = elegido
+    si ps == nulo o e == nulo { devolver }
+    constante (p, i) = e
+    constante b = ps[p].bloques[i]
+    constante a = según tecla {
+        "ArrowLeft" => Arrastre(p, i, falso, 0, p, b.compás - 1, b.dura)
+        "ArrowRight" => Arrastre(p, i, falso, 0, p, b.compás + 1, b.dura)
+        "ArrowUp" => Arrastre(p, i, falso, 0, p - 1, b.compás, b.dura)
+        "ArrowDown" => Arrastre(p, i, falso, 0, p + 1, b.compás, b.dura)
+        "+" => Arrastre(p, i, verdadero, 0, p, b.compás, b.dura + 1)
+        "-" => Arrastre(p, i, verdadero, 0, p, b.compás, b.dura - 1)
+        sino => nulo
+    }
+    si a != nulo {
+        s.evitar()
+        poner_en(a)
+    } sino si tecla == "Delete" o tecla == "Backspace" {
+        s.evitar()
+        quitar_elegido()
+    }
+}
+función quitar_elegido() {
+    constante e = elegido
+    si e == nulo { devolver }
+    elegido = nulo
+    cambiar(quitar_bloque(código, e[0], e[1]))
+}
+
+// ── Los bloques que hay para poner ─────────────────
+
+estructura Guardado {
+    nombre: Texto
+    código: Texto
+}
+variable míos: Lista<Guardado> = guardado("estudio-bloques") ?? []
+
+función guardar_bloque(f: FunciónEscrita) {
+    míos = míos.filtrar(g => g.nombre != f.nombre) + [Guardado(f.nombre, f.código)]
+    guardar("estudio-bloques", míos)
+    dice = "«{f.nombre}» guardado: lo tendrás en todas tus canciones"
+}
+función olvidar_bloque(nombre: Texto) {
+    míos = míos.filtrar(g => g.nombre != nombre)
+    guardar("estudio-bloques", míos)
+}
+// Al final de la pista elegida.
+función añadir(texto: Texto) {
+    constante antes = canción()
+    si antes == nulo { devolver }
+    constante con = meter_función(código, texto)
+    variable nuevo = con.código
+    si antes.está_vacía() { nuevo = poner_pista(nuevo, "Pista 1") }
+    constante pista = mate.máximo(0, mate.mínimo(pista_elegida, antes.longitud() - 1))
+    constante compás = si antes.está_vacía() entonces 1 sino compases([antes[pista]]) + 1
+    cambiar(poner_bloque(nuevo, pista, con.nombre, compás))
+    elegir_en(pista, compás)
+}
+función escuchar(nombre: Texto, texto: Texto) {
+    fallos = []
+    constante con = meter_función(código, texto)
+    ejecutar(solo_función(con.código, con.nombre), decir, apuntar)
+}
+función otra_pista() {
+    constante ps = canción()
+    si ps == nulo { devolver }
+    variable n = ps.longitud() + 1
+    mientras ps.alguno(p => p.nombre == "Pista {n}") { n += 1 }
+    cambiar(poner_pista(código, "Pista {n}"))
+    pista_elegida = ps.longitud()
+}
+
+atajo("ctrl+intro") { tocar_canción() }
+atajo("ctrl+.") { detener_programa() }
+
+// ── La pantalla ────────────────────────────────────
+
+función un_bloque(p: Número, i: Número, b: BloquePuesto) {
+    constante a = arrastre
+    constante moviendo = a != nulo y a.pista == p y a.bloque == i
+    constante compás = si a != nulo y moviendo entonces a.compás sino b.compás
+    constante dura = si a != nulo y moviendo entonces a.dura sino b.dura
+    constante fila = si a != nulo y moviendo entonces a.a_pista sino p
+    elemento("button") {
+        texto(b.nombre.reemplazar("_", " "))
+        elemento("i").clase("asa").atributo("aria-hidden", "true")
+    }
+        .clave("{p} {b.nombre} {i}")
+        .clase("bloque")
+        .clase("elegido", es_el_elegido(p, i))
+        .clase("moviendo", moviendo)
+        .atributo("type", "button")
+        .atributo("aria-label", "{b.nombre}, del compás {b.compás} al {b.compás + b.dura - 1}")
+        .atributo("aria-pressed", "{si es_el_elegido(p, i) entonces "true" sino "false"}")
+        .estilo("left", "{(compás - 1) * ANCHO}px")
+        .estilo("top", "{fila * ALTO}px")
+        .estilo("width", "{dura * ANCHO}px")
+        .estilo("--color", color_de(b.nombre))
+        .al("pointerdown") { s =>
+            elegido = (p, i)
+            pista_elegida = p
+            arrastre = Arrastre(p, i, s.x > b.dura * ANCHO - 14, s.x / ANCHO, p, b.compás, b.dura)
+        }
+        .enfocado(que_vuelva y es_el_elegido(p, i))
+        .al("focus") { _ =>
+            elegido = (p, i)
+            que_vuelva = falso
+        }
+        .al("keydown") { s => con_tecla(s.tecla, s) }
+}
+
+función línea_de_tiempo(ps: Lista<PistaPuesta>) {
+    constante total = compases(ps)
+    constante caben = mate.máximo(MÍNIMO, total + 4)
+    grupo {
+        grupo {
+            para p en 0..<ps.longitud() {
+                grupo {
+                    botón(ps[p].nombre) { pista_elegida = p }.clase("nombre").atributo("aria-pressed", "{si pista_elegida == p entonces "true" sino "false"}")
+                    botón("✕") {
+                        elegido = nulo
+                        pista_elegida = 0
+                        cambiar(quitar_pista(código, p))
+                    }.atributo("aria-label", "Quitar la pista {ps[p].nombre}").clase("quitar")
+                }.clase("rótulo")
+            }
+            botón("+ Pista") { otra_pista() }.clase("otra")
+        }.clase("rótulos")
+        grupo {
+            grupo {
+                grupo { para c en 1..caben { texto(c).clase("marcado", c % 4 == 1) } }.clase("regla").atributo("aria-hidden", "true")
+                grupo {
+                    para p en 0..<ps.longitud() { para i en 0..<ps[p].bloques.longitud() { un_bloque(p, i, ps[p].bloques[i]) } }
+                }
+                    .clase("pistas")
+                    .estilo("height", "{ps.longitud() * ALTO}px")
+                    .al("pointermove") { s => arrastrar(s, ps) }
+                    .al("pointerup") { _ => soltar() }
+                    .al("pointerleave") { _ => soltar() }
+                lienzo(p => aguja(p, total)).clase("aguja")
+            }.clase("hoja").estilo("width", "{caben * ANCHO}px")
+        }.clase("ventana")
+    }.clase("tiempo")
+}
+función arrastrar(s: Suceso, ps: Lista<PistaPuesta>) {
+    constante a = arrastre
+    si a == nulo { devolver }
+    constante aquí = s.x / ANCHO
+    si a.alargar { a.dura = mate.máximo(1, (aquí - a.compás + 1).redondear()) } sino {
+        a.compás = mate.máximo(1, (aquí - a.agarre).redondear() + 1)
+        a.a_pista = mate.máximo(0, mate.mínimo(ps.longitud() - 1, (s.y / ALTO).piso()))
+    }
+}
+función soltar() {
+    constante a = arrastre
+    arrastre = nulo
+    constante ps = canción()
+    si a == nulo o ps == nulo { devolver }
+    constante b = ps[a.pista].bloques[a.bloque]
+    si a.compás != b.compás o a.dura != b.dura o a.a_pista != a.pista { poner_en(a) }
+}
+// Por dónde va la canción.
+función aguja(p: Pincel, total: Número) {
+    si total == 0 o pulso_que_suena() == nulo o bucles().contiene("escucha") { devolver }
+    constante x = pulso_en(segundo()) / 4 % total * ANCHO
+    si x < 0 { devolver }
+    p.color("#ffffff")
+    p.rectángulo(x - 1, 0, 2, p.alto)
+}
+
+función un_bloque_suelto(nombre: Texto, texto_: Texto, botones: () => Nada) {
+    elemento("li") {
+        botón("▶") { escuchar(nombre, texto_) }.clase("oír").atributo("aria-label", "Escuchar {nombre}")
+        texto(nombre.reemplazar("_", " ")).clase("nombre").estilo("--color", color_de(nombre))
+        botón("Poner") { añadir(texto_) }.atributo("aria-label", "Poner {nombre} en la pista elegida")
+        botones()
+    }.clave(nombre)
+}
+función estante() {
+    constante suyas = funciones_de(código)
+    elemento("aside") {
+        título("En esta canción", 2)
+        elemento("ul") {
+            para f en suyas {
+                constante ya = míos.alguno(g => g.nombre == f.nombre y g.código == f.código)
+                un_bloque_suelto(f.nombre, f.código, () => {
+                    botón(si ya entonces "Guardado" sino "Guardar") { guardar_bloque(f) }.desactivado(ya).atributo("aria-label", "Guardar {f.nombre} para otras canciones")
+                })
+            }
+            si suyas.está_vacía() { elemento("li", "Escribe una función en el código y aparecerá aquí").clase("nada") }
+        }
+        título("Guardados", 2)
+        elemento("ul") {
+            para g en míos {
+                un_bloque_suelto(g.nombre, g.código, () => {
+                    botón("✕") { olvidar_bloque(g.nombre) }.clase("quitar").atributo("aria-label", "Olvidar {g.nombre}")
+                })
+            }
+            si míos.está_vacía() { elemento("li", "Los que guardes estarán en todas tus canciones").clase("nada") }
+        }
+    }
+}
+
+función líneas_mal(): Lista<Número> {
+    constante r: Lista<Número> = []
+    para f en fallos {
+        constante n = f.línea
+        si n != nulo { r.agregar(n) }
+    }
+    devolver r
+}
+
+hoja_de_estilo("estilo.css")
+página("Ñ Studio") {
+    elemento("header") {
+        título("Ñ Studio")
+        grupo {
+            botón(si sonando() entonces "Volver a tocar" sino "Tocar") { tocar_canción() }.clase("principal")
+            botón("Parar") { detener_programa() }.desactivado(no sonando())
+        }.clase("mandos")
+        botón(si ver_código entonces "Ocultar el código" sino "Ver el código") {
+            ver_código = no ver_código
+            guardar("estudio-código", ver_código)
+        }
+    }
+    elemento("main") {
+        estante()
+        elemento("section") {
+            constante ps = canción()
+            si ps == nulo {
+                párrafo("La canción está escrita de una forma que aquí no se puede mover, con cuentas o listas aparte. Sigue sonando, y se cambia en el código.").clase("aviso")
+            } sino { línea_de_tiempo(ps) }
+            grupo {
+                para f en fallos {
+                    constante n = f.línea
+                    párrafo("{si n == nulo entonces "" sino "Línea {n}: "}{f.mensaje}").clase("fallo")
+                }
+                si dice != "" { párrafo(dice) }
+                sino si fallos.está_vacía() { párrafo("Arrastra un bloque para moverlo, o su borde derecho para alargarlo. Con el teclado: flechas, + y −, y Suprimir.").clase("nada") }
+            }.clase("dice").atributo("role", "status")
+            si ver_código { campo_de_código("Código de la canción", código, líneas_mal(), documento) { x => cambiar_a_mano(x) } }
+        }.clase("mesa")
+    }
+}
+// Al escribir no se vuelve a ejecutar en cada letra: se hace con Tocar, o Ctrl + Intro.
+función cambiar_a_mano(nuevo: Texto) {
+    // También avisa cuando el cambio viene de la línea de tiempo.
+    si nuevo == código { devolver }
+    código = nuevo
+    elegido = nulo
+    fallos = []
+    guardar("estudio", código)
+}

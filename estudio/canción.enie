@@ -1,0 +1,52 @@
+// La canción con la que se abre Ñ Studio la primera vez.
+exportar constante INICIAL = """usar "ñ/estudio"
+
+tempo(112)
+
+// Un ritmo sencillo: bombo, caja y platos.
+función ritmo() \{
+    para i en 0..<4 \{
+        tocar(si i % 2 == 0 entonces bombo sino caja)
+        tocar(charles, 0.5)
+        esperar(0.5)
+        tocar(charles, 0.3)
+        esperar(0.5)
+    \}
+\}
+
+función bajo() \{
+    para n en [La2, La2, Do3, Sol2] \{
+        nota(n, 0.9, sinte: "bajo")
+        esperar(1)
+    \}
+\}
+
+función melodía() \{
+    para n en [La4, Do5, Mi5, Do5, Re5, Do5, La4, Sol4] \{
+        nota(n, 0.5, 0.5, sinte: "marimba")
+        esperar(0.5)
+    \}
+\}
+
+// Un acorde largo, que dura dos compases.
+función colchón() \{
+    nota(acorde(La3, "menor"), 7.5, 0.25, sinte: "colchon")
+    esperar(8)
+\}
+
+canción([
+    pista("Batería", [
+        bloque(ritmo, compás: 3, dura: 10),
+    ]),
+    pista("Bajo", [
+        bloque(bajo, compás: 5, dura: 8),
+    ]),
+    pista("Melodía", [
+        bloque(melodía, compás: 7, dura: 2),
+        bloque(melodía, compás: 11, dura: 2),
+    ]),
+    pista("Fondo", [
+        bloque(colchón, compás: 1, dura: 12),
+    ]),
+])
+"""

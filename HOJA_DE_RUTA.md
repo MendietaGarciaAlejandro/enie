@@ -173,6 +173,7 @@ Lo que hace falta para pasar de proyecto de aficionado a uno en el que se pueda 
 Hacer música con Ñ de forma más intuitiva y visual, no solo escribiendo código, y con la calidad de una herramienta profesional. Serán dos programas: Ñ Studio, que crece a partir de Ñ en vivo, y la extensión de VS Code.
 
 ### Ñ Studio
+- [x] Un prototipo (`estudio/`) que demuestra lo más difícil: la canción es el código, y la línea de tiempo lo lee y lo cambia
 - [ ] Guardar bloques de código musical, con su nombre, en una biblioteca propia
 - [ ] Reutilizarlos de forma visual: verlos, escucharlos y colocarlos en una línea de tiempo, al estilo de Suno Studio
 - [ ] Pistas con su volumen, su lado y sus efectos, que se cambian con mandos y no solo con código

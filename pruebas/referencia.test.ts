@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { ESTUDIO } from "../src/biblioteca/estudio-enie.ts";
 import { FECHAS } from "../src/biblioteca/fechas.ts";
 import { MUSICA } from "../src/biblioteca/musica-enie.ts";
 import { MIDI } from "../src/biblioteca/midi-enie.ts";
@@ -72,6 +73,8 @@ completa("ñ/fechas", [...FECHAS.matchAll(/^(?:exportar (?:función|estructura)|
 completa("ñ/música", [...MUSICA.matchAll(/^(?:exportar función| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]));
 
 const INTERNAS = new Set(["empieza", "con_valor", "mover", "copia", "con_tiempo", "sorteado", "queda", "mira", "toma", "blancos", "mal", "exige", "palabra", "número", "capas", "pasos", "empezados", "marcado"]);
+completa("ñ/estudio", [...ESTUDIO.matchAll(/^exportar (?:función|estructura) ([\p{L}_]+)/gmu)].map((m) => m[1]));
+
 completa("ñ/patrones", [...PATRONES.matchAll(/^(?:exportar (?:función|constante|estructura)| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]).filter((n) => !INTERNAS.has(n)));
 
 completa("ñ/midi", [...MIDI.matchAll(/^(?:exportar función| {4}función) ([\p{L}_]+)/gmu)].map((m) => m[1]));

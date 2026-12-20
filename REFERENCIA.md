@@ -1060,6 +1060,25 @@ En todos, `x` puede ser un valor, una lista o un patrón: `.volumen([0.8, 0.4])`
 
 **Por dentro.** `Patrón` tiene un solo campo, `consultar`: una función que recibe un trozo de tiempo y devuelve una lista de `Evento`. Con ella se pueden escribir transformaciones nuevas en un `ampliar`; las de la biblioteca están en [patrones.ts](src/biblioteca/patrones.ts).
 
+### ñ/estudio
+
+Incluye todo lo de `ñ/música`. Es una prueba de cómo podría ser Ñ Studio, y puede cambiar.
+
+Una canción se monta con bloques. Cada bloque es una función normal, que suena desde un compás y durante unos cuantos; si dura menos, se repite. Los compases son de 4 pulsos, y el primero es el 1.
+
+```
+canción([
+    pista("Ritmo", [bloque(batería, compás: 1, dura: 8)]),
+    pista("Melodía", [bloque(estribillo, compás: 5, dura: 4)]),
+])
+```
+
+| Función | Qué hace |
+|---|---|
+| `canción(pistas)` | Toca las pistas a la vez, y al final vuelve a empezar. Los cambios entran al repetirse cada bloque |
+| `pista(nombre, bloques)` | Una `Pista`, con su `nombre` y sus `bloques`. Suena un bloque cada vez |
+| `bloque(suena, compás = 1, dura = 4)` | Un `Bloque`, con la función que `suena`, el `compás` en que empieza y los que `dura` |
+
 ### ñ/midi
 
 Incluye todo lo de `ñ/patrones`. Está explicada en la [guía](GUIA.md#midi). Los canales van de 1 a 16.
@@ -1160,6 +1179,9 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `ejecutar(código, al_mostrar, al_fallar)` | Ejecuta un programa. Si ya sonaba otro, lo cambia sin parar la música |
 | `detener_programa()` | |
 | `dar_formato(código, al_fallar)` | El código ordenado |
+| `pistas_de(código)` | Las pistas de la canción de un programa hecha con [`ñ/estudio`](#ñestudio), como lista de `PistaPuesta`. `nulo` si está escrita de una forma que no se puede mover |
+| `poner_bloque(código, pista, función_, compás, dura = 4)`, `mover_bloque(código, pista, bloque, a_pista, compás, dura)`, `quitar_bloque(código, pista, bloque)`, `poner_pista(código, nombre)`, `quitar_pista(código, pista)` | El programa con ese cambio en su canción. Las pistas y los bloques se cuentan desde 0 |
+| `funciones_de(código)`, `meter_función(código, función_)`, `solo_función(código, nombre)` | Las funciones que pueden ser un bloque, como lista de `FunciónEscrita`; el programa con una más; y el programa tocando solo una |
 | `ejemplos()`, `ejemplo(nombre)` | Los programas de ejemplo |
 | `enlace_de(código, página = "")` | Un enlace que lleva el programa dentro, sin pasar por ningún servidor. `página` dice dónde está el editor, contando desde esta |
 | `programa_de_enlace(ruta)` | El programa que lleva, dada su `ruta()`, o `nulo` |
@@ -1173,7 +1195,7 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `sonados()`, `onda(puntos = 256)` | Lo que ha sonado hace poco, como lista de `Sonado`, y la onda de los altavoces |
 | `segundo()`, `pulso_en(segundo)`, `segundo_de(pulso)` | El reloj de lo que se oye |
 
-Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`. Una `Lección`, `título`, `explicación`, `código`, `reto` y `solución`.
+Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`. Una `PistaPuesta`, `nombre` y `bloques`; un `BloquePuesto`, `nombre`, `compás` y `dura`; una `FunciónEscrita`, `nombre` y `código`. Una `Lección`, `título`, `explicación`, `código`, `reto` y `solución`.
 
 ### ñ/red
 

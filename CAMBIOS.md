@@ -1,5 +1,9 @@
 # Cambios
 
+## Sin publicar
+
+- `ñ/estudio`, en pruebas: canciones hechas con bloques, que son funciones puestas en pistas. Con un prototipo de Ñ Studio para moverlos con el ratón.
+
 ## 0.4.2
 
 Arregla más fallos de seguridad, esta vez en los programas compartidos y en las apps.

@@ -33,6 +33,39 @@ estructura Lección {
   reto: Texto
   solución: Texto
 }
+/* Un bloque puesto en la canción de un programa: qué función suena, desde qué compás y cuántos dura. */
+estructura BloquePuesto {
+  nombre: Texto
+  compás: Número
+  dura: Número
+}
+estructura PistaPuesta {
+  nombre: Texto
+  bloques: Lista<BloquePuesto>
+}
+/* Una función de un programa, con su código. */
+estructura FunciónEscrita {
+  nombre: Texto
+  código: Texto
+}
+/* Las pistas de la canción([…]) de un programa, hecha con ñ/estudio. Nulo si está escrita de una forma que no se puede mover, como con cuentas. */
+función pistas_de(código: Texto): Lista<PistaPuesta>?
+/* El programa con un bloque más en esa pista, que se cuenta desde 0 */
+función poner_bloque(código: Texto, pista: Número, función_: Texto, compás: Número, dura: Número = 4): Texto
+/* El programa con un bloque en otro sitio. «a_pista» es la pista a la que va */
+función mover_bloque(código: Texto, pista: Número, bloque: Número, a_pista: Número, compás: Número, dura: Número): Texto
+/* El programa sin ese bloque */
+función quitar_bloque(código: Texto, pista: Número, bloque: Número): Texto
+/* El programa con una pista más, vacía */
+función poner_pista(código: Texto, nombre: Texto): Texto
+/* El programa sin esa pista ni sus bloques */
+función quitar_pista(código: Texto, pista: Número): Texto
+/* Las funciones de un programa que pueden ser un bloque: las que no reciben nada. */
+función funciones_de(código: Texto): Lista<FunciónEscrita>
+/* Mete una función en un programa. Da el programa, y el nombre con que ha quedado, que cambia si ya había otra igual. */
+función meter_función(código: Texto, función_: Texto): FunciónEscrita
+/* El programa, pero en lugar de la canción suena solo una de sus funciones. */
+función solo_función(código: Texto, nombre: Texto): Texto
 /* Los añadidos, como lista de SonidoPropio */
 función sonidos_propios(): Lista<SonidoPropio>
 /* Añade archivos de audio o bancos .sf2, y los recuerda para la próxima vez. Dice cómo se usa cada uno. */

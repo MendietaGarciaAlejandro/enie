@@ -31,16 +31,17 @@ app.whenReady().then(async () => {
   // Sin ninguna página abierta, la orden de abajo no tendría quien la contestase.
   await v.loadURL("about:blank");
   v.webContents.debugger.attach();
-  process.on("message", async ({ ir, ev, reducir, papel, movil, dedo, teclado }) => {
+  process.on("message", async ({ ir, ev, reducir, papel, movil, dedo, raton, teclado }) => {
     try {
       const cdp = (orden, datos) => v.webContents.debugger.sendCommand(orden, datos);
       // Un móvil de ese tamaño, o nada para dejarlo como estaba. Con el teclado en la pantalla, queda menos alto.
       if (movil !== undefined) {
-        await cdp("Emulation.setTouchEmulationEnabled", { enabled: !!movil });
-        await (movil ? cdp("Emulation.setDeviceMetricsOverride", { width: movil[0], height: movil[1], deviceScaleFactor: 2, mobile: true }) : cdp("Emulation.clearDeviceMetricsOverride"));
+        await cdp("Emulation.setTouchEmulationEnabled", { enabled: !!movil && movil[2] !== false });
+        await (movil ? cdp("Emulation.setDeviceMetricsOverride", { width: movil[0], height: movil[1], deviceScaleFactor: 2, mobile: movil[2] !== false }) : cdp("Emulation.clearDeviceMetricsOverride"));
       }
       // Un toque de verdad, que es lo que quita el foco; y lo que escribe el teclado de un móvil, que no dice qué tecla es.
       if (dedo) await Promise.all([["touchStart", [{ x: dedo[0], y: dedo[1] }]], ["touchEnd", []]].map(([type, touchPoints]) => cdp("Input.dispatchTouchEvent", { type, touchPoints })));
+      if (raton) for (const [type, x, y] of raton) await cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: type === "mouseMoved" ? 0 : 1 });
       if (teclado) await cdp("Input.insertText", { text: teclado });
       // Lo que se vería al imprimir, y el PDF que saldría.
       if (papel) {
@@ -712,6 +713,61 @@ test("la portada: suena, lleva al editor con lo escrito y sus ejemplos valen", {
   writeFileSync(join(dir, "de_la_portada.enie"), r.ejemplo);
   const e = enie("revisar", "de_la_portada.enie");
   assert.equal(await e.fin, 0, e.salida());
+  await s.parar();
+});
+
+test("Ñ Studio: mover un bloque cambia el código, y cambiar el código mueve el bloque", { timeout: 120_000 }, async () => {
+  const s = await servir(join(raiz, "estudio/estudio.enie"));
+  const AQUI = `const c = () => document.getElementById("codigo"), bloques = () => $$(".bloque").map((b) => b.getAttribute("aria-label")), dice = () => document.querySelector(".dice").textContent, cual = (t) => $$(".bloque").find((b) => b.getAttribute("aria-label").startsWith(t));
+    const canta = (t) => c().value.includes(t);`;
+  const donde = (que: string) => ev(`${AQUI} const r = (${que}).getBoundingClientRect(); return [r.x, r.y, r.width, r.height];`) as Promise<[number, number, number, number]>;
+  /** Con un ratón de verdad: coge por un punto del bloque y lo lleva tantos píxeles más allá. */
+  const arrastrar = async (que: string, dx: number, dy = 0, borde = false) => {
+    const [x, y, w, h] = await donde(que), a = x + (borde ? w - 4 : 20), b = y + h / 2;
+    await pedir({ raton: [["mousePressed", a, b], ...[0.3, 0.6, 1].map((n) => ["mouseMoved", a + dx * n, b + dy * n]), ["mouseReleased", a + dx, b + dy]] });
+    await ev("await ya(); await ya();");
+  };
+  try {
+    await pedir({ movil: [1280, 800, false] });
+    await ir(s.url);
+    const antes = await ev(`localStorage.clear(); ${AQUI} await hasta(() => $$(".bloque").length === 5, "que se vea la canción"); return c().value;`) as string;
+    assert.deepEqual(await ev(`${AQUI} return [bloques(), $$(".rótulo .nombre").map((x) => x.textContent)];`), [
+      ["ritmo, del compás 3 al 12", "bajo, del compás 5 al 12", "melodía, del compás 7 al 8", "melodía, del compás 11 al 12", "colchón, del compás 1 al 12"], ["Batería", "Bajo", "Melodía", "Fondo"],
+    ]);
+
+    // Mover y alargar: en el código cambian esos números, y nada más.
+    await arrastrar(`cual("ritmo")`, -88);
+    let codigo = antes.replace("bloque(ritmo, compás: 3, dura: 10)", "bloque(ritmo, compás: 1, dura: 10)");
+    assert.equal(await ev(`return document.getElementById("codigo").value;`), codigo);
+    await arrastrar(`cual("ritmo")`, 88, 0, true);
+    codigo = codigo.replace("bloque(ritmo, compás: 1, dura: 10)", "bloque(ritmo, compás: 1, dura: 12)");
+    assert.equal(await ev(`return document.getElementById("codigo").value;`), codigo);
+    // Encima de otro no se puede; en un hueco de otra pista, sí.
+    await arrastrar(`cual("melodía, del compás 7")`, 0, -64);
+    assert.deepEqual(await ev(`${AQUI} return [c().value === ${JSON.stringify(codigo)}, dice()];`), [true, "Ahí ya hay otro bloque"]);
+    await arrastrar(`cual("melodía, del compás 7")`, 44 * 6, -128);
+    assert.deepEqual(await ev(`${AQUI} return [bloques()[0], bloques()[1], $$(".elegido").map((b) => b.getAttribute("aria-label")), /pista\\("Batería", \\[\\n        bloque\\(ritmo, compás: 1, dura: 12\\),\\n        bloque\\(melodía, compás: 13, dura: 2\\),\\n    \\]\\)/.test(c().value)];`), ["ritmo, del compás 1 al 12", "melodía, del compás 13 al 14", ["melodía, del compás 13 al 14"], true]);
+
+    // Con el teclado: mover, alargar y quitar.
+    assert.deepEqual(await ev(`${AQUI} cual("melodía, del compás 13").focus(); await ya(); const t = async (key) => { document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); await ya(); };
+      const r = []; await t("ArrowRight"); r.push(bloques()[1]); await t("+"); r.push(bloques()[1]); await t("Delete"); r.push(bloques().length); return r;`), ["melodía, del compás 14 al 15", "melodía, del compás 14 al 16", 4]);
+
+    // Y al revés: lo que se escribe se ve. Si no se puede mover, se dice, y vuelve al arreglarlo.
+    assert.deepEqual(await ev(`${AQUI} const pon = async (t) => { c().value = t; c().dispatchEvent(new Event("input", { bubbles: true })); await ya(); }, era = c().value, r = [];
+      await pon(era.replace("bloque(bajo, compás: 5, dura: 8)", "bloque(bajo, compás: 2, dura: 3)")); r.push(cual("bajo").getAttribute("aria-label"), cual("bajo").style.left, cual("bajo").style.width);
+      await pon(era.replace("compás: 5,", "compás: 4 + 1,")); r.push($$(".bloque").length, !!document.querySelector(".aviso")); await pon(era); r.push($$(".bloque").length); return r;`), ["bajo, del compás 2 al 4", "44px", "132px", 0, true, 4]);
+
+    // Sonando, los cambios entran sin parar la música, y un error se dice con su línea.
+    assert.deepEqual(await ev(`${AQUI} boton("Tocar").click(); await hasta(() => boton("Volver a tocar"), "que suene"); return boton("Parar").disabled;`), false);
+    await arrastrar(`cual("bajo")`, 44);
+    assert.deepEqual(await ev(`${AQUI} await new Promise((x) => setTimeout(x, 200)); const r = [!!boton("Volver a tocar"), canta("bloque(bajo, compás: 6, dura: 8)")]; boton("Parar").click(); await hasta(() => boton("Tocar"), "que pare");
+      const era = c().value; c().value = era.replace("esperar(8)", "esperr(8)"); c().dispatchEvent(new Event("input", { bubbles: true })); boton("Tocar").click(); await hasta(() => dice().includes("esperr"), "el error"); r.push(/^Línea \\d+/.test(dice()), $$("#numeros .mal").length); c().value = era; c().dispatchEvent(new Event("input", { bubbles: true })); return r;`), [true, true, true, 1]);
+
+    // Un bloque guardado sirve en otra canción.
+    assert.deepEqual(await ev(`${AQUI} boton("Guardar").click(); await hasta(() => dice().includes("guardado"), "que lo guarde"); c().value = 'usar "ñ/estudio"\\n'; c().dispatchEvent(new Event("input", { bubbles: true })); await ya();
+      const r = [$$(".bloque").length]; $$("aside ul")[1].querySelector("button:nth-of-type(2)").click(); await hasta(() => $$(".bloque").length === 1, "que lo ponga"); r.push(bloques()[0], canta("función ritmo()"), canta("// Un ritmo sencillo"), c().value.split("función ritmo").length);
+      $$("aside ul")[1].querySelector("button:nth-of-type(2)").click(); await hasta(() => $$(".bloque").length === 2, "el segundo"); r.push(bloques()[1], c().value.split("función ritmo").length); localStorage.clear(); return r;`), [0, "ritmo, del compás 1 al 4", true, true, 2, "ritmo, del compás 5 al 8", 2]);
+  } finally { await pedir({ movil: null }); }
   await s.parar();
 });
 

@@ -1,5 +1,6 @@
 import { Audio } from "../web/audio.ts";
 import { Ayudante } from "../web/ayudante.ts";
+import { cambiarCancion, funcionesDe, meterFuncion, pistasDe, soloFuncion } from "./nucleo/cancion.ts";
 import { desempaquetar, empaquetar } from "../web/enlaces.ts";
 import { ayudarAEscribir, colorear, irA, moverCursor, numerar, reemplazar, teclear } from "../web/campo.ts";
 import { EJEMPLOS } from "../web/ejemplos.ts";
@@ -248,6 +249,20 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
         programa_de_enlace: async (ruta: string) => (await desempaquetar(ruta)) ?? null,
         // Si no se puede compilar, tampoco se puede ejecutar.
         usa_javascript(codigo: string) { try { return compilar(plataforma.entrada(), entorno(codigo)).externos.length > 0; } catch { return false; } },
+        pistas_de: (codigo: string) => pistasDe(codigo) ?? null,
+        poner_bloque: (codigo: string, pista: number, nombre: string, compas: number, dura = 4) => cambiarCancion(codigo, (ps) => { ps[pista]?.bloques.push({ nombre, compas, dura }); }),
+        mover_bloque: (codigo: string, pista: number, bloque: number, aPista: number, compas: number, dura: number) => cambiarCancion(codigo, (ps) => {
+          const b = ps[pista]?.bloques[bloque];
+          if (!b || !ps[aPista]) return;
+          Object.assign(b, { compas: Math.max(1, Math.round(compas)), dura: Math.max(1, Math.round(dura)) });
+          if (aPista !== pista) { ps[pista].bloques.splice(bloque, 1); ps[aPista].bloques.push(b); }
+        }),
+        quitar_bloque: (codigo: string, pista: number, bloque: number) => cambiarCancion(codigo, (ps) => { ps[pista]?.bloques.splice(bloque, 1); }),
+        poner_pista: (codigo: string, nombre: string) => cambiarCancion(codigo, (ps) => { ps.push({ nombre, bloques: [] }); }),
+        quitar_pista: (codigo: string, pista: number) => cambiarCancion(codigo, (ps) => { ps.splice(pista, 1); }),
+        funciones_de: (codigo: string) => funcionesDe(codigo).map(({ nombre, codigo }) => ({ nombre, codigo })),
+        meter_funcion(codigo: string, suya: string) { const r = meterFuncion(codigo, suya); if (!r) throw new ErrorEjecucion("Un bloque es una función que no recibe nada"); return r; },
+        solo_funcion: soloFuncion,
         ejemplos: () => Object.keys(EJEMPLOS),
         lecciones: () => LECCIONES,
         ejemplo(nombre: string) { if (!Object.hasOwn(EJEMPLOS, nombre)) throw new ErrorEjecucion(`No hay ningún ejemplo que se llame «${nombre}»`); return EJEMPLOS[nombre]; },
