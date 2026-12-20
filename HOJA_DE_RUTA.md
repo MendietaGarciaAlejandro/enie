@@ -155,7 +155,8 @@ Lo que hace falta para pasar de proyecto de aficionado a uno en el que se pueda 
 ### Seguridad de Ñ
 - [x] Revisar el compilador y el editor: qué puede hacer un programa de otra persona, y qué se le avisa a quien lo abre
 - [x] Revisar las apps, que pueden llegar a los archivos del equipo: permisos de la ventana, enlaces y archivos que se abren
-- [ ] Revisar las librerías de las que depende Ñ, y que GitHub avise cuando una tenga un fallo conocido
+- [x] Revisar las librerías de las que depende Ñ, y que GitHub avise cuando una tenga un fallo conocido
+- [ ] Quitar el aviso de `glob` cuando `electron-builder` use una versión nueva
 - [x] Decir en un `SECURITY.md` cómo contar un fallo en privado
 - [ ] Firmar las apps, para que se sepa que no las ha cambiado nadie
 

@@ -1,5 +1,9 @@
 # Cambios
 
+## Sin publicar
+
+- Las herramientas con las que se crean las apps y la extensión ya no tienen avisos de seguridad graves. Queda uno moderado, en `glob`, que hoy no se puede arreglar sin romper los instaladores. No afectaba a lo que se reparte.
+
 ## 0.6.0
 
 Ñ Studio aprende a tocar más o menos fuerte, y a contar hasta tres.
