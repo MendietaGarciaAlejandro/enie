@@ -1,0 +1,240 @@
+// Dibujar un bloque: una rejilla de golpes, o las notas de una melodía sobre un teclado.
+usar "ñ/web"
+usar "ñ/enie"
+usar "ñ/matemáticas" como mate
+
+constante ELIGE = "Añadir un sonido"
+
+// ── Ritmos ─────────────────────────────────────────
+
+// Cada casilla va de nada a un golpe, a uno suave, y otra vez a nada.
+función siguiente(signo: Texto): Texto { devolver según signo { "." => "x", "x" => "o", sino => "." } }
+función cómo(signo: Texto): Texto { devolver según signo { "x" => "golpe", "o" => "suave", sino => "nada" } }
+función con_signo(pasos: Texto, i: Número, signo: Texto): Texto { devolver pasos.parte(0, i) + signo + pasos.parte(i + 1) }
+// Al alargar se repite lo que hay; al acortar, se queda el principio.
+función medir(pasos: Texto, n: Número): Texto {
+    devolver pasos.repetido((n / mate.máximo(1, pasos.longitud())).techo()).parte(0, n)
+}
+
+exportar función editor_de_ritmo(b: BloqueVisual, cambia: (BloqueVisual) => Nada) {
+    constante pasos = si b.filas.está_vacía() entonces 16 sino b.filas[0].pasos.longitud()
+    constante por_compás = 4 / b.paso
+    grupo {
+        para f en b.filas {
+            grupo {
+                texto(f.muestra.reemplazar("_", " ")).clase("sonido")
+                para i en 0..<f.pasos.longitud() {
+                    elemento("button")
+                        .atributo("type", "button")
+                        .clase("golpe", f.pasos[i] == "x")
+                        .clase("suave", f.pasos[i] == "o")
+                        .clase("pulso", i * b.paso % 1 == 0)
+                        .atributo("aria-label", "{f.muestra}, paso {i + 1}: {cómo(f.pasos[i])}")
+                        .al("click") { _ =>
+                            f.pasos = con_signo(f.pasos, i, siguiente(f.pasos[i]))
+                            cambia(b)
+                        }
+                }
+                botón("✕") {
+                    b.filas = b.filas.filtrar(otra => otra.muestra != f.muestra)
+                    cambia(b)
+                }.clase("quitar").atributo("aria-label", "Quitar {f.muestra}")
+            }.clase("fila-ritmo").clave(f.muestra)
+        }
+    }.clase("rejilla")
+    grupo {
+        constante faltan = percusiones().filtrar(m => no b.filas.alguno(f => f.muestra == m))
+        opciones(ELIGE, [ELIGE] + faltan, ELIGE) { m =>
+            si m != ELIGE {
+                b.filas.agregar(fila_de_ritmo(m, ".".repetido(pasos)))
+                cambia(b)
+            }
+        }
+        opciones("Compases", [1, 2, 4], (pasos / por_compás).redondear()) { n =>
+            para f en b.filas { f.pasos = medir(f.pasos, n * por_compás) }
+            cambia(b)
+        }
+        párrafo("Pulsa una casilla para poner un golpe; otra vez, uno suave; y otra, para quitarlo.").clase("nada")
+    }.clase("ajustes")
+}
+
+// ── Melodías ───────────────────────────────────────
+
+constante ANCHO = 24
+constante ALTO = 15
+// Un cuarto de pulso en cada columna, y dos octavas a la vista.
+constante REJA = 0.25
+constante ALTURAS = 25
+constante NEGRAS = [1, 3, 6, 8, 10]
+
+// La nota más aguda que se ve.
+variable techo = 84
+// De qué bloque son: al abrir otro se busca dónde tiene sus notas.
+variable de_quién = ""
+
+// Mientras se arrastra, la nota se ve en su sitio nuevo, pero el código no cambia hasta que se suelta.
+estructura Nota {
+    // Nulo si se está poniendo una nueva.
+    cuál: Número?
+    alargar: Lógico
+    agarre: Número
+    tono: Número
+    pulso: Número
+    dura: Número
+    movida: Lógico
+}
+variable en_mano: Nota? = nulo
+// La siguiente nota dura lo mismo que la última.
+variable costumbre = 1
+// Al mover una nota con el teclado cambia de sitio en la lista: así se sabe cuál tiene que seguir elegida.
+variable sigue: (Número, Número)? = nulo
+
+función a_la_reja(x: Número): Número { devolver (x / REJA).redondear() * REJA }
+
+función centrar(b: BloqueVisual) {
+    si b.notas.está_vacía() { devolver }
+    variable aguda = 0
+    variable grave = 127
+    para n en b.notas {
+        aguda = mate.máximo(aguda, n.tono)
+        grave = mate.mínimo(grave, n.tono)
+    }
+    techo = mate.máximo(aguda, ((aguda + grave + ALTURAS) / 2).redondear())
+}
+
+exportar función editor_de_melodía(quién: Texto, b: BloqueVisual, cambia: (BloqueVisual) => Nada) {
+    si de_quién != quién {
+        de_quién = quién
+        en_mano = nulo
+        centrar(b)
+    }
+    grupo {
+        grupo { para i en 0..<ALTURAS { texto(nombre_de_nota(techo - i)).clase("negra", NEGRAS.contiene((techo - i) % 12)).clase("do", (techo - i) % 12 == 0) } }.clase("teclado").atributo("aria-hidden", "true")
+        grupo {
+            para i en 0..<ALTURAS {
+                elemento("i").clase("negra", NEGRAS.contiene((techo - i) % 12)).estilo("top", "{i * ALTO}px")
+            }
+            para i en 0..<b.notas.longitud() { una_nota(b, i, cambia) }
+            constante m = en_mano
+            si m != nulo y m.cuál == nulo { elemento("b").clase("nota").clase("moviendo").estilo("left", "{m.pulso / REJA * ANCHO}px").estilo("top", "{(techo - m.tono) * ALTO}px").estilo("width", "{m.dura / REJA * ANCHO}px") }
+        }
+            .clase("notas")
+            .estilo("width", "{b.dura / REJA * ANCHO}px")
+            .estilo("height", "{ALTURAS * ALTO}px")
+            .al("pointerdown") { s =>
+                // Si se ha pulsado una nota, ella ya lo ha apuntado.
+                si en_mano == nulo {
+                    constante pulso = (s.x / ANCHO).piso() * REJA
+                    en_mano = Nota(nulo, verdadero, 0, techo - (s.y / ALTO).piso(), pulso, mate.mínimo(costumbre, b.dura - pulso), falso)
+                }
+            }
+            .al("pointermove") { s => mover(s, b) }
+            .al("pointerup") { _ => soltar(b, cambia) }
+            .al("pointerleave") { _ => soltar(b, cambia) }
+    }.clase("melodía")
+    grupo {
+        opciones("Instrumento", instrumentos(), b.sinte) { x =>
+            b.sinte = x
+            cambia(b)
+        }
+        opciones("Compases", [1, 2, 4], b.dura / 4) { n =>
+            b.dura = n * 4
+            b.notas = b.notas.filtrar(n => n.pulso < b.dura)
+            cambia(b)
+        }
+        grupo {
+            botón("Más agudo") { techo = mate.mínimo(119, techo + 12) }
+            botón("Más grave") { techo = mate.máximo(ALTURAS + 11, techo - 12) }
+            botón("Añadir una nota") { añadir_nota(b, cambia) }
+        }.clase("botones")
+        párrafo("Pulsa en un hueco para poner una nota, y en una nota para quitarla. Se arrastran, y se alargan por el borde derecho.").clase("nada")
+    }.clase("ajustes")
+}
+
+función una_nota(b: BloqueVisual, i: Número, cambia: (BloqueVisual) => Nada) {
+    constante n = b.notas[i]
+    constante m = en_mano
+    constante mía = m != nulo y m.cuál == i
+    constante tono = si m != nulo y mía entonces m.tono sino n.tono
+    constante pulso = si m != nulo y mía entonces m.pulso sino n.pulso
+    constante dura = si m != nulo y mía entonces m.dura sino n.dura
+    si tono > techo o tono <= techo - ALTURAS { devolver }
+    constante s = sigue
+    elemento("button")
+        .clave("{i}")
+        .clase("nota")
+        .clase("moviendo", mía)
+        .atributo("type", "button")
+        .atributo("aria-label", "{nombre_de_nota(n.tono)}, en el pulso {n.pulso + 1}, dura {n.dura}")
+        .estilo("left", "{pulso / REJA * ANCHO}px")
+        .estilo("top", "{(techo - tono) * ALTO}px")
+        .estilo("width", "{dura / REJA * ANCHO}px")
+        .enfocado(s != nulo y s[0] == n.tono y s[1] == n.pulso)
+        .al("focus") { _ => sigue = nulo }
+        .al("pointerdown") { s =>
+            en_mano = Nota(i, s.x > n.dura / REJA * ANCHO - 8, s.x / ANCHO * REJA, n.tono, n.pulso, n.dura, falso)
+        }
+        .al("keydown") { s =>
+            constante antes = (n.tono, n.pulso, n.dura)
+            según s.tecla {
+                "ArrowUp" => n.tono = mate.mínimo(119, n.tono + 1)
+                "ArrowDown" => n.tono = mate.máximo(12, n.tono - 1)
+                "ArrowLeft" => n.pulso = mate.máximo(0, n.pulso - REJA)
+                "ArrowRight" => n.pulso = mate.mínimo(b.dura - REJA, n.pulso + REJA)
+                "+" => n.dura += REJA
+                "-" => n.dura = mate.máximo(REJA, n.dura - REJA)
+                "Delete", "Backspace" => b.notas.quitar(i)
+                sino => {}
+            }
+            si s.tecla == "Delete" o s.tecla == "Backspace" o antes != (n.tono, n.pulso, n.dura) {
+                s.evitar()
+                sigue = (n.tono, n.pulso)
+                cambia(b)
+            }
+        }
+}
+función mover(s: Suceso, b: BloqueVisual) {
+    constante m = en_mano
+    si m == nulo { devolver }
+    constante aquí = s.x / ANCHO * REJA
+    constante antes = (m.tono, m.pulso, m.dura)
+    // Al poner una, que el ratón tiemble no la encoge: hay que llegar a otra columna.
+    si m.cuál == nulo y no m.movida y (aquí / REJA).piso() * REJA == m.pulso { devolver }
+    si m.alargar { m.dura = mate.máximo(REJA, mate.mínimo(b.dura, (aquí / REJA).techo() * REJA) - m.pulso) } sino {
+        m.pulso = mate.máximo(0, mate.mínimo(b.dura - REJA, a_la_reja(aquí - m.agarre)))
+        m.tono = mate.máximo(12, techo - mate.máximo(0, mate.mínimo(ALTURAS - 1, (s.y / ALTO).piso())))
+    }
+    si antes != (m.tono, m.pulso, m.dura) { m.movida = verdadero }
+}
+función soltar(b: BloqueVisual, cambia: (BloqueVisual) => Nada) {
+    constante m = en_mano
+    si m == nulo { devolver }
+    en_mano = nulo
+    constante i = m.cuál
+    si i == nulo { b.notas.agregar(nota_puesta(m.tono, m.pulso, m.dura)) }
+    sino si no m.movida { b.notas.quitar(i) }
+    sino {
+        constante n = b.notas[i]
+        n.tono = m.tono
+        n.pulso = m.pulso
+        n.dura = m.dura
+    }
+    si i == nulo o m.movida { costumbre = m.dura }
+    cambia(b)
+}
+// Para quien no usa el ratón: la pone al final de las que hay, y luego se mueve con las flechas.
+función añadir_nota(b: BloqueVisual, cambia: (BloqueVisual) => Nada) {
+    variable pulso = 0
+    variable tono = 60
+    para n en b.notas {
+        si n.pulso + n.dura > pulso {
+            pulso = n.pulso + n.dura
+            tono = n.tono
+        }
+    }
+    si pulso >= b.dura { pulso = b.dura - REJA }
+    b.notas.agregar(nota_puesta(tono, pulso, mate.mínimo(costumbre, b.dura - pulso)))
+    si tono > techo o tono <= techo - ALTURAS { centrar(b) }
+    sigue = (tono, pulso)
+    cambia(b)
+}

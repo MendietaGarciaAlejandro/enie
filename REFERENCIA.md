@@ -1079,6 +1079,8 @@ canción([
 |---|---|
 | `canción(pistas)` | Toca las pistas a la vez, y al final vuelve a empezar. Los cambios entran al repetirse cada bloque |
 | `pista(nombre, bloques, volumen = 1, lado = 0, eco = 0, reverberación = 0, callada = falso)` | Una `Pista`. Suena un bloque cada vez. El volumen va de 0 a 2; el lado, de -1 (izquierda) a 1 (derecha); el eco y la reverberación, de 0 a 1 |
+| `rejilla(filas, paso = 0.25)` | Un ritmo dibujado: `rejilla({ bombo: "x...x...", caja: "..x...xo" })`. En cada paso, `x` es un golpe, `o` uno suave, y un punto, nada |
+| `notas(lista, dura = 4, sinte = "triángulo", volumen = 0.7)` | Una melodía dibujada. De cada nota, su altura, en qué pulso empieza y cuántos dura: `notas([(Do4, 0, 1), (Mi4, 1, 2)])`. El primer pulso es el 0, y `dura` es lo que ocupa todo |
 | `bloque(suena, compás = 1, dura = 4)` | Un `Bloque`, con la función que `suena`, el `compás` en que empieza y los que `dura` |
 
 ### ñ/midi
@@ -1185,6 +1187,10 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `poner_bloque(código, pista, función_, compás, dura = 4)`, `mover_bloque(código, pista, bloque, a_pista, compás, dura)`, `quitar_bloque(código, pista, bloque)`, `poner_pista(código, nombre)`, `cambiar_pista(código, pista, nueva)`, `quitar_pista(código, pista)` | El programa con ese cambio en su canción. Las pistas y los bloques se cuentan desde 0 |
 | `solo_pista(código, pista)`, `mezclar_pista(nombre, volumen, lado)` | El programa con las demás pistas calladas; y cambiar al momento una que suena, sin tocar el programa |
 | `funciones_de(código)`, `meter_función(código, función_)`, `solo_función(código, nombre)` | Las funciones que pueden ser un bloque, como lista de `FunciónEscrita`; el programa con una más; y el programa tocando solo una |
+| `bloque_visual(código, nombre)`, `cambiar_bloque(código, nombre, nuevo)`, `bloque_nuevo(clase)` | Cómo se dibuja una función hecha con `rejilla` o con `notas`, o `nulo` si hace algo más; el programa con otro dibujo; y el código de una para empezar, `"ritmo"` o `"melodía"` |
+| `fila_de_ritmo(muestra, pasos)`, `nota_puesta(tono, pulso, dura)` | Para añadirlas a un `BloqueVisual` |
+| `llamar_función(código, nombre, nuevo)` | El programa con otro nombre para esa función, o `nulo` si no vale o ya se usa |
+| `nombre_de_nota(tono)`, `percusiones()`, `instrumentos()` | `"Do4"` para 60, y lo que trae Ñ para tocar |
 | `ejemplos()`, `ejemplo(nombre)` | Los programas de ejemplo |
 | `enlace_de(código, página = "")` | Un enlace que lleva el programa dentro, sin pasar por ningún servidor. `página` dice dónde está el editor, contando desde esta |
 | `programa_de_enlace(ruta)` | El programa que lleva, dada su `ruta()`, o `nulo` |
@@ -1198,7 +1204,7 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `sonados()`, `onda(puntos = 256)` | Lo que ha sonado hace poco, como lista de `Sonado`, y la onda de los altavoces |
 | `segundo()`, `pulso_en(segundo)`, `segundo_de(pulso)` | El reloj de lo que se oye |
 
-Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`. Una `PistaPuesta`, `nombre`, `bloques`, `volumen`, `lado`, `eco`, `reverberación` y `callada`; un `BloquePuesto`, `nombre`, `compás` y `dura`; una `FunciónEscrita`, `nombre` y `código`. Una `Lección`, `título`, `explicación`, `código`, `reto` y `solución`.
+Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`. Una `PistaPuesta`, `nombre`, `bloques`, `volumen`, `lado`, `eco`, `reverberación` y `callada`; un `BloquePuesto`, `nombre`, `compás` y `dura`; una `FunciónEscrita`, `nombre` y `código`. Un `BloqueVisual`, `clase`, `filas`, `paso`, `notas`, `dura`, `sinte` y `volumen`; una `FilaDeRitmo`, `muestra` y `pasos`; una `NotaPuesta`, `tono`, `pulso` y `dura`. Una `Lección`, `título`, `explicación`, `código`, `reto` y `solución`.
 
 ### ñ/red
 

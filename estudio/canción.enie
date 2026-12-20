@@ -5,27 +5,33 @@ tempo(112)
 
 // Un ritmo sencillo: bombo, caja y platos.
 función ritmo() \{
-    para i en 0..<4 \{
-        tocar(si i % 2 == 0 entonces bombo sino caja)
-        tocar(charles, 0.5)
-        esperar(0.5)
-        tocar(charles, 0.3)
-        esperar(0.5)
-    \}
+    rejilla(\{
+        bombo: "x.......x.......",
+        caja: "....x.......x...",
+        charles: "x.o.x.o.x.o.x.o.",
+    \})
 \}
 
 función bajo() \{
-    para n en [La2, La2, Do3, Sol2] \{
-        nota(n, 0.9, sinte: "bajo")
-        esperar(1)
-    \}
+    notas([
+        (La2, 0, 1),
+        (La2, 1, 1),
+        (Do3, 2, 1),
+        (Sol2, 3, 1),
+    ], sinte: "bajo")
 \}
 
 función melodía() \{
-    para n en [La4, Do5, Mi5, Do5, Re5, Do5, La4, Sol4] \{
-        nota(n, 0.5, 0.5, sinte: "marimba")
-        esperar(0.5)
-    \}
+    notas([
+        (La4, 0, 0.5),
+        (Do5, 0.5, 0.5),
+        (Mi5, 1, 0.5),
+        (Do5, 1.5, 0.5),
+        (Re5, 2, 0.5),
+        (Do5, 2.5, 0.5),
+        (La4, 3, 0.5),
+        (Sol4, 3.5, 0.5),
+    ], sinte: "marimba", volumen: 0.5)
 \}
 
 // Un acorde largo, que dura dos compases.

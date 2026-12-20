@@ -4,7 +4,7 @@
 
 - `durante(4) { … }` ejecuta un bloque y lo corta a los 4 pulsos.
 - `mezclar("batería", volumen: 0.5, lado: -0.3)` cambia al momento todo lo que suena en un `en_vivo`.
-- `ñ/estudio`, en pruebas: canciones hechas con bloques, que son funciones puestas en pistas. Con un prototipo de Ñ Studio para moverlos con el ratón.
+- `ñ/estudio`, en pruebas: canciones hechas con bloques, que son funciones puestas en pistas. Con un prototipo de Ñ Studio para moverlos con el ratón y para dibujar ritmos y melodías.
 
 ## 0.4.2
 

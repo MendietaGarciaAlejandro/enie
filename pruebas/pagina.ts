@@ -765,11 +765,11 @@ test("Ñ Studio: mover un bloque cambia el código, y cambiar el código mueve e
 
     // Los mandos de la pista elegida: se oyen al moverlos, y el código cambia al soltarlos. Todo se puede deshacer.
     assert.deepEqual(await ev(`${AQUI} const r = [], era = c().value, mueve = async (que, x, suelta) => { const d = $$("input[type=range]").find((i) => i.closest("label").textContent.startsWith(que)); d.value = x; d.dispatchEvent(new Event("input", { bubbles: true })); await ya(); if (suelta) { d.dispatchEvent(new Event("change", { bubbles: true })); await ya(); } };
-      boton("Batería").click(); await ya(); const linea = () => c().value.split("\\n").filter((l) => /^    (pista|\\])/.test(l))[1];
+      boton("Batería").click(); await ya(); const linea = () => c().value.split("canción([")[1].split("\\n").filter((l) => /^    (pista|\\])/.test(l))[1];
       await mueve("Volumen", "0.5"); r.push($$("label").some((l) => l.textContent === "Volumen: 50 %"), c().value === era); await mueve("Volumen", "0.5", true); r.push(linea());
       await mueve("Lado", "-0.3", true); await mueve("Eco", "0.2", true); r.push(linea(), $$("label").some((l) => l.textContent === "Lado: 30 % izquierda"));
       boton("Callar").click(); await ya(); r.push(linea(), $$(".apagado").length);
-      const n = document.getElementById("nombre-pista") ?? $$("input[type=text]")[0]; n.value = "Ritmos"; n.dispatchEvent(new Event("input", { bubbles: true })); n.dispatchEvent(new Event("change", { bubbles: true })); await ya(); r.push(canta('pista("Ritmos", ['));
+      const n = document.querySelector("fieldset input:not([type=range])"); n.value = "Ritmos"; n.dispatchEvent(new Event("input", { bubbles: true })); n.dispatchEvent(new Event("change", { bubbles: true })); await ya(); r.push(canta('pista("Ritmos", ['));
       n.value = "Bajo"; n.dispatchEvent(new Event("change", { bubbles: true })); await ya(); r.push(dice(), c().value.split('pista("Bajo"').length);
       for (let i = 0; i < 5; i++) { boton("Deshacer").click(); await ya(); } r.push(c().value === era); boton("Rehacer").click(); await ya(); r.push(linea()); boton("Deshacer").click(); await ya();
       // Escuchar una sola no cambia la canción.
@@ -791,8 +791,56 @@ test("Ñ Studio: mover un bloque cambia el código, y cambiar el código mueve e
 
     // Un bloque guardado sirve en otra canción.
     assert.deepEqual(await ev(`${AQUI} boton("Guardar").click(); await hasta(() => dice().includes("guardado"), "que lo guarde"); c().value = 'usar "ñ/estudio"\\n'; c().dispatchEvent(new Event("input", { bubbles: true })); await ya();
-      const r = [$$(".bloque").length]; $$("aside ul")[1].querySelector("button:nth-of-type(2)").click(); await hasta(() => $$(".bloque").length === 1, "que lo ponga"); r.push(bloques()[0], canta("función ritmo()"), canta("// Un ritmo sencillo"), c().value.split("función ritmo").length);
-      $$("aside ul")[1].querySelector("button:nth-of-type(2)").click(); await hasta(() => $$(".bloque").length === 2, "el segundo"); r.push(bloques()[1], c().value.split("función ritmo").length); localStorage.clear(); return r;`), [0, "ritmo, del compás 1 al 4", true, true, 2, "ritmo, del compás 5 al 8", 2]);
+      const r = [$$(".bloque").length]; [...$$("aside ul")[1].querySelectorAll("button")].find((b) => b.textContent === "Poner").click(); await hasta(() => $$(".bloque").length === 1, "que lo ponga"); r.push(bloques()[0], canta("función ritmo()"), canta("// Un ritmo sencillo"), c().value.split("función ritmo").length);
+      [...$$("aside ul")[1].querySelectorAll("button")].find((b) => b.textContent === "Poner").click(); await hasta(() => $$(".bloque").length === 2, "el segundo"); r.push(bloques()[1], c().value.split("función ritmo").length); localStorage.clear(); return r;`), [0, "ritmo, del compás 1 al 4", true, true, 2, "ritmo, del compás 5 al 8", 2]);
+  } finally { await pedir({ movil: null }); }
+  await s.parar();
+});
+
+test("Ñ Studio: dibujar un ritmo y una melodía escribe su código", { timeout: 120_000 }, async () => {
+  const s = await servir(join(raiz, "estudio/estudio.enie"));
+  const AQUI = `const c = () => document.getElementById("codigo"), cuerpo = (n) => new RegExp("función " + n + "\\\\(\\\\) \\\\{\\\\n([\\\\s\\\\S]*?)\\\\n\\\\}").exec(c().value)?.[1].replace(/\\s+/g, " ").trim(), casillas = (m) => $$(".fila-ritmo").find((f) => f.textContent.startsWith(m))?.querySelectorAll("button:not(.quitar)"), notas = () => $$("button.nota").map((n) => n.getAttribute("aria-label")), elige = (t, v) => { elegir(t, v); };`;
+  /** Pulsa en el dibujo de la melodía: la columna son cuartos de pulso, y la fila, alturas desde la de arriba. */
+  const raton = async (col: number, fila: number, aCol = col, aFila = fila) => {
+    const [x, y] = await ev(`const r = document.querySelector(".notas").getBoundingClientRect(); return [r.x, r.y];`) as [number, number], p = (a: number, b: number) => [x + a * 24, y + b * 15 + 7] as const;
+    await pedir({ raton: [["mousePressed", ...p(col, fila)], ["mouseMoved", ...p((col + aCol) / 2, (fila + aFila) / 2)], ["mouseMoved", ...p(aCol, aFila)], ["mouseReleased", ...p(aCol, aFila)]] });
+    await ev("await ya(); await ya();");
+  };
+  try {
+    await pedir({ movil: [1280, 1500, false] });
+    await ir(s.url);
+    // Al elegir un bloque se ve su dibujo. Cada casilla pasa por golpe, suave y nada.
+    assert.deepEqual(await ev(`localStorage.clear(); ${AQUI} await hasta(() => $$(".bloque").length, "que se abra"); $$("aside .nombre")[0].click(); await hasta(() => $$(".fila-ritmo").length, "la rejilla"); const r = [$$(".fila-ritmo").length, casillas("bombo").length, cuerpo("ritmo")], da = async (m, i) => { casillas(m)[i].click(); await ya(); r.push(cuerpo("ritmo").match(new RegExp(m + ': "([^"]*)"'))[1] + " " + casillas(m)[i].getAttribute("aria-label").split(": ")[1]); };
+      await da("bombo", 2); await da("bombo", 2); await da("bombo", 2); return r;`), [
+      3, 16, 'rejilla({ bombo: "x.......x.......", caja: "....x.......x...", charles: "x.o.x.o.x.o.x.o.", })', "x.x.....x....... golpe", "x.o.....x....... suave", "x.......x....... nada",
+    ]);
+    assert.deepEqual(await ev(`${AQUI} elegir("Añadir un sonido", "palmas"); await ya(); casillas("palmas")[4].click(); await ya(); const r = [cuerpo("ritmo").includes('palmas: "....x..........."')]; elegir("Compases", "2"); await ya(); r.push(casillas("palmas").length, cuerpo("ritmo").includes('palmas: "....x...............x..........."'));
+      elegir("Compases", "1"); await ya(); boton("Quitar palmas")?.click(); $$('[aria-label="Quitar palmas"]')[0]?.click(); await ya(); r.push($$(".fila-ritmo").length, casillas("caja").length); return r;`), [true, 32, true, 3, 16]);
+
+    // Otro nombre, en todos los sitios; y uno que no vale, no cambia nada.
+    assert.deepEqual(await ev(`${AQUI} const pon = async (t) => { const n = campo("Nombre del bloque"); n.value = t; n.dispatchEvent(new Event("input", { bubbles: true })); n.dispatchEvent(new Event("change", { bubbles: true })); await ya(); await ya(); }; await pon("mi ritmo"); const r = [c().value.includes("función mi_ritmo()"), c().value.includes("bloque(mi_ritmo, compás: 3, dura: 10)"), campo("Nombre del bloque").value, $$(".bloque")[0].textContent]; await pon("bajo"); r.push(document.querySelector(".dice").textContent.includes("no se puede llamar"), campo("Nombre del bloque").value); return r;`), [true, true, "mi ritmo", "mi ritmo", true, "mi ritmo"]);
+
+    // Una melodía nueva queda puesta en la pista y lista para dibujar.
+    assert.deepEqual(await ev(`${AQUI} boton("+ Melodía").click(); await hasta(() => document.querySelector(".notas"), "el teclado"); return [campo("Nombre del bloque").value, cuerpo("melodía_2"), notas().length, $$(".teclado span")[0].textContent, /pista\\("Batería", \\[[^\\]]*bloque\\(melodía_2, compás: 13, dura: 4\\)/.test(c().value)];`), ["melodía 2", 'notas([], sinte: "piano")', 0, "Do6", true]);
+    // Pulsar pone una nota de un pulso; arrastrar al ponerla la alarga. Moverla, alargarla y quitarla.
+    await raton(0.5, 12);
+    await raton(4.5, 8, 11.5, 8);
+    const escrito = () => ev(`${AQUI} return cuerpo("melodía_2");`);
+    assert.equal(await escrito(), 'notas([ (Do5, 0, 1), (Mi5, 1, 2), ], sinte: "piano")');
+    await raton(1, 12, 13, 10);
+    assert.equal(await escrito(), 'notas([ (Mi5, 1, 2), (Re5, 3, 1), ], sinte: "piano")');
+    await raton(11.9, 8, 7.5, 8);
+    assert.equal(await escrito(), 'notas([ (Mi5, 1, 1), (Re5, 3, 1), ], sinte: "piano")');
+    await raton(13, 10);
+    assert.equal(await escrito(), 'notas([ (Mi5, 1, 1), ], sinte: "piano")');
+    // Con el teclado, sin perder la nota aunque cambie de lugar en la lista; y deshacer.
+    assert.deepEqual(await ev(`${AQUI} boton("Añadir una nota").click(); await ya(); await ya(); const t = async (key) => { document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); await ya(); await ya(); }, r = [notas().join("|"), document.activeElement.getAttribute("aria-label")];
+      await t("ArrowUp"); for (let i = 0; i < 6; i++) await t("ArrowLeft"); await t("+"); r.push(cuerpo("melodía_2"), document.activeElement.getAttribute("aria-label")); await t("Delete"); r.push(notas().length); boton("Deshacer").click(); await ya(); r.push(notas().length); elegir("Instrumento", "marimba"); await ya(); r.push(cuerpo("melodía_2").includes('sinte: "marimba"')); return r;`), [
+      "Mi5, en el pulso 2, dura 1|Mi5, en el pulso 3, dura 1", "Mi5, en el pulso 3, dura 1", 'notas([ (Fa5, 0.5, 1.25), (Mi5, 1, 1), ], sinte: "piano")', "Fa5, en el pulso 1.5, dura 1.25", 1, 2, true,
+    ]);
+
+    // Lo que está escrito a mano se deja en el código. Y lo dibujado, suena.
+    assert.deepEqual(await ev(`${AQUI} $$("aside .nombre").find((b) => b.textContent === "colchón").click(); await hasta(() => document.querySelector(".dibujo").textContent.includes("escrito a mano"), "que lo diga"); boton("Tocar").click(); await hasta(() => boton("Volver a tocar"), "que suene"); await new Promise((x) => setTimeout(x, 300)); const r = [$$(".fallo").length]; boton("Parar").click(); localStorage.clear(); return r;`), [0]);
   } finally { await pedir({ movil: null }); }
   await s.parar();
 });

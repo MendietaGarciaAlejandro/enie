@@ -1,5 +1,6 @@
 import { Audio } from "../web/audio.ts";
 import { Ayudante } from "../web/ayudante.ts";
+import { bloqueNuevo, bloqueVisual, cambiarBloque, instrumentos, llamarFuncion, nombreDeNota, percusiones, type BloqueVisual } from "./nucleo/bloques.ts";
 import { cambiarCancion, funcionesDe, meterFuncion, pistaNueva, pistasDe, soloFuncion, soloPista, type PistaPuesta } from "./nucleo/cancion.ts";
 import { desempaquetar, empaquetar } from "../web/enlaces.ts";
 import { ayudarAEscribir, colorear, irA, moverCursor, numerar, reemplazar, teclear } from "../web/campo.ts";
@@ -269,6 +270,13 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
         funciones_de: (codigo: string) => funcionesDe(codigo).map(({ nombre, codigo }) => ({ nombre, codigo })),
         meter_funcion(codigo: string, suya: string) { const r = meterFuncion(codigo, suya); if (!r) throw new ErrorEjecucion("Un bloque es una función que no recibe nada"); return r; },
         solo_funcion: soloFuncion,
+        bloque_visual: (codigo: string, nombre: string) => bloqueVisual(codigo, nombre) ?? null,
+        cambiar_bloque: (codigo: string, nombre: string, nuevo: BloqueVisual) => cambiarBloque(codigo, nombre, nuevo),
+        bloque_nuevo: (clase: string) => bloqueNuevo(clase === "ritmo" ? "ritmo" : "melodía"),
+        fila_de_ritmo: (muestra: string, pasos: string) => ({ muestra, pasos }),
+        nota_puesta: (tono: number, pulso: number, dura: number) => ({ tono, pulso, dura }),
+        llamar_funcion: (codigo: string, nombre: string, nuevo: string) => llamarFuncion(codigo, nombre, nuevo) ?? null,
+        nombre_de_nota: nombreDeNota, percusiones, instrumentos,
         ejemplos: () => Object.keys(EJEMPLOS),
         lecciones: () => LECCIONES,
         ejemplo(nombre: string) { if (!Object.hasOwn(EJEMPLOS, nombre)) throw new ErrorEjecucion(`No hay ningún ejemplo que se llame «${nombre}»`); return EJEMPLOS[nombre]; },

@@ -5,6 +5,7 @@ usar "ñ/enie"
 usar "ñ/matemáticas" como mate
 usar "./canción"
 usar "./color"
+usar "./dibujo"
 
 // Lo que mide en la pantalla un compás de ancho y una pista de alto.
 constante ANCHO = 44
@@ -89,6 +90,7 @@ función abrir_canción(i: Número) {
     después.vaciar()
     escribiendo = falso
     elegido = nulo
+    dibujando = nulo
     sola = nulo
     pista_elegida = 0
     fallos = []
@@ -192,6 +194,8 @@ estructura Arrastre {
 variable arrastre: Arrastre? = nulo
 variable elegido: (Número, Número)? = nulo
 variable pista_elegida = 0
+// El bloque que se está dibujando.
+variable dibujando: Texto? = nulo
 // Tras un cambio, el cursor se va al código: tiene que volver al bloque para seguir con el teclado.
 variable que_vuelva = falso
 
@@ -287,6 +291,13 @@ función añadir(texto: Texto) {
     cambiar(poner_bloque(nuevo, pista, con.nombre, compás))
     elegir_en(pista, compás)
 }
+// Uno para dibujar, ya puesto en la pista elegida.
+función nuevo_bloque(clase: Texto) {
+    añadir(bloque_nuevo(clase))
+    constante ps = canción()
+    constante e = elegido
+    si ps != nulo y e != nulo { dibujando = ps[e[0]].bloques[e[1]].nombre }
+}
 función escuchar(nombre: Texto, texto: Texto) {
     fallos = []
     constante con = meter_función(código, texto)
@@ -330,7 +341,7 @@ función mandos(ps: Lista<PistaPuesta>) {
     constante p = ps[i]
     elemento("fieldset") {
         elemento("legend", "Pista")
-        campo("Nombre", escrito ?? p.nombre) { x => escrito = x }.al("change") { s =>
+        campo("Nombre de la pista", escrito ?? p.nombre) { x => escrito = x }.al("change") { s =>
             escrito = nulo
             llamar_pista(ps, i, s.valor)
         }
@@ -397,12 +408,14 @@ función un_bloque(p: Número, i: Número, b: BloquePuesto) {
         .estilo("--color", color_de(b.nombre))
         .al("pointerdown") { s =>
             elegido = (p, i)
+            dibujando = b.nombre
             pista_elegida = p
             arrastre = Arrastre(p, i, s.x > b.dura * ANCHO - 14, s.x / ANCHO, p, b.compás, b.dura)
         }
         .enfocado(que_vuelva y es_el_elegido(p, i))
         .al("focus") { _ =>
             elegido = (p, i)
+            dibujando = b.nombre
             que_vuelva = falso
         }
         .al("keydown") { s => con_tecla(s.tecla, s) }
@@ -473,7 +486,10 @@ función aguja(p: Pincel, total: Número) {
 función un_bloque_suelto(nombre: Texto, texto_: Texto, botones: () => Nada) {
     elemento("li") {
         botón("▶") { escuchar(nombre, texto_) }.clase("oír").atributo("aria-label", "Escuchar {nombre}")
-        texto(nombre.reemplazar("_", " ")).clase("nombre").estilo("--color", color_de(nombre))
+        // Los guardados no se dibujan hasta que están en la canción.
+        si funciones_de(código).alguno(f => f.nombre == nombre) {
+            botón(nombre.reemplazar("_", " ")) { dibujando = nombre }.clase("nombre").estilo("--color", color_de(nombre)).atributo("aria-pressed", "{si dibujando == nombre entonces "true" sino "false"}")
+        } sino { texto(nombre.reemplazar("_", " ")).clase("nombre").estilo("--color", color_de(nombre)) }
         botón("Poner") { añadir(texto_) }.atributo("aria-label", "Poner {nombre} en la pista elegida")
         botones()
     }.clave(nombre)
@@ -481,6 +497,10 @@ función un_bloque_suelto(nombre: Texto, texto_: Texto, botones: () => Nada) {
 función estante() {
     constante suyas = funciones_de(código)
     elemento("aside") {
+        grupo {
+            botón("+ Ritmo") { nuevo_bloque("ritmo") }
+            botón("+ Melodía") { nuevo_bloque("melodía") }
+        }.clase("mandos")
         título("En esta canción", 2)
         elemento("ul") {
             para f en suyas {
@@ -501,6 +521,38 @@ función estante() {
             si míos.está_vacía() { elemento("li", "Los que guardes estarán en todas tus canciones").clase("nada") }
         }
     }
+}
+
+// ── El bloque que se dibuja ────────────────────────
+
+variable bautizo: Texto? = nulo
+función llamar_bloque(antes_: Texto, nuevo: Texto) {
+    si nuevo.recortar() == "" o nuevo.recortar() == antes_.reemplazar("_", " ") { devolver }
+    constante con = llamar_función(código, antes_, nuevo)
+    si con == nulo {
+        dice = "Un bloque no se puede llamar «{nuevo.recortar()}»: ya se usa, o no es un nombre"
+        devolver
+    }
+    dibujando = nuevo.recortar().reemplazar(" ", "_")
+    cambiar(con)
+}
+función mesa_de_dibujo(nombre: Texto) {
+    constante escrita = funciones_de(código).buscar(f => f.nombre == nombre)
+    si escrita == nulo { devolver }
+    constante b = bloque_visual(código, nombre)
+    elemento("section") {
+        grupo {
+            campo("Nombre del bloque", bautizo ?? nombre.reemplazar("_", " ")) { x => bautizo = x }.al("change") { s =>
+                bautizo = nulo
+                llamar_bloque(nombre, s.valor)
+            }
+            botón("▶ Escuchar") { escuchar(nombre, escrita.código) }
+            botón("Cerrar") { dibujando = nulo }.clase("cerrar")
+        }.clase("cabeza")
+        si b == nulo { párrafo("Este bloque está escrito a mano, así que se cambia en el código.").clase("nada") }
+        sino si b.clase == "ritmo" { editor_de_ritmo(b) { x => cambiar(cambiar_bloque(código, nombre, x)) } }
+        sino { editor_de_melodía(nombre, b) { x => cambiar(cambiar_bloque(código, nombre, x)) } }
+    }.clase("dibujo").clave("dibujo {nombre}").estilo("--color", color_de(nombre))
 }
 
 función líneas_mal(): Lista<Número> {
@@ -538,8 +590,10 @@ página("Ñ Studio") {
                 párrafo("La canción está escrita de una forma que aquí no se puede mover, con cuentas o listas aparte. Sigue sonando, y se cambia en el código.").clase("aviso")
             } sino {
                 línea_de_tiempo(ps)
-                mandos(ps)
             }
+            constante d = dibujando
+            si d != nulo { mesa_de_dibujo(d) }
+            si ps != nulo { mandos(ps) }
             grupo {
                 para f en fallos {
                     constante n = f.línea
@@ -557,6 +611,7 @@ función cambiar_a_mano(nuevo: Texto) {
     // También avisa cuando el cambio viene de la línea de tiempo.
     si nuevo == código { devolver }
     si no escribiendo { recordar() }
+    bautizo = nulo
     escribiendo = verdadero
     código = nuevo
     elegido = nulo

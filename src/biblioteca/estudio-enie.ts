@@ -31,6 +31,41 @@ exportar función pista(
     devolver Pista(nombre, bloques, volumen, lado, eco, reverberación, callada)
 }
 
+// Un ritmo dibujado: una fila por sonido, y en cada paso «x» (un golpe), «o» (uno suave) o «.» (nada).
+exportar función rejilla(filas: Mapa<Texto>, paso: Número = 0.25) {
+    variable pasos = 0
+    para muestra, fila en filas { si fila.longitud() > pasos { pasos = fila.longitud() } }
+    para i en 0..<pasos {
+        para muestra, fila en filas {
+            constante signo = si i < fila.longitud() entonces fila[i] sino "."
+            si signo != "." {
+                marcar_origen([(fila, i, i + 1)])
+                según signo {
+                    "x" => tocar(muestra)
+                    "o" => tocar(muestra, 0.4)
+                    sino => lanzar "En una rejilla, «{signo}» no es nada: cada paso es x, o, o un punto"
+                }
+            }
+        }
+        esperar(paso)
+    }
+}
+
+// Una melodía dibujada: de cada nota, su altura, en qué pulso empieza (el primero es el 0) y cuántos dura.
+exportar función notas(lista: Lista<(Número, Número, Número)>, dura: Número = 4, sinte: Texto = "triángulo", volumen: Número = 0.7) {
+    variable va = 0
+    para (tono, pulso, largo) en lista.ordenada(n => n[1]) {
+        si pulso < dura {
+            si pulso > va {
+                esperar(pulso - va)
+                va = pulso
+            }
+            nota(tono, largo, volumen, sinte: sinte)
+        }
+    }
+    si dura > va { esperar(dura - va) }
+}
+
 // Toca las pistas a la vez y, al llegar al final, vuelve a empezar. Los cambios entran al repetirse cada bloque.
 exportar función canción(pistas: Lista<Pista>) {
     variable total = 0

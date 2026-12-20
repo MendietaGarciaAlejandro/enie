@@ -48,6 +48,45 @@ estructura PistaPuesta {
   reverberación: Número
   callada: Lógico
 }
+/* Una fila de un ritmo dibujado. En «pasos», un signo por paso: x es un golpe, o uno suave, y un punto, nada. */
+estructura FilaDeRitmo {
+  muestra: Texto
+  pasos: Texto
+}
+/* Una nota de una melodía dibujada, con los pulsos contados desde 0 */
+estructura NotaPuesta {
+  tono: Número
+  pulso: Número
+  dura: Número
+}
+/* Un bloque que se puede dibujar. La clase es "ritmo", que usa las filas y el paso, o "melodía", que usa lo demás. */
+estructura BloqueVisual {
+  clase: Texto
+  filas: Lista<FilaDeRitmo>
+  paso: Número
+  notas: Lista<NotaPuesta>
+  dura: Número
+  sinte: Texto
+  volumen: Número
+}
+/* Cómo se dibuja una función de un programa. Nulo si hace algo más que una rejilla({…}) o unas notas([…]). */
+función bloque_visual(código: Texto, nombre: Texto): BloqueVisual?
+/* El programa con esa función dibujada de otra forma */
+función cambiar_bloque(código: Texto, nombre: Texto, nuevo: BloqueVisual): Texto
+/* El código de un bloque para empezar, "ritmo" o "melodía" */
+función bloque_nuevo(clase: Texto): Texto
+/* Una fila, para añadirla a un ritmo */
+función fila_de_ritmo(muestra: Texto, pasos: Texto): FilaDeRitmo
+/* Una nota, para añadirla a una melodía */
+función nota_puesta(tono: Número, pulso: Número, dura: Número): NotaPuesta
+/* El programa con otro nombre para una de sus funciones, en todos los sitios. Nulo si el nombre no vale o ya se usa. */
+función llamar_función(código: Texto, nombre: Texto, nuevo: Texto): Texto?
+/* 60 es Do4 */
+función nombre_de_nota(tono: Número): Texto
+/* Los golpes que trae Ñ */
+función percusiones(): Lista<Texto>
+/* Los sintetizadores que trae Ñ */
+función instrumentos(): Lista<Texto>
 /* Una función de un programa, con su código. */
 estructura FunciónEscrita {
   nombre: Texto
