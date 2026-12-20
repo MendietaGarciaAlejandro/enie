@@ -1113,6 +1113,8 @@ Páginas escritas en Ñ. Se abren con `enie web programa.enie`, y con `enie app`
 | `ruta()` | Lo que va tras `#` en la dirección, para tener varias pantallas |
 | `cambiar_ruta(ruta)` | Va a otra, como si se pulsara un enlace |
 | `al_cambiar_ruta { ruta => … }` | Se ejecuta al momento y cada vez que cambia, para preparar lo que enseña cada pantalla. Sí puede esperar |
+| `copiar(contenido)` | Copia un texto al portapapeles |
+| `compartir(título, dirección)` | Abre el menú de compartir del móvil o, en un ordenador, copia la dirección; entonces da `verdadero` |
 | `confirmar(pregunta)` | Pregunta, y da `verdadero` si se acepta |
 | `imprimir()` | Abre la ventana de imprimir, donde también se puede guardar en PDF. El archivo se llama como la pestaña |
 | `guardar(nombre, valor)`, `guardado(nombre)` | Recuerda algo en ese navegador; si no está, `nulo` |
@@ -1150,7 +1152,7 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 
 | Función | Qué hace |
 |---|---|
-| `campo_de_código(nombre, valor, líneas_mal = [], documento = 0) { x => … }` | Un editor con colores, que ilumina lo que suena y marca esas líneas. Al cambiar `documento`, empieza otro texto, y deshacer no vuelve al anterior |
+| `campo_de_código(nombre, valor, líneas_mal = [], documento = 0) { x => … }` | Un editor con colores, que ilumina lo que suena y marca esas líneas. Al cambiar `documento`, empieza otro texto, deshacer no vuelve al anterior y el cursor va allí |
 | `ir_a(línea, columna = 1)` | Pone allí el cursor |
 | `teclear(antes, después = "")` | Escribe donde está el cursor, que se queda entre los dos textos; si hay algo seleccionado, lo rodea. `teclear("(", ")")` |
 | `mover_cursor(letras)`, `deshacer()` | Lo que en un móvil no tiene tecla |
@@ -1159,6 +1161,9 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `detener_programa()` | |
 | `dar_formato(código, al_fallar)` | El código ordenado |
 | `ejemplos()`, `ejemplo(nombre)` | Los programas de ejemplo |
+| `enlace_de(código, página = "")` | Un enlace que lleva el programa dentro, sin pasar por ningún servidor. `página` dice dónde está el editor, contando desde esta |
+| `programa_de_enlace(ruta)` | El programa que lleva, dada su `ruta()`, o `nulo` |
+| `usa_javascript(código)` | Si usa `"js"`: con él, un programa de otra persona podría hacer cualquier cosa en la página |
 | `lecciones()` | El tutorial, como lista de `Lección` |
 | `añadir_sonidos(archivos, al_mostrar, al_fallar)` | Añade archivos de audio o bancos `.sf2`, y los recuerda |
 | `sonidos_propios()`, `quitar_sonido(sonido)`, `oír_sonido(sonido, instrumento = nulo)` | Los añadidos, como lista de `SonidoPropio` |

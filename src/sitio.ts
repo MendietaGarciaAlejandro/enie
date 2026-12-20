@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, statSync, watch, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, statSync, watch, writeFileSync } from "node:fs";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,21 +15,23 @@ export const AUSENTES_WEB: Record<string, string> = {
 };
 
 const escapar = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
-const html = (dentro: string) => `<!doctype html>
+const html = (dentro: string, cabecera = "<title>Ñ</title>") => `<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Ñ</title>
+${cabecera.trim()}
 </head>
 <body>
 ${dentro}
 </body>
 </html>
 `;
-const pagina = (app: string) => html(`<script src="${app}"></script>`);
+const pagina = (app: string, cabecera?: string) => html(`<script src="${app}"></script>`, cabecera);
 /** Las imágenes, sonidos y demás archivos de una página van en esta carpeta, junto al programa. */
 const PUBLICO = "publico";
+/** Lo que verán los buscadores y los chats, que no ejecutan el programa: el título, la descripción y la imagen. */
+const CABECERA = "cabecera.html";
 /** Recarga la página cuando cambia el programa. */
 const RECARGAR = `new EventSource("/cambios").onmessage = () => location.reload();`;
 
@@ -66,8 +68,9 @@ export async function crearSitio(p: Programa, carpeta: string, enApp = false): P
   const app = await empaquetar(p, false, false, enApp);
   mkdirSync(carpeta, { recursive: true });
   const publico = join(dirname(p.entrada), PUBLICO);
-  if (existsSync(publico)) cpSync(publico, carpeta, { recursive: true });
-  writeFileSync(join(carpeta, "index.html"), pagina("app.js"));
+  if (existsSync(publico)) cpSync(publico, carpeta, { recursive: true, filter: (r) => r !== join(publico, CABECERA) });
+  const suya = join(publico, CABECERA);
+  writeFileSync(join(carpeta, "index.html"), pagina("app.js", existsSync(suya) ? readFileSync(suya, "utf8") : undefined));
   writeFileSync(join(carpeta, "app.js"), app);
 }
 /** Lo publicado no debe contar en qué carpetas de este equipo estaba el programa. */

@@ -39,6 +39,18 @@ interface Nodo {
 type Montar = (dom: HTMLElement) => (datos: any) => void;
 /** Para otras bibliotecas que ponen cosas en la página. */
 const deArchivo = new WeakMap<object, File>();
+async function copiar(texto: string): Promise<void> {
+  try { await navigator.clipboard.writeText(texto); return; } catch { /* sin permiso: a la antigua */ }
+  const t = document.createElement("textarea"), antes = document.activeElement as HTMLElement | null;
+  t.value = texto;
+  t.style.cssText = "position:fixed;opacity:0";
+  document.body.append(t);
+  t.select();
+  const bien = document.execCommand("copy");
+  t.remove();
+  antes?.focus();
+  if (!bien) throw new ErrorEjecucion("Este navegador no deja copiar");
+}
 /** En una app de Android no hay un navegador que descargue: lo guarda la app (src/app/android/Principal.java). */
 interface GuardadorAndroid { abrir(nombre: string, tipo: string): number; escribir(cual: number, base64: string): boolean; cerrar(cual: number, bien: boolean): void }
 async function guardarEnAndroid(app: GuardadorAndroid, nombre: string, contenido: Blob): Promise<void> {
@@ -303,6 +315,10 @@ función al_cambiar_ruta(bloque: (Texto) => Nada)
 función confirmar(pregunta: Texto): Lógico
 /* Abre la ventana de imprimir, donde también se puede guardar en PDF. Los estilos con «print» como pantalla son solo para el papel. */
 función imprimir()
+/* Copia un texto, para pegarlo en otro sitio. */
+suspende función copiar(contenido: Texto)
+/* Manda una dirección con el menú de compartir del móvil o, donde no lo hay, la copia. Da verdadero si la ha copiado. */
+suspende función compartir(título: Texto, dirección: Texto): Lógico
 /* Guarda algo en este navegador. Con nulo, lo borra. */
 función guardar(nombre: Texto, valor: Cualquiera)
 /* Recuerda algo en ese navegador; si no está, nulo */
@@ -519,6 +535,15 @@ función guardado(nombre: Texto): Cualquiera
         confirmar: (pregunta: string) => confirm(pregunta),
         // La ventana detiene la página: antes se enseña lo que haya cambiado.
         imprimir: () => { setTimeout(() => print()); return null; },
+        async copiar(contenido: string) { await copiar(contenido); return null; },
+        async compartir(titulo: string, direccion: string) {
+          // En un ordenador, el menú del sistema estorba más que ayuda.
+          if (matchMedia("(pointer: coarse)").matches && navigator.share) {
+            try { await navigator.share({ title: titulo, url: direccion }); return false; } catch (e) { if ((e as Error).name === "AbortError") return false; /* y si no se puede, se copia */ }
+          }
+          await copiar(direccion);
+          return true;
+        },
         guardar(nombre: string, valor: unknown) {
           try {
             if (valor == null) localStorage.removeItem(`enie:${nombre}`);

@@ -57,6 +57,12 @@ función dar_formato(código: Texto, al_fallar: (Fallo) => Nada): Texto
 función ejemplos(): Lista<Texto>
 /* Los programas de ejemplo */
 función ejemplo(nombre: Texto): Texto
+/* Un enlace que lleva el programa dentro: quien lo abra lo tendrá tal como está ahora. «página» es dónde está el editor, contando desde esta. */
+suspende función enlace_de(código: Texto, página: Texto = ""): Texto
+/* El programa que lleva un enlace, dada su ruta(); nulo si no lleva ninguno o ha llegado cortado. */
+suspende función programa_de_enlace(ruta: Texto): Texto?
+/* Si un programa usa JavaScript, con el que podría hacer cualquier cosa en la página. */
+función usa_javascript(código: Texto): Lógico
 /* El tutorial que enseña Ñ desde cero. */
 función lecciones(): Lista<Lección>
 /* Los en_vivo que suenan. */

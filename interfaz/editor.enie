@@ -39,6 +39,10 @@ exportar función abrir_código(nuevo: Texto) {
 }
 exportar función avisar_error(motivo: Texto, pista: Texto? = nulo) { anotar(Línea.Error(motivo, nulo, nulo, pista)) }
 
+// Quien abre un programa de otra persona decide antes de ejecutarlo.
+variable se_puede_tocar: () => Lógico = () => verdadero
+exportar función antes_de_tocar(bloque: () => Lógico) { se_puede_tocar = bloque }
+
 función cambiar_código(nuevo: Texto) {
     si nuevo == a_la_vista() { devolver }
     constante es_lección = en_tutorial()
@@ -48,6 +52,7 @@ función cambiar_código(nuevo: Texto) {
     si no es_lección { avisar_cambio() }
 }
 exportar función tocar_programa() {
+    si no en_tutorial() y no se_puede_tocar() { devolver }
     salida = []
     ejecutar(a_la_vista(), x => anotar(Línea.Mensaje(x)), anotar_fallo)
 }
@@ -85,10 +90,28 @@ función grabar_o_terminar() {
     si nombre == nulo { anotar(Línea.Mensaje("No se ha grabado nada, porque no ha sonado nada")) }
     sino si nombre != "" { anotar(Línea.Mensaje("Grabación guardada: {nombre}")) }
 }
+// Un enlace con el programa dentro. Los sonidos propios no caben en él.
+función mandar_programa() {
+    constante código_visto = a_la_vista()
+    constante dirección = enlace_de(código_visto)
+    si compartir("Un programa hecho en Ñ", dirección) {
+        anotar(Línea.Mensaje("Enlace copiado. Quien lo abra verá el programa tal como está ahora."))
+    }
+    constante faltan = sonidos_propios().filtrar(s => código_visto.contiene("\"{s.nombre}\"")).mapear(s => s.nombre)
+    si no faltan.está_vacía() { anotar(Línea.Mensaje("Tus sonidos no van dentro: {faltan.unir(", ")}")) }
+    si dirección.longitud() > 6000 { anotar(Línea.Mensaje("Es un enlace muy largo, y puede que alguna app lo corte.")) }
+}
 // 75 segundos son 1:15.
 función en_minutos(segundos: Número): Texto {
     constante sueltos = segundos % 60
     devolver "{(segundos / 60).piso()}:{si sueltos < 10 entonces "0" sino ""}{sueltos}"
+}
+
+// Empieza por el tutorial, si no estaba ya en él.
+exportar función aprender() {
+    si en_tutorial() { devolver }
+    abrir_tutorial()
+    cambiar_de_texto()
 }
 
 atajo("ctrl+intro") { tocar_programa() }
@@ -116,6 +139,7 @@ función barra(menús: () => Nada) {
                 .atributo("id", "aprender")
                 .atributo("aria-pressed", "{si en_tutorial() entonces "true" sino "false"}")
                 .ayuda("Aprender Ñ desde cero, paso a paso")
+            botón("Compartir") { mandar_programa() }.atributo("id", "compartir").ayuda("Un enlace con este programa dentro")
             opciones("Ejemplo", [ELIGE] + ejemplos(), ELIGE) { x =>
                 si x != ELIGE {
                     si en_tutorial() {
@@ -262,7 +286,7 @@ función atajo_visto(tecla: Texto, qué: Texto) {
 }
 
 // La ventana entera. En la app, con sus menús y sus botones.
-exportar función ventana_del_editor(rótulo: Texto, menús: () => Nada, botones: () => Nada) {
+exportar función ventana_del_editor(rótulo: Texto, menús: () => Nada, botones: () => Nada, aviso: () => Nada = () => {}) {
     grupo {
         elemento("header") {
             título(rótulo).atributo("id", "titulo")
@@ -270,6 +294,7 @@ exportar función ventana_del_editor(rótulo: Texto, menús: () => Nada, botones
         }.clase("marco")
         grupo {
             barra(menús)
+            aviso()
             elemento("main") {
                 campo_de_código("Código en Ñ", a_la_vista(), líneas_mal(), documento) { x => cambiar_código(x) }
                 si ver_notas { lienzo(dibujar_notas).atributo("id", "notas") }

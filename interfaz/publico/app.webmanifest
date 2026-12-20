@@ -1,0 +1,10 @@
+{
+  "name": "Ñ en vivo",
+  "short_name": "Ñ",
+  "lang": "es",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b4a6b",
+  "theme_color": "#0b4a6b",
+  "icons": [{ "src": "../icono.png", "sizes": "512x512", "type": "image/png" }]
+}

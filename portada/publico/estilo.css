@@ -1,0 +1,81 @@
+:root {
+  --tinta: #1d2733;
+  --azul: #0b4f9c;
+  --tenue: #566475;
+  --mono: Consolas, "Cascadia Mono", ui-monospace, "DejaVu Sans Mono", monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; color: var(--tinta); background: #f4f8fc;
+  font: 1.0625rem/1.65 "Segoe UI", system-ui, sans-serif;
+}
+a { color: var(--azul); }
+:focus-visible { outline: 2px solid #f2a33a; outline-offset: 2px; }
+
+/* La misma aurora que tiene el editor de fondo. */
+header {
+  padding: 1.25rem 1.25rem 7rem; color: #fff; text-align: center;
+  background:
+    linear-gradient(112deg, transparent 30%, #d8ffe840 41%, transparent 47%),
+    linear-gradient(104deg, transparent 46%, #b9f4ff38 56%, transparent 66%),
+    radial-gradient(90% 90% at 12% 110%, #b7e36b99, transparent 70%),
+    radial-gradient(80% 90% at 88% 100%, #23b39a99, transparent 70%),
+    linear-gradient(165deg, #0b3d7a, #14709a 50%, #17857d);
+}
+header nav { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem 1.5rem; }
+header nav a { color: #fff; padding: .4rem 0; text-underline-offset: .25em; }
+h1 { margin: .5rem 0 0; font-size: clamp(5rem, 18vw, 8rem); line-height: 1; font-weight: 600; text-shadow: 0 2px 18px #00264d80; }
+.lema { margin: .5rem 0 1.25rem; font-size: 1.35rem; }
+
+main { max-width: 46rem; margin: -5.5rem auto 0; padding: 1.5rem clamp(1.1rem, 4vw, 2.5rem) 2.5rem; background: #fff; border-radius: 10px; box-shadow: 0 6px 30px #0b2f5524; }
+h2 { margin: 2.75rem 0 .5rem; font-size: 1.5rem; line-height: 1.25; font-weight: 600; color: var(--azul); }
+p { margin: 0 0 1rem; }
+.pequeño { color: var(--tenue); font-size: .95rem; }
+figure { margin: 1.75rem 0 0; }
+img { display: block; width: 100%; height: auto; border-radius: 6px; box-shadow: 0 2px 14px #0b2f5538; }
+figcaption { margin-top: .6rem; color: var(--tenue); font-size: .95rem; }
+pre { margin: 0 0 1rem; padding: .9rem 1rem; overflow-x: auto; background: #f4f8fc; border: 1px solid #d4e0ec; border-radius: 6px; font: .95rem/1.55 var(--mono); tab-size: 4; }
+footer { max-width: 46rem; margin: 0 auto; padding: 1.5rem clamp(1.1rem, 4vw, 2.5rem) 3rem; color: var(--tenue); font-size: .95rem; }
+
+button, .boton {
+  display: inline-block; min-height: 2.75rem; padding: .5rem 1.1rem; font: inherit; line-height: 1.6; text-decoration: none; cursor: pointer;
+  color: var(--tinta); background: #fff; border: 1px solid #9fb3c8; border-radius: 6px;
+}
+button:hover:not(:disabled), .boton:hover { border-color: var(--azul); background: #eef6ff; }
+button:disabled { color: #8895a5; cursor: default; }
+button.principal { color: #fff; background: #0b62c4; border-color: #0b4f9c; font-weight: 600; }
+button.principal:hover { background: #0a56ad; }
+
+.probador { border: 1px solid #b9cadb; border-radius: 8px; overflow: hidden; }
+.mandos { display: flex; flex-wrap: wrap; gap: .5rem; padding: .7rem; background: #eef4fa; border-top: 1px solid #d4e0ec; }
+.fallo { margin: 0; padding: .5rem .9rem; color: #8a1c0a; background: #fde9e5; border-top: 1px solid #e9b4aa; }
+
+/* ── Donde se escribe ── */
+.editor { display: flex; max-height: 30rem; overflow: auto; background: #fff; font: 1rem/1.5rem var(--mono); }
+#numeros { position: sticky; left: 0; z-index: 1; padding: .7rem .6rem; text-align: right; white-space: pre; user-select: none; color: #2b7a94; background: #f4f8fc; border-right: 1px solid #d4e0ec; height: max-content; min-height: 100%; }
+#numeros .mal { color: #fff; background: #c5301a; border-radius: 3px; padding: 0 .3rem; margin-right: -.3rem; }
+.capas { position: relative; flex: 1 0 auto; height: max-content; min-height: 100%; }
+#pintado, #codigo { margin: 0; padding: .7rem 1rem .7rem .7rem; border: 0; border-radius: 0; background: none; font: inherit; letter-spacing: 0; tab-size: 4; white-space: pre; overflow: visible; font-variant-ligatures: none; }
+#pintado { min-width: 100%; width: max-content; }
+#codigo { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; overflow: hidden; color: transparent; caret-color: #000; outline: none; }
+.editor:focus-within { box-shadow: inset 0 0 0 2px #f2a33a; }
+#codigo::selection { background: #3399ff59; }
+.clave { color: #0000e6; }
+.texto { color: #a31515; }
+.numero, .constante { color: #7a1fa2; }
+.funcion { color: #1a6a85; }
+.comentario { color: #007000; }
+::highlight(suena) { background-color: #ffe16b; }
+.sugerencias, .nota-ayuda { position: fixed; z-index: 20; max-width: min(28rem, calc(100vw - 16px)); color: var(--tinta); background: #fff; border: 1px solid #9fb3c8; border-radius: 6px; box-shadow: 0 4px 16px #0b2f5540; font-size: .9rem; overflow: hidden; }
+.sugerencias[hidden], .nota-ayuda:empty { display: none; }
+.sugerencias ul { list-style: none; margin: 0; padding: 0; max-height: 11rem; min-width: 12rem; overflow: auto; font-family: var(--mono); }
+.sugerencias li { padding: .2rem .7rem; cursor: pointer; }
+.sugerencias li[aria-selected="true"] { background: #dcecfd; }
+.detalle, .nota-ayuda { padding: .5rem .7rem; }
+.detalle { border-top: 1px solid #d4e0ec; }
+.detalle p, .nota-ayuda p { margin: 0 0 .25rem; }
+.detalle code, .nota-ayuda code { font: .85rem/1.4 var(--mono); color: #444; overflow-wrap: anywhere; }
+
+@media (max-width: 49rem) { main { border-radius: 0; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

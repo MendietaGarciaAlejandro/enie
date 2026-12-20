@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { fabricarBanco } from "./banco.ts";
+import { desempaquetar, empaquetar } from "../web/enlaces.ts";
 
 /** Abre páginas hechas con ñ/web en una ventana oculta y las usa como una persona. */
 
@@ -375,6 +376,7 @@ test("lo que hay en «publico» acompaña a la página, también al publicarla",
   b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(16000, 40);
   writeFileSync(join(dir, "con/publico/sonidos/mío.wav"), b);
   writeFileSync(join(dir, "con/publico/.oculto"), "no");
+  writeFileSync(join(dir, "con/publico/cabecera.html"), '<title>Mía</title>\n<meta name="description" content="Una página">\n');
   writeFileSync(join(dir, "con/secreto.txt"), "no");
   writeFileSync(join(dir, "con/p.enie"), `usar "ñ/web"\nusar "ñ/música"\nvariable dura = 0\nvariable mal = ""\npágina("C") { párrafo("{dura} {mal}") }
 cargar_sonido("mio", "sonidos/mío.wav")\ndura = pulsos_de("mio")\nintentar { cargar_sonido("otro", "sonidos/no.wav") } capturar e { mal = e.mensaje }\n`);
@@ -387,6 +389,8 @@ cargar_sonido("mio", "sonidos/mío.wav")\ndura = pulsos_de("mio")\nintentar { ca
   const c = enie("web", "con/p.enie", "con sitio");
   assert.equal(await c.fin, 0, c.salida());
   assert.ok(existsSync(join(dir, "con sitio/sonidos/mío.wav")) && existsSync(join(dir, "con sitio/index.html")));
+  assert.match(readFileSync(join(dir, "con sitio/index.html"), "utf8"), /<title>Mía<\/title>\n<meta name="description" content="Una página">\n<\/head>/);
+  assert.ok(!existsSync(join(dir, "con sitio/cabecera.html")));
 });
 
 test("lienzos, dibujos, atajos y estilos propios", { timeout: 60_000 }, async () => {
@@ -608,6 +612,61 @@ test("en un móvil: cabe todo, y al escribir quedan el código, las teclas que f
     await pedir({ movil: [360, 740] });
     assert.deepEqual(await ev(`await hasta(() => !$$(".teclas").length, "que se vayan las teclas"); return [!!document.querySelector(".barra").offsetParent, !!document.querySelector("#salida").offsetParent];`), [true, true]);
   } finally { await pedir({ movil: null }); }
+  await s.parar();
+});
+
+test("compartir un programa: va en el enlace, no pisa el de quien lo abre y avisa si puede ser peligroso", { timeout: 120_000 }, async () => {
+  const s = await servir(join(raiz, "interfaz/principal.enie"));
+  await ir(s.url);
+  const pon = `const c = () => document.getElementById("codigo"); const pon = async (t) => { c().value = t; c().dispatchEvent(new Event("input", { bubbles: true })); await ya(); }; const salida = () => document.getElementById("salida").innerText, mio = () => JSON.parse(localStorage.getItem("enie:código")); const tocar = () => document.getElementById("tocar").click();`;
+  const r = await ev(`${pon} await hasta(() => c()?.value, "que se abra"); localStorage.clear();
+    let copiado; navigator.clipboard.writeText = async (t) => { copiado = t; };
+    await pon('mostrar("¡Olé!")'); boton("Compartir").click(); await hasta(() => copiado && salida().includes("Enlace copiado"), "que lo copie");
+    const r = { enlace: copiado };
+    await pon('mostrar("lo mío")'); r.mio = mio();
+    // Como si se pulsara el enlace con el editor ya abierto.
+    location.href = copiado; await hasta(() => c().value === 'mostrar("¡Olé!")', "que se vea el compartido");
+    r.aviso = document.querySelector(".de-fuera").innerText.includes("El tuyo sigue guardado");
+    await pon('mostrar("tocado")'); r.sigue = mio();
+    return r;`);
+  assert.ok(r.enlace.startsWith(`${s.url}/#programa=`), r.enlace);
+  assert.deepEqual([r.mio, r.aviso, r.sigue], ['mostrar("lo mío")', true, 'mostrar("lo mío")']);
+  // Al recargar sigue lo que se había cambiado, y se puede volver a lo propio.
+  await ir("about:blank");
+  await ir(r.enlace);
+  assert.deepEqual(await ev(`${pon} await hasta(() => c()?.value === 'mostrar("tocado")', "que siga lo cambiado"); boton("Volver al mío").click(); await hasta(() => c().value === 'mostrar("lo mío")', "lo propio"); return [$$(".de-fuera").length, location.hash];`), [0, ""]);
+
+  // Con JavaScript, pregunta antes: si no, no se ejecuta ni se guarda.
+  const peligro = `${s.url}/#${await empaquetar('usar "js" como js\njs.document.title = "robado"\nmostrar("hecho")')}`;
+  assert.deepEqual(await ev(`${pon} const r = []; let preguntas = 0, si = false; window.confirm = () => { preguntas++; return si; };
+    location.href = ${JSON.stringify(peligro)}; await hasta(() => c().value.includes("robado"), "el peligroso");
+    tocar(); await hasta(() => preguntas === 1, "que pregunte"); await new Promise((x) => setTimeout(x, 300)); r.push(document.title, salida());
+    boton("Quedarme este").click(); await hasta(() => preguntas === 2, "que pregunte otra vez"); await ya(); r.push(mio(), $$(".de-fuera").length);
+    si = true; tocar(); await hasta(() => salida() === "hecho", "que se ejecute"); r.push(document.title, preguntas);
+    boton("Quedarme este").click(); await hasta(() => !$$(".de-fuera").length, "quedárselo"); r.push(mio().includes("robado"), preguntas);
+    return r;`), ["Ñ en vivo", "", 'mostrar("lo mío")', 1, "robado", 3, true, 3]);
+
+  // Un enlace cortado lo dice y deja lo que había.
+  assert.deepEqual(await ev(`${pon} const antes = c().value; location.hash = "programa=abc"; await hasta(() => salida().includes("no está entero"), "que lo diga"); return [c().value === antes, $$(".de-fuera").length];`), [true, 0]);
+  assert.equal(await ev(`location.hash = "aprender"; await hasta(() => document.getElementById("leccion"), "el tutorial"); localStorage.clear(); return boton("Aprender").getAttribute("aria-pressed");`), "true");
+  await s.parar();
+});
+
+test("la portada: suena, lleva al editor con lo escrito y sus ejemplos valen", { timeout: 60_000 }, async () => {
+  const s = await servir(join(raiz, "portada/portada.enie"));
+  await ir(s.url);
+  const r = await ev(`await hasta(() => boton("Tocar"), "que se vea"); const c = document.getElementById("codigo"), r = { foco: document.activeElement.id, vacia: c.value[0] }, seguir = () => $$("a").find((a) => a.textContent === "Seguir en el editor").getAttribute("href");
+    r.antes = seguir();
+    boton("Tocar").click(); await hasta(() => boton("Tocar los cambios"), "que suene"); boton("Parar").click(); await hasta(() => boton("Tocar"), "que pare");
+    c.value = "mostra(1)"; c.dispatchEvent(new Event("input", { bubbles: true })); await hasta(() => seguir().includes("#programa="), "el enlace"); r.enlace = seguir();
+    boton("Tocar").click(); await hasta(() => document.querySelector(".fallo"), "el error"); r.fallo = document.querySelector(".fallo").textContent; r.mal = $$("#numeros .mal").length;
+    r.imagenes = $$("img").every((i) => i.alt && i.complete && i.naturalWidth); r.ejemplo = document.querySelector("main > pre").textContent; return r;`);
+  assert.deepEqual({ ...r, enlace: "", ejemplo: "" }, { foco: "", vacia: "u", antes: "editor/", enlace: "", fallo: "Línea 1: No existe la función «mostra»", mal: 1, imagenes: true, ejemplo: "" });
+  assert.equal(new URL(r.enlace).pathname, "/editor/");
+  assert.equal(await desempaquetar(new URL(r.enlace).hash.slice(1)), "mostra(1)");
+  writeFileSync(join(dir, "de_la_portada.enie"), r.ejemplo);
+  const e = enie("revisar", "de_la_portada.enie");
+  assert.equal(await e.fin, 0, e.salida());
   await s.parar();
 });
 

@@ -46,7 +46,7 @@ node src/cli.ts web ejemplos/tareas.enie      ver una página hecha en Ñ; con u
 npm run escritorio                            app de escritorio
 npm run escritorio:instalador                 la app para este sistema, en instaladores/
 npm run vscode                                extensión de VS Code, en instaladores/
-npm run web:construir                         página estática en sitio/
+npm run web:construir                         la web, con la portada y el editor, en sitio/
 npm run pruebas                               lenguaje, música y ejemplos
 npm run pruebas:escritorio                    maneja la app y páginas de verdad, y mide cada sonido: abre ventanas unos segundos
 npm run pruebas:vscode                        prueba la extensión en el VS Code instalado
@@ -568,6 +568,8 @@ La música funciona igual que en el editor: con `usar "ñ/música"`, un botón p
 botón("Do") { nota(Do4, sinte: "piano") }      // suena al momento
 ```
 
+Si en `publico` hay un `cabecera.html`, al crear la página para publicarla su contenido va dentro de `<head>`: es donde los buscadores y los chats miran el título, la descripción y la imagen.
+
 Las imágenes y los sonidos van en una carpeta `publico`, junto al programa: `publico/gato.png` es `imagen("gato.png", "Un gato")`, y `cargar_sonido("maullido", "gato.wav")` permite usar `tocar("maullido")`.
 
 ### Servidores
@@ -690,6 +692,7 @@ src/biblioteca   los módulos ñ/…: sus firmas se escriben en Ñ y su código 
 src/cli.ts       la orden enie
 vscode           la extensión de VS Code; lo que sabe del código está en src/nucleo/asistente.ts
 web              el sonido (audio.ts), el campo donde se escribe (campo.ts) y los ejemplos
+portada          la portada de la web, escrita en Ñ
 interfaz         la interfaz, escrita en Ñ: editor.enie (la ventana), escritorio.enie (la app) y principal.enie (la web)
 escritorio       lo que la app necesita del sistema: principal.ts (ventana, menús y diálogos) y biblioteca.ts (archivos)
 ```

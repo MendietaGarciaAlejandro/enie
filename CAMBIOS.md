@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Ñ tiene web, con el editor para probarlo sin instalar nada: https://mendietagarciaalejandro.github.io/enie/
+- «Compartir» copia un enlace con el programa dentro. Al abrirlo, el programa que tuvieras sigue guardado.
 - `enie app --android` hace una app de Android con una página escrita en Ñ.
 - El editor se adapta a los móviles: al salir el teclado quedan el código, los errores y una fila de teclas con `{ }`, `( )`, `" "`, las flechas y deshacer.
 - `enie app` hace una app de escritorio con una página o un servidor escritos en Ñ, para Windows, Mac o Linux.

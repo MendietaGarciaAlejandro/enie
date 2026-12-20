@@ -3,13 +3,67 @@ usar "ñ/web"
 usar "ñ/enie"
 usar "./editor"
 
+// Lo de otra persona, que ha llegado en un enlace. Lo tuyo sigue guardado aparte hasta que decidas.
+variable enlace: Texto? = nulo
+variable confío = falso
+función de_otra_persona(): Lógico { devolver enlace != nulo }
+
 // Sin tilde lo guardaba la versión anterior, la que no estaba escrita en Ñ.
-abrir_código(guardado("código") ?? guardado("codigo") ?? ejemplo("Primer ritmo"))
-al_cambiar_código { guardar("código", código_actual()) }
+función abrir_lo_mío() { abrir_código(guardado("código") ?? guardado("codigo") ?? ejemplo("Primer ritmo")) }
+
+función me_fío(): Lógico {
+    si no de_otra_persona() o confío o no usa_javascript(código_actual()) { devolver verdadero }
+    confío = confirmar("Este programa usa JavaScript, así que puede hacer cualquier cosa en esta página, como leer lo que tengas guardado en ella. ¿Te fías de quien te lo ha pasado?")
+    devolver confío
+}
+función quedármelo() {
+    si no me_fío() { devolver }
+    guardar("código", código_actual())
+    guardar("de-otra-persona", nulo)
+    enlace = nulo
+    cambiar_ruta("")
+}
+función volver_a_lo_mío() {
+    detener_programa()
+    guardar("de-otra-persona", nulo)
+    enlace = nulo
+    cambiar_ruta("")
+    abrir_lo_mío()
+}
+
+abrir_lo_mío()
+al_cambiar_código {
+    // Si recarga la página, lo que haya cambiado sigue ahí.
+    si de_otra_persona() { guardar("de-otra-persona", { enlace: enlace, código: código_actual() }) }
+    sino { guardar("código", código_actual()) }
+}
+antes_de_tocar(me_fío)
 al_soltar(nuevos_sonidos)
+al_cambiar_ruta { r =>
+    si r == "aprender" { aprender() }
+    si r.empieza_con("programa=") {
+        constante suyo = programa_de_enlace(r)
+        si suyo == nulo { avisar_error("Este enlace no está entero", "Pide que te lo manden otra vez") }
+        sino {
+            constante tocado: Cualquiera = guardado("de-otra-persona")
+            detener_programa()
+            enlace = r
+            confío = falso
+            abrir_código(si tocado != nulo y tocado.enlace == r entonces tocado.código sino suyo)
+        }
+    }
+}
 
 hoja_de_estilo("estilo.css")
 página("Ñ en vivo") {
-    ventana_del_editor("Ñ en vivo", () => {}, () => {})
+    ventana_del_editor("Ñ en vivo", () => {}, () => {}) {
+        si de_otra_persona() {
+            grupo {
+                texto("Este programa venía en el enlace. El tuyo sigue guardado.")
+                botón("Quedarme este") { quedármelo() }.ayuda("Guardarlo en lugar del tuyo")
+                botón("Volver al mío") { volver_a_lo_mío() }
+            }.clase("de-fuera").atributo("role", "status")
+        }
+    }
     si soltando() { elemento("div").clase("soltar") }
 }

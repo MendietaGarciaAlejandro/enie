@@ -1,5 +1,6 @@
 import { Audio } from "../web/audio.ts";
 import { Ayudante } from "../web/ayudante.ts";
+import { desempaquetar, empaquetar } from "../web/enlaces.ts";
 import { ayudarAEscribir, colorear, irA, moverCursor, numerar, reemplazar, teclear } from "../web/campo.ts";
 import { EJEMPLOS } from "../web/ejemplos.ts";
 import { LECCIONES } from "../web/lecciones.ts";
@@ -28,6 +29,8 @@ import { formatear } from "./nucleo/formateador.ts";
 
 const ENTRADA = "tu programa", EN_ESCRITORIO = "Este módulo necesita la app de escritorio o la orden «enie»", CON_ORDEN = "Se abre o se ejecuta con la orden «enie»";
 const AUSENTES = { "ñ/servidor": CON_ORDEN, "ñ/usuarios": CON_ORDEN, "ñ/web": CON_ORDEN, "ñ/enie": CON_ORDEN };
+/** Dónde está el editor en la red, para los enlaces que se hacen desde una app. */
+const EN_LA_RED = "https://mendietagarciaalejandro.github.io/enie/editor/";
 /** Segundos de lo que ya ha sonado que se recuerdan. */
 const MEMORIA = 8;
 
@@ -161,7 +164,7 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
             // En un móvil, quedarse ahí sacaría el teclado.
             if (conDedos.matches && !estaba) codigo.blur();
           }
-          if (documento !== d.documento) { ayudante.cerrar(); codigo.setSelectionRange(0, 0); if (!conDedos.matches) queueMicrotask(() => codigo.focus()); }
+          if (documento !== d.documento) { ayudante.cerrar(); codigo.setSelectionRange(0, 0); if (d.documento && !conDedos.matches) queueMicrotask(() => codigo.focus()); }
           documento = d.documento;
           pintar();
         };
@@ -234,6 +237,16 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
             return codigo;
           }
         },
+        async enlace_de(codigo: string, pagina = "") {
+          // Una app no tiene una dirección que otros puedan abrir.
+          const aqui = /^https?:$/.test(location.protocol) && !("EnieAndroid" in globalThis) ? location.href : EN_LA_RED, u = new URL(pagina || ".", aqui);
+          if (!pagina) u.pathname = new URL(aqui).pathname;
+          u.hash = await empaquetar(codigo);
+          return u.href;
+        },
+        programa_de_enlace: async (ruta: string) => (await desempaquetar(ruta)) ?? null,
+        // Si no se puede compilar, tampoco se puede ejecutar.
+        usa_javascript(codigo: string) { try { return compilar(plataforma.entrada(), entorno(codigo)).externos.length > 0; } catch { return false; } },
         ejemplos: () => Object.keys(EJEMPLOS),
         lecciones: () => LECCIONES,
         ejemplo(nombre: string) { if (!Object.hasOwn(EJEMPLOS, nombre)) throw new ErrorEjecucion(`No hay ningún ejemplo que se llame «${nombre}»`); return EJEMPLOS[nombre]; },

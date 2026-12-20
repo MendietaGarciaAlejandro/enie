@@ -58,6 +58,10 @@ h1 {
 .derecha { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin-left: auto; }
 .barra label { display: flex; align-items: center; gap: .5rem; text-shadow: 0 1px 2px #0008; }
 
+.de-fuera { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; padding: .35rem .6rem; color: #3d3000; background: linear-gradient(#fffdf2, #fdf3cd); border-bottom: 1px solid #e0c46a; }
+.de-fuera span { flex: 1 1 20rem; }
+.escribiendo .de-fuera { display: none; }
+
 /* ── Controles ── */
 button, select {
   white-space: nowrap;

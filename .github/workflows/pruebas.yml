@@ -65,10 +65,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run tipos
-      - run: npm run pruebas
+      - name: Probar el lenguaje
+        shell: bash
+        run: npm run pruebas 2>&1 | tee salida.txt
       - run: npm run web:construir
       - name: Descargar Electron
         run: npx --no-install install-electron
       - name: Probar la app de escritorio
         timeout-minutes: 10
-        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run pruebas:escritorio
+        shell: bash
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run pruebas:escritorio 2>&1 | tee salida.txt
+      - name: Decir qué ha fallado
+        if: failure() && hashFiles('salida.txt') != ''
+        run: node pruebas/avisar.ts salida.txt

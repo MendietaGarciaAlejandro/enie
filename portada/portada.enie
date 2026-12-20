@@ -1,0 +1,120 @@
+// La portada de la web de Ñ. Para verla: node src/cli.ts web portada/portada.enie
+usar "ñ/web"
+usar "ñ/enie"
+
+constante CÓDIGO = "https://github.com/MendietaGarciaAlejandro/enie"
+constante INICIAL = """usar "ñ/música"
+
+tempo(110)
+
+en_vivo "ritmo" \{
+    tocar(bombo)
+    esperar(0.5)
+    tocar(charles)
+    esperar(0.5)
+\}
+
+en_vivo "melodía" \{
+    para n en [Do4, Mi4, Sol4, La4] \{
+        nota(n, 0.5, sinte: "marimba")
+        esperar(0.5)
+    \}
+\}
+"""
+constante UNA_PÁGINA = """usar "ñ/web"
+
+variable cuántas = 0
+
+página("Contador") \{
+    título("Llevas \{cuántas\}")
+    botón("Una más") \{ cuántas += 1 \}
+\}
+"""
+
+variable código = INICIAL
+variable fallo: Fallo? = nulo
+// El editor, con lo que haya escrito aquí.
+variable editor = "editor/"
+
+función apuntar(f: Fallo) { fallo = f }
+función tocar_programa() {
+    fallo = nulo
+    ejecutar(código, _ => {}, apuntar)
+}
+
+función probador() {
+    elemento("section") {
+        constante n = fallo?.línea
+        constante mal: Lista<Número> = si n == nulo entonces [] sino [n]
+        campo_de_código("Programa de ejemplo", código, mal) { x =>
+            código = x
+            fallo = nulo
+            editor = enlace_de(x, "editor/")
+        }
+        constante f = fallo
+        si f != nulo {
+            párrafo("{si n != nulo entonces "Línea {n}: " sino ""}{f.mensaje}").clase("fallo").atributo("role", "alert")
+        }
+        grupo {
+            botón(si bucles().está_vacía() entonces "Tocar" sino "Tocar los cambios") { tocar_programa() }.clase("principal")
+            botón("Parar") { detener_programa() }.desactivado(bucles().está_vacía())
+            enlace("Seguir en el editor", editor).clase("boton")
+        }.clase("mandos")
+    }.clase("probador")
+}
+
+hoja_de_estilo("estilo.css")
+página("Ñ, un lenguaje de programación en español") {
+    elemento("header") {
+        título("Ñ")
+        párrafo("Un lenguaje de programación en español.").clase("lema")
+        elemento("nav") {
+            enlace("Editor", "editor/")
+            enlace("Aprender", "editor/#aprender")
+            enlace("Descargar", "#descargar")
+            enlace("Código", CÓDIGO)
+        }
+    }
+    elemento("main") {
+        párrafo("Esto de aquí abajo es un programa, y suena. Dale a Tocar. Luego cambia el 110 por un 160, o La4 por Re5, y vuelve a darle sin parar la música.")
+        probador()
+
+        título("¿Nunca has programado?", 2)
+        párrafo("El editor trae 17 lecciones cortas. En la primera tocas una nota y en la última tienes una canción entera. Va todo en el navegador, también en el del móvil, y no hace falta registrarse.")
+        elemento("p") { enlace("Empezar por la primera", "editor/#aprender").clase("boton") }
+        elemento("figure") {
+            imagen("editor.png", "El editor de Ñ, con una pieza sonando: se iluminan las líneas que se oyen y debajo pasan las notas")
+            elemento("figcaption", "El editor con «Tranvía», una de las piezas que vienen de ejemplo. Se ilumina lo que está sonando.")
+        }
+
+        título("Se comparte con un enlace", 2)
+        párrafo("En el editor hay un botón que mete el programa entero dentro de un enlace. Se lo mandas a alguien, lo abre y lo toca. No se sube a ningún sitio.")
+
+        título("No es solo para música", 2)
+        párrafo("La música es una biblioteca más. Con el mismo lenguaje se hacen páginas, servidores con base de datos y programas para la terminal. Esta portada está escrita en Ñ, y el editor también. Una página con un botón que cuenta es esto:")
+        elemento("pre", UNA_PÁGINA)
+        elemento("p") {
+            texto("Todo lo que hay está en la ")
+            enlace("referencia", "{CÓDIGO}/blob/main/REFERENCIA.md")
+            texto(".")
+        }
+
+        título("Descargar", 2).atributo("id", "descargar")
+        párrafo("La app de escritorio es el mismo editor, pero abre y guarda archivos y puede usar bases de datos. En la web no hay que instalar nada.")
+        elemento("p") {
+            enlace("Windows, Mac y Linux", "{CÓDIGO}/releases/latest").clase("boton")
+        }
+        párrafo("No van firmadas, así que Windows y Mac te avisarán al abrirla la primera vez.").clase("pequeño")
+    }
+    elemento("footer") {
+        elemento("p") {
+            texto("Ñ es software libre, con licencia ")
+            enlace("AGPL 3.0", "{CÓDIGO}/blob/main/LICENSE")
+            texto(". Lo que hagas con Ñ es tuyo. Aún cambia de una versión a otra; lo que falta está en la ")
+            enlace("hoja de ruta", "{CÓDIGO}/blob/main/HOJA_DE_RUTA.md")
+            texto(", y los fallos se cuentan ")
+            enlace("aquí", "{CÓDIGO}/issues")
+            texto(".")
+        }
+    }
+}
