@@ -133,6 +133,8 @@ export async function servirSitio(compilar: Compilar, carpeta: string, puerto: n
   const servidor = createServer(async (pet, res) => {
     // Solo se atiende a este equipo por su nombre: así otra página abierta en el navegador no puede hacerse pasar por esta.
     if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(pet.headers.host ?? "")) { res.writeHead(403).end(); return; }
+    // Otra página abierta en el navegador no puede llevarse el programa.
+    res.setHeader("cross-origin-resource-policy", "same-origin");
     const ruta = new URL(pet.url!, "http://localhost").pathname;
     if (ruta === "/cambios") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" }).write("\n");

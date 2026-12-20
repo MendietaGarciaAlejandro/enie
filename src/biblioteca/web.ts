@@ -80,6 +80,14 @@ export function descargar(nombre: string, contenido: Blob): void {
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
 export const piezas: { poner?(etiqueta: string, montar: Montar, datos: unknown): void; reaccionar?(bloque: unknown, ...valores: unknown[]): void } = {};
+/** Donde va una dirección, que podría llevar código dentro. */
+const DIRECCIONES = new Set(["href", "xlink:href", "src", "action", "formaction", "data", "poster", "ping"]);
+/** Si al abrirla se ejecutaría código. Lo dice el propio navegador, porque él entiende también «java\nscript:». */
+function llevaCodigo(direccion: string, imagen = false): boolean {
+  let protocol = "";
+  try { ({ protocol } = new URL(direccion, "http://a/")); } catch { /* no lleva a ningún sitio */ }
+  return protocol === "javascript:" || protocol === "vbscript:" || (protocol === "data:" && !imagen);
+}
 const nuevo = (etiqueta: string, texto?: string): Nodo => ({ etiqueta, texto, atributos: {}, clases: [], estilos: {}, sucesos: {}, hijos: [] });
 
 const ESTILO = `
@@ -389,7 +397,14 @@ función guardado(nombre: Texto): Cualquiera
         const e = {
           clase(nombre: string, cuando = true) { if (cuando) fuera.clases.push(nombre); return e; },
           estilo(propiedad: string, valor: unknown) { fuera.estilos[propiedad] = $.aTexto(valor); return e; },
-          atributo(nombre: string, valor: unknown = true) { if (valor === false || valor == null) delete dentro.atributos[nombre]; else dentro.atributos[nombre] = valor === true ? "" : $.aTexto(valor); return e; },
+          atributo(nombre: string, valor: unknown = true) {
+            const n = nombre.toLowerCase();
+            if (/^on/.test(n)) throw new ErrorEjecucion(`«${nombre}» no se puede poner así: usa .al("${n.slice(2)}") { … }`);
+            if (n === "srcdoc") throw new ErrorEjecucion("«srcdoc» no se puede usar: metería una página entera dentro de un texto");
+            if (DIRECCIONES.has(n) && valor != null && llevaCodigo($.aTexto(valor), ["img", "audio", "video", "source", "track"].includes(dentro.etiqueta))) throw new ErrorEjecucion(`«${nombre}» no puede llevar una dirección que ejecute código`);
+            if (valor === false || valor == null) delete dentro.atributos[nombre]; else dentro.atributos[nombre] = valor === true ? "" : $.aTexto(valor);
+            return e;
+          },
           ayuda(texto: string) { dentro.atributos.title = texto; return e; },
           desactivado(cuando = true) { if (cuando) dentro.atributos.disabled = ""; return e; },
           clave(valor: unknown) { fuera.clave = $.aTexto(valor); return e; },
@@ -454,7 +469,7 @@ función guardado(nombre: Texto): Cualquiera
           return elemento(n);
         },
         enlace(c: unknown, direccion: string) {
-          if (/^\s*(javascript|data|vbscript):/i.test(direccion)) throw new ErrorEjecucion("Un enlace no puede ejecutar código: usa un botón");
+          if (llevaCodigo(direccion)) throw new ErrorEjecucion("Un enlace no puede ejecutar código: usa un botón");
           const n = poner(conTexto("a", c));
           n.atributos.href = direccion;
           return elemento(n);

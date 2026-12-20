@@ -19,6 +19,8 @@ export class Decimal {
   constructor(n: bigint, escala: number) { this.n = n; this.escala = escala; }
 
   static leer(s: string): Decimal | undefined {
+    // Un número con millones de cifras, que solo puede venir de fuera y con mala idea, pararía el programa.
+    if (s.length > 10_000) return undefined;
     const m = /^\s*([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d{1,3}))?\s*$/.exec(s);
     if (!m) return undefined;
     const frac = m[3] ?? "";

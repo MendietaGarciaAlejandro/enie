@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { extname, join, normalize, resolve, sep } from "node:path";
+import { extname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import type { Biblioteca } from "../ejecucion/ejecutor.ts";
 import { ErrorEjecucion } from "../ejecucion/errores.ts";
 import { Hilo } from "../ejecucion/hilos.ts";
@@ -44,6 +44,9 @@ export async function archivoDe(carpeta: string, trozos: string[]): Promise<((re
   try {
     let s = await stat(archivo);
     if (s.isDirectory()) s = await stat(archivo = join(archivo, "index.html"));
+    // Se mira otra vez con su nombre de verdad: en Windows, «.secreto» también se puede llamar «SECRET~1», y un enlace puede llevar fuera.
+    const real = relative(await realpath(carpeta), await realpath(archivo));
+    if (isAbsolute(real) || real.split(sep).some((t) => t.startsWith("."))) return;
     const tipo = TIPOS[extname(archivo).toLowerCase()] ?? "application/octet-stream";
     return (res) => {
       res.writeHead(200, { "content-type": /^text|json/.test(tipo) ? `${tipo}; charset=utf-8` : tipo, "content-length": s.size });
@@ -71,6 +74,11 @@ async function leerCuerpo(pet: IncomingMessage): Promise<string> {
   return Buffer.concat(trozos).toString("utf8");
 }
 
+/**
+ * Para las páginas hechas en Ñ: solo se ejecuta su propio programa, aunque alguien consiga meter código en un texto.
+ * «unsafe-eval» es por cómo se cargan los programas al ejecutarlos con la orden «enie»; y «blob:», por el reloj de la música.
+ */
+const SOLO_SU_PROGRAMA = "script-src 'self' 'unsafe-eval' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'";
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
 export function crearServidor(entorno: () => EntornoServidor): Biblioteca {
@@ -79,6 +87,7 @@ export function crearServidor(entorno: () => EntornoServidor): Biblioteca {
 /* Lo que alguien ha pedido. */
 estructura Petición {
   método: Texto
+  /* Sin barras de más ni al final: «//notas/» llega como «/notas». */
   ruta: Texto
   /* Lo que va tras «?» en la dirección. */
   consulta: Mapa<Texto>
@@ -131,12 +140,14 @@ suspende función escuchar(puerto: Número = 8080, red: Lógico = falso)
           datos() { try { return deJson($, cuerpo); } catch { throw new MalPedido(400, cuerpo ? "Lo que se ha mandado no es JSON" : "No se ha mandado nada"); } },
         };
       };
-      const deCarpeta = (carpeta: string, saltar: number): Atender => async (_, ruta) => (await archivoDe(carpeta, trocear(ruta).slice(saltar))) ?? rechazo(404, "No existe");
+      const deCarpeta = (carpeta: string, saltar: number): Atender => async (_, __, ___, url) => (await archivoDe(carpeta, trocear(url.pathname).map(decodeURIComponent).slice(saltar))) ?? rechazo(404, "No existe");
 
       const contestar = (res: ServerResponse, r: Respuesta) => {
         const { contenido, estado, tipo, cabeceras } = r, nada = contenido == null;
         const cuerpo = nada ? "" : typeof contenido === "string" ? contenido : aJson($, contenido);
         res.writeHead(nada && estado === 200 ? 204 : estado, {
+          // Puede llevar datos de quien lo pide: no se guardan en el navegador ni por el camino, salvo que se diga otra cosa.
+          "cache-control": "no-store",
           ...(nada ? {} : { "content-type": tipo ?? (typeof contenido === "string" ? "text/plain; charset=utf-8" : "application/json; charset=utf-8") }), ...cabeceras,
         }).end(res.req.method === "HEAD" ? undefined : cuerpo);
       };
@@ -150,7 +161,8 @@ suspende función escuchar(puerto: Número = 8080, red: Lógico = falso)
         let trozos: string[];
         try { trozos = trocear(url!.pathname).map(decodeURIComponent); } catch { return rechazo(400, "La dirección no se entiende"); }
         const metodo = pet.method === "HEAD" ? "GET" : pet.method!;
-        const ruta = url!.pathname.split("/").map((t) => decodeURIComponent(t)).join("/");
+        // La misma que se usa para buscar quién atiende. Si no, con «/.//privado» se esquivaría a quien vigile lo que empieza por «/privado».
+        const ruta = `/${trozos.map((t) => t.replaceAll("/", "%2F")).join("/")}`;
         for (const b of antes) {
           const r = await new Hilo($.llamar(b, await peticion(pet, ruta, {}, url!)), {}).iniciar().fin;
           if (r instanceof Respuesta) return r;
@@ -185,8 +197,8 @@ suspende función escuchar(puerto: Número = 8080, red: Lógico = falso)
           const { paginas } = entorno(), app = `/${[...trocear(ruta), "app.js"].join("/")}`, lista = paginas?.[`${ruta} ${programa}`], pagina = lista ? async () => lista : entorno().pagina;
           if (!pagina) throw new ErrorEjecucion("Al compilar no se ha encontrado esta página: escribe su ruta y su programa entre comillas, en la propia llamada a servir_página");
           let hecha: ReturnType<typeof pagina> | undefined;
-          anadir("GET", ruta, false, async () => { hecha = pagina(desde(programa), app); return new Respuesta(200, (await hecha).html, "text/html; charset=utf-8", { "cache-control": "no-store" }); });
-          anadir("GET", app, false, async () => new Respuesta(200, (await (hecha ??= pagina(desde(programa), app))).js, "text/javascript; charset=utf-8", { "cache-control": "no-store" }));
+          anadir("GET", ruta, false, async () => { hecha = pagina(desde(programa), app); return new Respuesta(200, (await hecha).html, "text/html; charset=utf-8", { "content-security-policy": SOLO_SU_PROGRAMA }); });
+          anadir("GET", app, false, async () => new Respuesta(200, (await (hecha ??= pagina(desde(programa), app))).js, "text/javascript; charset=utf-8"));
           return null;
         },
         escuchar(puerto = 8080, red = false) {
@@ -195,6 +207,10 @@ suspende función escuchar(puerto: Número = 8080, red: Lógico = falso)
           rutas.sort((a, b) => Number(a.resto) - Number(b.resto) || (a.resto ? b.trozos.length - a.trozos.length : a.trozos.filter((t) => t.startsWith(":")).length - b.trozos.filter((t) => t.startsWith(":")).length));
           const s = createServer(async (pet, res) => {
             res.setHeader("x-content-type-options", "nosniff");
+            // Que otra web no pueda enseñar estas páginas dentro de la suya para que alguien pulse sin saber dónde, ni sepa desde cuál se llega.
+            res.setHeader("x-frame-options", "SAMEORIGIN");
+            res.setHeader("referrer-policy", "same-origin");
+            if (!red) res.setHeader("cross-origin-resource-policy", "same-origin");
             try {
               const r = await resolver(pet, red);
               if (typeof r === "function") r(res); else contestar(res, r);

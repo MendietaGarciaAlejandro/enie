@@ -1194,8 +1194,8 @@ No está en las páginas ni en el editor. Se explica en la [guía](GUIA.md#servi
 | `responder(contenido, estado = 200, tipo = nulo, cabeceras = nulo)` | Una `Respuesta` a medida |
 | `rechazar(estado, motivo)` | Contesta con un error: `devolver rechazar(404, "No existe")` |
 | `redirigir(dirección)` | Manda a otra dirección |
-| `servir_página(ruta, programa)` | Una página hecha con `ñ/web`. En un programa compilado o en una app, la página va ya hecha dentro |
-| `servir_carpeta(ruta, carpeta)` | Los archivos de una carpeta, menos los que empiezan por un punto |
+| `servir_página(ruta, programa)` | Una página hecha con `ñ/web`. Solo puede ejecutar su propio programa: no carga código de otros sitios. En un programa compilado o en una app, la página va ya hecha dentro |
+| `servir_carpeta(ruta, carpeta)` | Los archivos de una carpeta, menos los que empiezan por un punto y los enlaces que lleven fuera de ella |
 | `escuchar(puerto = 8080, red = falso)` | Empieza a atender. Con `red`, también a otros equipos |
 
 La `Petición` tiene `método`, `ruta`, `consulta` (lo que va tras `?`), `cabeceras`, `cuerpo` y `equipo` (desde dónde llega), y estos métodos: `parte(nombre)`, el trozo de la ruta que se llama así, y `datos()`, lo que se ha mandado en JSON. Las rutas de los archivos se cuentan desde la carpeta del programa.

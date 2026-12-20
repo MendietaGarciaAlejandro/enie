@@ -617,6 +617,49 @@ test("en un móvil: cabe todo, y al escribir quedan el código, las teclas que f
   await s.parar();
 });
 
+test("una página no ejecuta código que llegue en un dato, ni el de otros sitios", { timeout: 60_000 }, async () => {
+  writeFileSync(join(dir, "segura.enie"), `usar "ñ/web"
+usar "ñ/música"
+usar "js" como js
+variable malo = "<img src=x onerror=robado()>"
+variable dice: Lista<Texto> = []
+función intento(bloque: () => Elemento) { intentar { bloque() } capturar e { dice.agregar(e.mensaje) } }
+página("Segura") {
+    dice = []
+    párrafo(malo).ayuda(malo)
+    para d en ["javascript:robado()", "java\\nscript:robado()", " \\tJaVaScRiPt:robado()", "{js.String.fromCharCode(1)}javascript:robado()", "data:text/html,<script>robado()</script>"] {
+        intento(() => enlace("x", d))
+        intento(() => elemento("a", "y").atributo("href", d))
+        intento(() => elemento("iframe").atributo("src", d))
+        intento(() => elemento("button", "z").atributo("formaction", d))
+    }
+    intento(() => texto("x").atributo("onclick", "robado()"))
+    intento(() => elemento("iframe").atributo("srcdoc", malo))
+    para d en ["https://ejemplo.es/a?b=c", "#otra", "carpeta/pagina.html", "mailto:ana@ejemplo.es", "whatsapp://send"] { enlace("bueno", d).clase("bueno") }
+    imagen("data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=", "punto")
+    botón("Suena") { en_vivo "a" { nota(Do4)\n esperar(1) } }
+    elemento("output", dice.longitud())
+}
+`);
+  writeFileSync(join(dir, "segura_servidor.enie"), `usar "ñ/servidor"\nservir_página("/", "segura.enie")\nescuchar(0)\n`);
+  const s = enie("segura_servidor.enie");
+  await new Promise<void>((bien, mal) => { const t = Date.now(), mirar = () => (/localhost:\d+/.test(s.salida()) ? bien() : Date.now() - t > 20_000 ? mal(new Error(s.salida())) : setTimeout(mirar, 20)); mirar(); });
+  await ir(/http:\/\/localhost:\d+/.exec(s.salida())![0]);
+  assert.deepEqual(await ev(`await hasta(() => document.querySelector("output"), "que se vea"); const r = {}; window.robos = 0; window.robado = () => { window.robos++; };
+    r.rechazadas = document.querySelector("output").textContent; r.buenos = $$(".bueno").length; r.texto = $$("p")[0].textContent; r.imagenes = $$("img").length;
+    // Aunque alguien lograse meter HTML, el navegador no lo ejecuta, ni carga programas de fuera.
+    const d = document.createElement("div"); document.body.append(d); d.innerHTML = '<img src="no-existe" onerror="robado()"><a href="javascript:robado()">pulsa</a>'; d.querySelector("a").click();
+    const g = document.createElement("script"); g.textContent = "robado()"; document.body.append(g);
+    r.fuera = await new Promise((bien) => { document.addEventListener("securitypolicyviolation", (e) => { if (e.blockedURI.startsWith("https://ejemplo.invalid")) bien(e.effectiveDirective); }); const f = document.createElement("script"); f.src = "https://ejemplo.invalid/x.js"; document.body.append(f); });
+    await new Promise((x) => setTimeout(x, 200)); r.robos = window.robos;
+    // Y la música, que usa un reloj aparte, sigue funcionando.
+    let sonadas = 0; const antes = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...a) { sonadas++; return antes.apply(this, a); };
+    boton("Suena").click(); await hasta(() => sonadas > 1, "que el bucle siga"); return r;`),
+  { rechazadas: "22", buenos: 5, texto: "<img src=x onerror=robado()>", imagenes: 1, fuera: "script-src-elem", robos: 0 });
+  s.p.kill("SIGKILL");
+  await s.fin;
+});
+
 test("compartir un programa: va en el enlace, no pisa el de quien lo abre y avisa si puede ser peligroso", { timeout: 120_000 }, async () => {
   const s = await servir(join(raiz, "interfaz/principal.enie"));
   await ir(s.url);

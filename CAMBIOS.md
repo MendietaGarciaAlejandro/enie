@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+**Seguridad.** Si tienes un servidor o una página hechos con Ñ a los que llegue otra gente, actualiza y vuelve a crearlos.
+- Con `antes_de_atender`, una dirección escrita de cierta forma podía esquivar una comprobación hecha con el principio de `p.ruta`. El programa de gestión de ejemplo no estaba afectado.
+- En Windows, `servir_carpeta` podía enseñar un archivo oculto por su nombre corto. Tampoco se siguen ya los enlaces que lleven fuera de la carpeta.
+- `enlace` no reconocía todas las formas de escribir una dirección que ejecuta código. Ahora lo comprueba también `atributo`.
+- Nadie puede llenar la memoria ni dejar fuera a los demás mandando nombres enormes o muchos intentos de entrar, ni parar un programa con un número de millones de cifras.
+- Las páginas servidas con `servir_página` solo ejecutan su propio programa, y otra web no puede enseñarlas dentro de la suya.
 - Más rápido, sin cambiar ningún resultado: las cuentas con `Decimal`, unas nueve veces; las funciones que reciben otras funciones, unas seis; y las listas dentro de listas, más del doble.
 
 ## 0.4.0

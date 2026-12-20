@@ -97,7 +97,12 @@ exportar estructura Cuentas {
     función es_su_contraseña(id: Número, contraseña: Texto): Lógico {
         constante suyos: Lista<Guardado> = este.bd.consultar("SELECT * FROM enie_usuarios WHERE id = {id}")
         constante u = suyos.primero()
-        devolver u != nulo y coincide(contraseña.parte(0, 200), u.cifrada)
+        si u == nulo o contraseña.longitud() > 200 { devolver falso }
+        // Quien se encuentre una sesión abierta tampoco puede probar sin parar.
+        si no intento("#{id}", "") { lanzar "Demasiados intentos: espera un cuarto de hora" }
+        constante es = coincide(contraseña, u.cifrada)
+        si es { acierto("#{id}", "") }
+        devolver es
     }
 
     // Quién hace la petición, o nulo si no ha entrado.
@@ -112,9 +117,9 @@ exportar estructura Cuentas {
         variable e: Entrada? = nulo
         intentar { e = p.datos() } capturar { devolver rechazar(400, "Faltan el nombre y la contraseña") }
         constante d = e
-        si d == nulo o d.contraseña.longitud() > 200 { devolver rechazar(401, NO_VALE) }
-        constante quien = "{unificado(d.nombre)} {p.equipo}"
-        si no intento(quien) { devolver rechazar(429, "Demasiados intentos: espera un cuarto de hora") }
+        si d == nulo o d.contraseña.longitud() > 200 o d.nombre.longitud() > 100 { devolver rechazar(401, NO_VALE) }
+        constante quien = unificado(d.nombre)
+        si no intento(quien, p.equipo) { devolver rechazar(429, "Demasiados intentos: espera un cuarto de hora") }
 
         constante suyos: Lista<Guardado> = este.bd.consultar("SELECT * FROM enie_usuarios WHERE único = {unificado(d.nombre)}")
         constante u = suyos.primero()
@@ -123,7 +128,7 @@ exportar estructura Cuentas {
         variable es = falso
         intentar { es = coincide(d.contraseña, si u == nulo entonces modelo sino u.cifrada) } capturar x { devolver rechazar(503, x.mensaje) }
         si u == nulo o no es { devolver rechazar(401, NO_VALE) }
-        acierto(quien)
+        acierto(quien, p.equipo)
         devolver este.abrir_sesión(p, Usuario(u.id, u.nombre, u.administrador))
     }
     // Deja dentro a quien hace la petición, sin preguntar más: por ejemplo, tras crear su cuenta.
