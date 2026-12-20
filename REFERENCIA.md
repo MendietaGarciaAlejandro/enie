@@ -404,6 +404,14 @@ constante t = extremos([4, 9, 2])
 mostrar(t, t[1]) // → (2, 9) 9
 ```
 
+Los últimos valores se pueden dejar sin poner si su tipo admite `nulo`:
+
+```enie
+función ver(punto: (Número, Número, Número?)) { mostrar(punto) }
+ver((1, 2)) // → (1, 2, nulo)
+ver((1, 2, 3)) // → (1, 2, 3)
+```
+
 Si una función recibe una tupla, al pasarla se puede escribir con un nombre para cada parte:
 
 ```enie
@@ -1080,7 +1088,7 @@ canción([
 | `canción(pistas)` | Toca las pistas a la vez, y al final vuelve a empezar. Los cambios entran al repetirse cada bloque |
 | `pista(nombre, bloques, volumen = 1, lado = 0, eco = 0, reverberación = 0, callada = falso)` | Una `Pista`. Suena un bloque cada vez. El volumen va de 0 a 2; el lado, de -1 (izquierda) a 1 (derecha); el eco y la reverberación, de 0 a 1 |
 | `rejilla(filas, paso = 0.25)` | Un ritmo dibujado: `rejilla({ bombo: "x...x...", caja: "..x...xo" })`. En cada paso, `x` es un golpe, `o` uno suave, y un punto, nada |
-| `notas(lista, dura = 4, sinte = "triángulo", volumen = 0.7)` | Una melodía dibujada. De cada nota, su altura, en qué pulso empieza y cuántos dura: `notas([(Do4, 0, 1), (Mi4, 1, 2)])`. El primer pulso es el 0, y `dura` es lo que ocupa todo |
+| `notas(lista, dura = 4, sinte = "triángulo", volumen = 0.7)` | Una melodía dibujada. De cada nota, su altura, en qué pulso empieza, cuántos dura y, si se quiere, su fuerza, donde 1 es lo normal: `notas([(Do4, 0, 1), (Mi4, 1, 2, 0.5)])`. El primer pulso es el 0, y `dura` es lo que ocupa todo |
 | `bloque(suena, compás = 1, dura = 4)` | Un `Bloque`, con la función que `suena`, el `compás` en que empieza y los que `dura` |
 
 ### ñ/midi
@@ -1188,7 +1196,7 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `solo_pista(código, pista)`, `mezclar_pista(nombre, volumen, lado)` | El programa con las demás pistas calladas; y cambiar al momento una que suena, sin tocar el programa |
 | `funciones_de(código)`, `meter_función(código, función_)`, `solo_función(código, nombre)` | Las funciones que pueden ser un bloque, como lista de `FunciónEscrita`; el programa con una más; y el programa tocando solo una |
 | `bloque_visual(código, nombre)`, `cambiar_bloque(código, nombre, nuevo)`, `bloque_nuevo(clase)` | Cómo se dibuja una función hecha con `rejilla` o con `notas`, o `nulo` si hace algo más; el programa con otro dibujo; y el código de una para empezar, `"ritmo"` o `"melodía"` |
-| `fila_de_ritmo(muestra, pasos)`, `nota_puesta(tono, pulso, dura)` | Para añadirlas a un `BloqueVisual` |
+| `fila_de_ritmo(muestra, pasos)`, `nota_puesta(tono, pulso, dura, fuerza = 1)` | Para añadirlas a un `BloqueVisual` |
 | `llamar_función(código, nombre, nuevo)` | El programa con otro nombre para esa función, o `nulo` si no vale o ya se usa |
 | `nombre_de_nota(tono)`, `percusiones()`, `instrumentos()` | `"Do4"` para 60, y lo que trae Ñ para tocar |
 | `carpeta_de_música()`, `abrir_carpeta_de_música()` | Dónde guarda Ñ Studio sus archivos en la app, o `nulo` en un navegador; y enseñarla |
@@ -1207,7 +1215,7 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `sonados()`, `onda(puntos = 256)` | Lo que ha sonado hace poco, como lista de `Sonado`, y la onda de los altavoces |
 | `segundo()`, `pulso_en(segundo)`, `segundo_de(pulso)` | El reloj de lo que se oye |
 
-Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`. Una `PistaPuesta`, `nombre`, `bloques`, `volumen`, `lado`, `eco`, `reverberación` y `callada`; un `BloquePuesto`, `nombre`, `compás` y `dura`; una `FunciónEscrita` y una `MúsicaGuardada`, `nombre` y `código`. Un `BloqueVisual`, `clase`, `filas`, `paso`, `notas`, `dura`, `sinte` y `volumen`; una `FilaDeRitmo`, `muestra` y `pasos`; una `NotaPuesta`, `tono`, `pulso` y `dura`. Una `Lección`, `título`, `explicación`, `código`, `reto` y `solución`.
+Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`. Una `PistaPuesta`, `nombre`, `bloques`, `volumen`, `lado`, `eco`, `reverberación` y `callada`; un `BloquePuesto`, `nombre`, `compás` y `dura`; una `FunciónEscrita` y una `MúsicaGuardada`, `nombre` y `código`. Un `BloqueVisual`, `clase`, `filas`, `paso`, `notas`, `dura`, `sinte` y `volumen`; una `FilaDeRitmo`, `muestra` y `pasos`; una `NotaPuesta`, `tono`, `pulso`, `dura` y `fuerza`. Una `Lección`, `título`, `explicación`, `código`, `reto` y `solución`.
 
 ### ñ/red
 

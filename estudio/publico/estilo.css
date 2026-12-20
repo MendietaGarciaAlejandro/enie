@@ -61,7 +61,7 @@ select { min-height: 2rem; font: inherit; color: var(--tinta); background: #1015
 .fila-ritmo button.pulso { border-color: #607183; }
 .fila-ritmo button.golpe { background: var(--color); border-color: #fff9; }
 .fila-ritmo button.suave { background: linear-gradient(transparent 50%, var(--color) 50%); border-color: #fff6; }
-.melodía { display: flex; overflow: auto; max-height: 24rem; background: var(--hoja); border: 1px solid var(--raya); border-radius: 5px; }
+.melodía { display: grid; grid-template-columns: 3.25rem max-content; align-content: start; overflow: auto; max-height: 28rem; background: var(--hoja); border: 1px solid var(--raya); border-radius: 5px; }
 .teclado { flex: none; width: 3.25rem; position: sticky; left: 0; z-index: 2; }
 .teclado span { display: block; height: 15px; padding-right: .35rem; text-align: right; font-size: .75rem; line-height: 15px; color: #1a232b; background: #e4ebf1; border-bottom: 1px solid #b8c4cf; }
 .teclado .negra { color: #cdd8e2; background: #2a343e; }
@@ -69,9 +69,15 @@ select { min-height: 2rem; font: inherit; color: var(--tinta); background: #1015
 .notas { position: relative; flex: none; touch-action: none; cursor: crosshair; background: repeating-linear-gradient(90deg, #5a6c7d 0 1px, transparent 1px 96px), repeating-linear-gradient(90deg, #2b3540 0 1px, transparent 1px 24px); }
 .notas > i { position: absolute; left: 0; right: 0; height: 15px; pointer-events: none; border-bottom: 1px solid #2b354080; }
 .notas > i.negra { background: #0003; }
-.nota { position: absolute; height: 14px; min-height: 0; padding: 0; background: var(--color); border: 1px solid #fff9; border-right: 3px solid #fffc; border-radius: 3px; cursor: grab; touch-action: none; }
-.nota:hover:not(:disabled) { background: var(--color); filter: brightness(1.15); }
+.nota { position: absolute; height: 14px; min-height: 0; padding: 0; background: color-mix(in srgb, var(--color) var(--fuerza, 100%), #1b222a); border: 1px solid #fff9; border-right: 3px solid #fffc; border-radius: 3px; cursor: grab; touch-action: none; }
+.nota:hover:not(:disabled) { background: color-mix(in srgb, var(--color) var(--fuerza, 100%), #1b222a); filter: brightness(1.15); }
 .nota.moviendo { opacity: .8; }
+/* Siempre a la vista, aunque se suba o se baje por el teclado. */
+.rótulo-fuerza, .fuerzas { position: sticky; bottom: 0; z-index: 2; border-top: 1px solid #5a6c7d; background-color: #161c22; }
+.rótulo-fuerza { left: 0; z-index: 3; padding: .2rem .35rem 0 0; text-align: right; font-size: .75rem; color: var(--tenue); font-variant-numeric: tabular-nums; }
+.fuerzas { box-sizing: content-box; overflow: hidden; touch-action: none; cursor: ns-resize; }
+.fuerzas > i { position: absolute; left: 0; right: 0; border-top: 1px dashed #5a6c7d; pointer-events: none; }
+.fuerzas > b { position: absolute; bottom: 0; width: 10px; background: var(--color); border: 1px solid #fff9; border-bottom: 0; border-radius: 2px 2px 0 0; pointer-events: none; }
 /* Siempre a la vista, aunque se baje por el dibujo o por el código. */
 .tiempo { position: sticky; top: 0; z-index: 3; flex: none; max-height: 50%; display: flex; overflow-y: auto; background: var(--hoja); border-bottom: 1px solid var(--raya); }
 .rótulos { flex: none; width: 11.5rem; padding-top: 1.75rem; border-right: 1px solid var(--raya); }

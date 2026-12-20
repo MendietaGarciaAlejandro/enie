@@ -58,6 +58,8 @@ estructura NotaPuesta {
   tono: Número
   pulso: Número
   dura: Número
+  /* 1 es lo normal */
+  fuerza: Número
 }
 /* Un bloque que se puede dibujar. La clase es "ritmo", que usa las filas y el paso, o "melodía", que usa lo demás. */
 estructura BloqueVisual {
@@ -78,7 +80,7 @@ función bloque_nuevo(clase: Texto): Texto
 /* Una fila, para añadirla a un ritmo */
 función fila_de_ritmo(muestra: Texto, pasos: Texto): FilaDeRitmo
 /* Una nota, para añadirla a una melodía */
-función nota_puesta(tono: Número, pulso: Número, dura: Número): NotaPuesta
+función nota_puesta(tono: Número, pulso: Número, dura: Número, fuerza: Número = 1): NotaPuesta
 /* El programa con otro nombre para una de sus funciones, en todos los sitios. Nulo si el nombre no vale o ya se usa. */
 función llamar_función(código: Texto, nombre: Texto, nuevo: Texto): Texto?
 /* 60 es Do4 */

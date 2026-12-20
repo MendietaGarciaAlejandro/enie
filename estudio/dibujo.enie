@@ -67,6 +67,10 @@ constante REJA = 0.25
 constante ALTURAS = 25
 constante NEGRAS = [1, 3, 6, 8, 10]
 
+// La fuerza de las notas se ve debajo, como barras. La mitad de alto es una fuerza de 0,75, y arriba del todo, un acento.
+constante ALTO_FUERZA = 54
+constante MÁS_FUERZA = 1.5
+
 // La nota más aguda que se ve.
 variable techo = 84
 // De qué bloque son: al abrir otro se busca dónde tiene sus notas.
@@ -84,6 +88,12 @@ estructura Nota {
     movida: Lógico
 }
 variable en_mano: Nota? = nulo
+// Igual con la fuerza: de qué pulso, y cuánta. Las notas de un acorde cambian a la vez.
+estructura Fuerza {
+    pulso: Número
+    cuánta: Número
+}
+variable apretando: Fuerza? = nulo
 // La siguiente nota dura lo mismo que la última.
 variable costumbre = 1
 // Al mover una nota con el teclado cambia de sitio en la lista: así se sabe cuál tiene que seguir elegida.
@@ -106,6 +116,7 @@ exportar función editor_de_melodía(quién: Texto, b: BloqueVisual, cambia: (Bl
     si de_quién != quién {
         de_quién = quién
         en_mano = nulo
+        apretando = nulo
         centrar(b)
     }
     grupo {
@@ -131,6 +142,26 @@ exportar función editor_de_melodía(quién: Texto, b: BloqueVisual, cambia: (Bl
             .al("pointermove") { s => mover(s, b) }
             .al("pointerup") { _ => soltar(b, cambia) }
             .al("pointerleave") { _ => soltar(b, cambia) }
+        constante f = apretando
+        texto(si f == nulo entonces "Fuerza" sino por_cien(f.cuánta)).clase("rótulo-fuerza")
+        grupo {
+            elemento("i").estilo("top", "{ALTO_FUERZA - ALTO_FUERZA / MÁS_FUERZA}px")
+            para n en b.notas {
+                constante suya = si f != nulo y f.pulso == n.pulso entonces f.cuánta sino n.fuerza
+                elemento("b").estilo("left", "{n.pulso / REJA * ANCHO}px").estilo("height", "{mate.mínimo(suya, MÁS_FUERZA) / MÁS_FUERZA * ALTO_FUERZA}px")
+            }
+        }
+            .clase("fuerzas")
+            .ayuda("La fuerza de cada nota: pulsa o arrastra arriba y abajo")
+            .estilo("width", "{b.dura / REJA * ANCHO}px")
+            .estilo("height", "{ALTO_FUERZA}px")
+            .al("pointerdown") { s => apretar(s, b) }
+            .al("pointermove") { s =>
+                constante ya = apretando
+                si ya != nulo { ya.cuánta = fuerza_en(s.y) }
+            }
+            .al("pointerup") { _ => dejar_fuerza(b, cambia) }
+            .al("pointerleave") { _ => dejar_fuerza(b, cambia) }
     }.clase("melodía")
     grupo {
         opciones("Instrumento", instrumentos(), b.sinte) { x =>
@@ -147,8 +178,32 @@ exportar función editor_de_melodía(quién: Texto, b: BloqueVisual, cambia: (Bl
             botón("Más grave") { techo = mate.máximo(ALTURAS + 11, techo - 12) }
             botón("Añadir una nota") { añadir_nota(b, cambia) }
         }.clase("botones")
-        párrafo("Pulsa en un hueco para poner una nota, y en una nota para quitarla. Se arrastran, y se alargan por el borde derecho.").clase("nada")
+        párrafo("Pulsa en un hueco para poner una nota, y en una nota para quitarla. Se arrastran, y se alargan por el borde derecho. Las barras de abajo son su fuerza.").clase("nada")
     }.clase("ajustes")
+}
+
+función por_cien(x: Número): Texto { devolver "{(x * 100).redondear()} %" }
+función con_tope(x: Número): Número { devolver mate.máximo(0.1, mate.mínimo(MÁS_FUERZA, (x * 10).redondear() / 10)) }
+función fuerza_en(y: Número): Número { devolver con_tope((ALTO_FUERZA - y) / ALTO_FUERZA * MÁS_FUERZA) }
+// No hace falta acertar en la barra: vale la más cercana, si no está lejos.
+función apretar(s: Suceso, b: BloqueVisual) {
+    variable cerca = ANCHO
+    variable pulso = -1
+    para n en b.notas {
+        constante lejos = (n.pulso / REJA * ANCHO + 5 - s.x).absoluto()
+        si lejos < cerca {
+            cerca = lejos
+            pulso = n.pulso
+        }
+    }
+    si pulso >= 0 { apretando = Fuerza(pulso, fuerza_en(s.y)) }
+}
+función dejar_fuerza(b: BloqueVisual, cambia: (BloqueVisual) => Nada) {
+    constante f = apretando
+    si f == nulo { devolver }
+    apretando = nulo
+    para n en b.notas { si n.pulso == f.pulso { n.fuerza = f.cuánta } }
+    cambia(b)
 }
 
 función una_nota(b: BloqueVisual, i: Número, cambia: (BloqueVisual) => Nada) {
@@ -165,17 +220,18 @@ función una_nota(b: BloqueVisual, i: Número, cambia: (BloqueVisual) => Nada) {
         .clase("nota")
         .clase("moviendo", mía)
         .atributo("type", "button")
-        .atributo("aria-label", "{nombre_de_nota(n.tono)}, en el pulso {n.pulso + 1}, dura {n.dura}")
+        .atributo("aria-label", "{nombre_de_nota(n.tono)}, en el pulso {n.pulso + 1}, dura {n.dura}{si n.fuerza == 1 entonces "" sino ", fuerza {por_cien(n.fuerza)}"}")
         .estilo("left", "{pulso / REJA * ANCHO}px")
         .estilo("top", "{(techo - tono) * ALTO}px")
         .estilo("width", "{dura / REJA * ANCHO}px")
+        .estilo("--fuerza", "{30 + mate.mínimo(n.fuerza, 1) * 70}%")
         .enfocado(s != nulo y s[0] == n.tono y s[1] == n.pulso)
         .al("focus") { _ => sigue = nulo }
         .al("pointerdown") { s =>
             en_mano = Nota(i, s.x > n.dura / REJA * ANCHO - 8, s.x / ANCHO * REJA, n.tono, n.pulso, n.dura, falso)
         }
         .al("keydown") { s =>
-            constante antes = (n.tono, n.pulso, n.dura)
+            constante antes = (n.tono, n.pulso, n.dura, n.fuerza)
             según s.tecla {
                 "ArrowUp" => n.tono = mate.mínimo(119, n.tono + 1)
                 "ArrowDown" => n.tono = mate.máximo(12, n.tono - 1)
@@ -183,10 +239,12 @@ función una_nota(b: BloqueVisual, i: Número, cambia: (BloqueVisual) => Nada) {
                 "ArrowRight" => n.pulso = mate.mínimo(b.dura - REJA, n.pulso + REJA)
                 "+" => n.dura += REJA
                 "-" => n.dura = mate.máximo(REJA, n.dura - REJA)
+                "PageUp" => n.fuerza = con_tope(n.fuerza + 0.1)
+                "PageDown" => n.fuerza = con_tope(n.fuerza - 0.1)
                 "Delete", "Backspace" => b.notas.quitar(i)
                 sino => {}
             }
-            si s.tecla == "Delete" o s.tecla == "Backspace" o antes != (n.tono, n.pulso, n.dura) {
+            si s.tecla == "Delete" o s.tecla == "Backspace" o antes != (n.tono, n.pulso, n.dura, n.fuerza) {
                 s.evitar()
                 sigue = (n.tono, n.pulso)
                 cambia(b)

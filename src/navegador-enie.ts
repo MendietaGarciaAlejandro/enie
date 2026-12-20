@@ -286,7 +286,7 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
         cambiar_bloque: (codigo: string, nombre: string, nuevo: BloqueVisual) => cambiarBloque(codigo, nombre, nuevo),
         bloque_nuevo: (clase: string) => bloqueNuevo(clase === "ritmo" ? "ritmo" : "melodía"),
         fila_de_ritmo: (muestra: string, pasos: string) => ({ muestra, pasos }),
-        nota_puesta: (tono: number, pulso: number, dura: number) => ({ tono, pulso, dura }),
+        nota_puesta: (tono: number, pulso: number, dura: number, fuerza = 1) => ({ tono, pulso, dura, fuerza }),
         llamar_funcion: (codigo: string, nombre: string, nuevo: string) => llamarFuncion(codigo, nombre, nuevo) ?? null,
         carpeta_de_musica: () => carpetaDeMusica()?.carpeta ?? null,
         leer_musica: async (estante: string) => (await carpetaDeMusica()?.leer(estante)) ?? [],

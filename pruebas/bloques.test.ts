@@ -48,9 +48,21 @@ test("las notas valen en cualquier orden, y un signo raro se explica", async () 
   assert.match(mal.fallos.join(), /«\?» no es nada/);
 });
 
+test("cada nota puede llevar su fuerza, y lo de antes sigue valiendo", async () => {
+  const e = escenario();
+  // Escritas aquí, con y sin fuerza; y en una lista hecha con un cálculo, que solo tiene tres valores.
+  e.evaluar('usar "ñ/estudio"\nnotas([(Do4, 0, 1), (Re4, 1, 1, 0.5), (Mi4, 2, 1, 1.5)], dura: 3, volumen: 0.6)\nnotas([65, 67].mapear(t => (t, 0, 1)), dura: 1)');
+  await e.hasta(3);
+  assert.deepEqual(e.fallos, []);
+  assert.deepEqual(e.sonados.map((s) => [s.tono, +s.volumen.toFixed(3)]), [[60, 0.6], [62, 0.3], [64, 0.9], [65, 0.7], [67, 0.7]]);
+  assert.match(errores('usar "ñ/estudio"\nnotas([(Do4, 0)])').join(), /Número/);
+  assert.match(errores('usar "ñ/estudio"\nnotas([(Do4, 0, 1, 1, 1)])').join(), /Número/);
+  assert.match(errores('usar "ñ/estudio"\nnotas([(Do4, 0, 1, "a")])').join(), /Texto/);
+});
+
 test("se lee el dibujo de un bloque, y lo escrito de otra forma se deja en paz", () => {
   assert.deepEqual(bloqueVisual(PROGRAMA, "ritmo"), { clase: "ritmo", filas: [{ muestra: "bombo", pasos: "x...x..." }, { muestra: "caja", pasos: "..x...xo" }], paso: 0.25, notas: [], dura: 4, sinte: "triangulo", volumen: 0.7 });
-  assert.deepEqual(bloqueVisual(PROGRAMA, "melodia")!.notas, [{ tono: 60, pulso: 0, dura: 1 }, { tono: 64, pulso: 0.5, dura: 0.25 }, { tono: 66, pulso: 2, dura: 2 }]);
+  assert.deepEqual(bloqueVisual(PROGRAMA, "melodia")!.notas, [{ tono: 60, pulso: 0, dura: 1, fuerza: 1 }, { tono: 64, pulso: 0.5, dura: 0.25, fuerza: 1 }, { tono: 66, pulso: 2, dura: 2, fuerza: 1 }]);
   assert.equal(bloqueVisual(PROGRAMA, "melodía")!.sinte, "marimba");
   assert.equal(bloqueVisual(PROGRAMA, "otra"), undefined);
   for (const c of ["tocar(bombo)", 'rejilla({ bombo: "x" })\nesperar(1)', "rejilla(filas)", 'rejilla({ bombo: "x{1}" })', 'rejilla({ bombo: "x?" })', 'rejilla({ a: "xx", b: "x" })', "notas([(n, 0, 1)])", "notas([(Do4, 0)])", "notas([(Do4 + 1, 0, 1)])", "notas([(Do4, 0, 1)], 4)", "notas([], otro: 1)", "si x { notas([]) }"]) {
@@ -71,15 +83,15 @@ test("lo que se dibuja deja un código en orden, que se vuelve a leer igual", ()
   const b = bloqueVisual(PROGRAMA, "ritmo")!, m = bloqueVisual(PROGRAMA, "melodía")!;
   b.filas.push({ muestra: 'mi "sonido" 1', pasos: "x......." });
   b.paso = 0.5;
-  m.notas.push({ tono: 61, pulso: 0, dura: 0.5 });
+  m.notas.push({ tono: 61, pulso: 0, dura: 0.5, fuerza: 0.6 });
   Object.assign(m, { dura: 8, volumen: 0.5, sinte: "triangulo" });
   const r = cambiarBloque(cambiarBloque(PROGRAMA, "ritmo", b), "melodía", m);
   assert.deepEqual(errores(r), []);
   assert.equal(formatear(r).split("canción")[0], r.split("canción")[0]);
   assert.deepEqual(bloqueVisual(r, "ritmo"), b);
   // Las notas quedan ordenadas por su pulso, y las de a la vez, de aguda a grave.
-  assert.deepEqual(bloqueVisual(r, "melodía"), { ...m, notas: [{ tono: 61, pulso: 0, dura: 0.5 }, { tono: 60, pulso: 0, dura: 1 }, { tono: 64, pulso: 0.5, dura: 0.25 }, { tono: 66, pulso: 2, dura: 2 }] });
-  assert.ok(r.includes("// Mi ritmo.") && r.includes("(Do4s, 0, 0.5)"), r);
+  assert.deepEqual(bloqueVisual(r, "melodía"), { ...m, notas: [{ tono: 61, pulso: 0, dura: 0.5, fuerza: 0.6 }, { tono: 60, pulso: 0, dura: 1, fuerza: 1 }, { tono: 64, pulso: 0.5, dura: 0.25, fuerza: 1 }, { tono: 66, pulso: 2, dura: 2, fuerza: 1 }] });
+  assert.ok(r.includes("// Mi ritmo.") && r.includes("(Do4s, 0, 0.5, 0.6),\n        (Do4, 0, 1),"), r);
   for (const clase of ["ritmo", "melodía"] as const) {
     const n = bloqueNuevo(clase);
     assert.equal(formatear(n), `${n}\n`);

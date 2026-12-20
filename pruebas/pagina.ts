@@ -839,6 +839,20 @@ test("Ñ Studio: dibujar un ritmo y una melodía escribe su código", { timeout:
       "Mi5, en el pulso 2, dura 1|Mi5, en el pulso 3, dura 1", "Mi5, en el pulso 3, dura 1", 'notas([ (Fa5, 0.5, 1.25), (Mi5, 1, 1), ], sinte: "piano")', "Fa5, en el pulso 1.5, dura 1.25", 1, 2, true,
     ]);
 
+    // La fuerza: la barra de una nota se arrastra, y las de un acorde cambian a la vez. Con el teclado, Re Pág y Av Pág.
+    const barra = async (col: number, y: number, aY = y) => {
+      const [x, y0] = await ev(`const r = document.querySelector(".fuerzas").getBoundingClientRect(); return [r.x, r.y + 1];`) as [number, number], px = x + col * 24 + 8;
+      await pedir({ raton: [["mousePressed", px, y0 + y], ["mouseMoved", px, y0 + (y + aY) / 2], ["mouseMoved", px, y0 + aY], ["mouseReleased", px, y0 + aY]] });
+      await ev("await ya(); await ya();");
+    };
+    await barra(4, 18, 36);
+    assert.equal(await escrito(), 'notas([ (Fa5, 0.5, 1.25), (Mi5, 1, 1, 0.5), ], sinte: "marimba")');
+    assert.deepEqual(await ev(`${AQUI} return [notas()[1], document.querySelector(".rótulo-fuerza").textContent];`), ["Mi5, en el pulso 2, dura 1, fuerza 50 %", "Fuerza"]);
+    await raton(4.5, 12);
+    await barra(4, 0);
+    assert.equal(await escrito(), 'notas([ (Fa5, 0.5, 1.25), (Mi5, 1, 1, 1.5), (Do5, 1, 1, 1.5), ], sinte: "marimba")');
+    assert.deepEqual(await ev(`${AQUI} $$("button.nota")[0].focus(); for (const key of ["PageDown", "PageDown", "PageUp", "PageDown"]) { document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); await ya(); await ya(); } return [cuerpo("melodía_2").includes("(Fa5, 0.5, 1.25, 0.8)"), document.activeElement.getAttribute("aria-label")];`), [true, "Fa5, en el pulso 1.5, dura 1.25, fuerza 80 %"]);
+
     // Lo que está escrito a mano se deja en el código. Y lo dibujado, suena.
     assert.deepEqual(await ev(`${AQUI} $$("aside .nombre").find((b) => b.textContent === "colchón").click(); await hasta(() => document.querySelector(".dibujo").textContent.includes("escrito a mano"), "que lo diga"); boton("Tocar").click(); await hasta(() => boton("Volver a tocar"), "que suene"); await new Promise((x) => setTimeout(x, 300)); const r = [$$(".fallo").length]; boton("Parar").click(); localStorage.clear(); return r;`), [0]);
   } finally { await pedir({ movil: null }); }

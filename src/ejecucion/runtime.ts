@@ -332,9 +332,10 @@ export function crearRuntime({ escribir, fallar }: OpcionesRuntime) {
       if (forma[0] === "generico") return v;
       if (forma[0] === "tupla") {
         const ps = forma[1];
-        if (!Array.isArray(v) || v.length !== ps.length) return fallo(`Esperaba una tupla de ${ps.length} valores, pero el valor es ${Array.isArray(v) ? `de ${v.length}` : nombreTipo(v)}`);
+        const puedeFaltar = (f: Forma) => Array.isArray(f) && f[0] === "nulable";
+        if (!Array.isArray(v) || v.length > ps.length || !ps.slice(v.length).every(puedeFaltar)) return fallo(`Esperaba una tupla de ${ps.length} valores, pero el valor es ${Array.isArray(v) ? `de ${v.length}` : nombreTipo(v)}`);
         const xs = ps.map((f, i) => a(v[i], f, deFila));
-        return v instanceof Tupla && xs.every((x, i) => x === v[i]) ? v : Tupla.of(...xs);
+        return v instanceof Tupla && v.length === ps.length && xs.every((x, i) => x === v[i]) ? v : Tupla.of(...xs);
       }
       const [c, de] = forma;
       if (c === "nulable") return v == null ? null : a(v, de, deFila);

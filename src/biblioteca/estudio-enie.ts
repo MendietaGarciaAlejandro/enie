@@ -52,15 +52,16 @@ exportar función rejilla(filas: Mapa<Texto>, paso: Número = 0.25) {
 }
 
 // Una melodía dibujada: de cada nota, su altura, en qué pulso empieza (el primero es el 0) y cuántos dura.
-exportar función notas(lista: Lista<(Número, Número, Número)>, dura: Número = 4, sinte: Texto = "triángulo", volumen: Número = 0.7) {
+// Puede llevar también su fuerza: 1 es lo normal, 0.5 la mitad y 1.5 un acento.
+exportar función notas(lista: Lista<(Número, Número, Número, Número?)>, dura: Número = 4, sinte: Texto = "triángulo", volumen: Número = 0.7) {
     variable va = 0
-    para (tono, pulso, largo) en lista.ordenada(n => n[1]) {
+    para (tono, pulso, largo, fuerza) en lista.ordenada(n => n[1]) {
         si pulso < dura {
             si pulso > va {
                 esperar(pulso - va)
                 va = pulso
             }
-            nota(tono, largo, volumen, sinte: sinte)
+            nota(tono, largo, volumen * (fuerza ?? 1), sinte: sinte)
         }
     }
     si dura > va { esperar(dura - va) }

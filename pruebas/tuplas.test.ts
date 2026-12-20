@@ -62,6 +62,24 @@ constante {nombre, edad: e} = js.JSON.parse("\\{\\"nombre\\": \\"Ana\\", \\"edad
 mostrar(a, b, nombre, e)
 constante m: (Número, Número) = js.JSON.parse("[1]")`, ["(1, 2.5) 3.5 [1,\"2.5\"]", "1 2 Ana 3", "! 7: Esperaba una tupla de 2 valores, pero el valor es de 1"]);
 
+da("a una tupla le pueden faltar los últimos valores, si pueden ser nulos", `usar "js" como js
+función ver(t: (Número, Texto?, Número?)) { mostrar(t, t[2] ?? "nada") }
+ver((1, "a", 2))
+ver((1, "a"))
+constante corta = (1, "b")
+ver(corta)
+mostrar(corta)
+constante l: Lista<(Número, Número?)> = [(1, 2), (3, nulo)]
+para (a, b) en l { mostrar(a, b) }
+constante m: Lista<(Número, Número?)> = [1, 2].mapear(x => (x, x * 2))
+mostrar(m)
+constante j: (Número, Número?) = js.JSON.parse("[7]")
+mostrar(j)`, ["(1, \"a\", 2) 2", "(1, \"a\", nulo) nada", "(1, \"b\", nulo) nada", "(1, \"b\")", "1 2", "3 nulo", "[(1, 2), (2, 4)]", "(7, nulo)"]);
+falla("a una tupla no le puede faltar lo que no puede ser nulo", `constante a: (Número, Número) = (1, 2)
+constante b: (Número, Número, Número) = a
+constante c: (Número, Número?) = (1, 2, 3)
+constante d: (Número, Número?, Número) = a`, /2: /, /3: /, /4: /);
+
 da("una lista corta al separarla", `constante [a, b] = [1]`, ["! 1: No existe la posición 1: hay 1 y se cuentan desde 0 (de 0 a 0)"]);
 
 da("funciones entre paréntesis y tipos que pueden ser nulos", `variable f: ((Número) => Número)? = nulo

@@ -8,7 +8,7 @@ import { analizarLexico, normalizar, sinTildes, type Token } from "./lexico.ts";
  */
 
 export interface FilaDeRitmo { muestra: string; /** Un signo por paso: «x» un golpe, «o» uno suave, y «.» nada. */ pasos: string }
-export interface NotaPuesta { tono: number; pulso: number; dura: number }
+export interface NotaPuesta { tono: number; pulso: number; dura: number; /** 1 es lo normal. */ fuerza: number }
 export interface BloqueVisual { clase: "ritmo" | "melodía"; filas: FilaDeRitmo[]; paso: number; notas: NotaPuesta[]; dura: number; sinte: string; volumen: number }
 interface Sitio { inicio: number; fin: number }
 
@@ -59,8 +59,8 @@ function leer(codigo: string, nombre: string): Leido | undefined {
         pedir("(");
         const t = ts[i++], tono = t.tipo === "numero" ? Number(t.valor) : t.tipo === "nombre" && Object.hasOwn(NOTAS, t.valor) ? NOTAS[t.valor] : undefined;
         if (tono === undefined || !Number.isInteger(tono)) throw new AMano();
-        pedir(","); const pulso = numero(); pedir(","); const dura = numero(); si(","); pedir(")");
-        b.notas.push({ tono, pulso, dura });
+        pedir(","); const pulso = numero(); pedir(","); const dura = numero(), fuerza = si(",") && !es(ts[i], ")") ? numero() : 1; si(","); pedir(")");
+        b.notas.push({ tono, pulso, dura, fuerza });
       });
       ajustes({ dura: () => { b.dura = numero(); }, sinte: () => { b.sinte = texto().valor; }, volumen: () => { b.volumen = numero(); } });
     }
@@ -78,7 +78,7 @@ function escribir(b: BloqueVisual): string {
     const clave = (m: string) => (/^[\p{L}_][\p{L}\p{N}_]*$/u.test(m) ? m : entreComillas(m));
     return `rejilla({\n${b.filas.map((f) => `        ${clave(f.muestra)}: "${f.pasos}",\n`).join("")}    }${b.paso === NADA.paso ? "" : `, paso: ${corto(b.paso)}`})`;
   }
-  const notas = b.notas.toSorted((x, y) => x.pulso - y.pulso || y.tono - x.tono).map((n) => `        (${nombreDeNota(n.tono)}, ${corto(n.pulso)}, ${corto(n.dura)}),\n`).join("");
+  const notas = b.notas.toSorted((x, y) => x.pulso - y.pulso || y.tono - x.tono).map((n) => `        (${nombreDeNota(n.tono)}, ${corto(n.pulso)}, ${corto(n.dura)}${n.fuerza === 1 ? "" : `, ${corto(n.fuerza)}`}),\n`).join("");
   return `notas([${notas ? `\n${notas}    ` : ""}]${b.dura === NADA.dura ? "" : `, dura: ${corto(b.dura)}`}${b.sinte === NADA.sinte ? "" : `, sinte: ${entreComillas(b.sinte)}`}${b.volumen === NADA.volumen ? "" : `, volumen: ${corto(b.volumen)}`})`;
 }
 

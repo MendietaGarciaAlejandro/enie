@@ -151,9 +151,11 @@ export function asignable(de: Tipo, a: Tipo): "si" | "comprobar" | "no" {
   if (a.c === "secuencia" && (de.c === "secuencia" || de.c === "lista")) return asignable(de.de, a.de);
   if ((a.c === "lista" && de.c === "lista") || (a.c === "mapa" && de.c === "mapa")) return asignable(de.de, a.de);
   if (a.c === "tupla" && de.c === "tupla") {
-    if (a.partes.length !== de.partes.length) return "no";
+    // Le pueden faltar los últimos, si pueden ser nulos. Al ejecutar se completa.
+    const faltan = a.partes.slice(de.partes.length);
+    if (a.partes.length < de.partes.length || faltan.some((x) => x.c !== "nulable")) return "no";
     const rs = de.partes.map((x, i) => asignable(x, a.partes[i]));
-    return rs.includes("no") ? "no" : rs.includes("comprobar") ? "comprobar" : "si";
+    return rs.includes("no") ? "no" : faltan.length || rs.includes("comprobar") ? "comprobar" : "si";
   }
   if ("args" in a && "args" in de) {
     // Caja<Numero> no vale como Caja<Numero?>: quien la reciba podría guardar un nulo dentro.

@@ -1,5 +1,10 @@
 # Cambios
 
+## Sin publicar
+
+- En Ñ Studio, cada nota de una melodía puede sonar más o menos fuerte: se arrastra su barra, debajo del teclado. En el código es un cuarto valor: `(Do4, 0, 1, 0.5)`.
+- A una tupla le pueden faltar los últimos valores si admiten `nulo`: `(1, 2)` vale donde se espera `(Número, Número, Número?)`.
+
 ## 0.5.0
 
 Canciones que se montan con el ratón, y música desde VS Code.
