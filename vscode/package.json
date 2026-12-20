@@ -1,7 +1,7 @@
 {
   "name": "enie",
   "displayName": "Ñ",
-  "description": "Colores, errores, sugerencias y formato para Ñ, el lenguaje de programación en español",
+  "description": "Colores, errores, sugerencias, formato y música en vivo para Ñ, el lenguaje de programación en español",
   "version": "0.4.2",
   "license": "AGPL-3.0-only",
   "publisher": "enie",
@@ -30,16 +30,30 @@
     ],
     "commands": [
       { "command": "enie.ejecutar", "title": "Ejecutar el programa", "category": "Ñ", "icon": "$(play)" },
-      { "command": "enie.probar", "title": "Pasar las pruebas", "category": "Ñ", "icon": "$(beaker)" }
+      { "command": "enie.probar", "title": "Pasar las pruebas", "category": "Ñ", "icon": "$(beaker)" },
+      { "command": "enie.tocar", "title": "Tocar, o cambiar lo que suena", "category": "Ñ", "icon": "$(unmute)" },
+      { "command": "enie.parar", "title": "Parar la música", "category": "Ñ", "icon": "$(debug-stop)" }
     ],
+    "keybindings": [
+      { "command": "enie.tocar", "key": "ctrl+enter", "mac": "cmd+enter", "when": "editorTextFocus && editorLangId == enie && enie.suena" },
+      { "command": "enie.parar", "key": "ctrl+.", "mac": "cmd+.", "when": "editorLangId == enie && enie.sonando" }
+    ],
+    "viewsContainers": { "panel": [{ "id": "enie", "title": "Ñ en vivo", "icon": "$(unmute)" }] },
+    "views": { "enie": [{ "id": "enie.vivo", "name": "Ñ en vivo", "type": "webview", "icon": "$(unmute)" }] },
     "menus": {
+      "editor/title": [
+        { "command": "enie.tocar", "when": "resourceLangId == enie && enie.suena", "group": "navigation@1" },
+        { "command": "enie.parar", "when": "resourceLangId == enie && enie.sonando", "group": "navigation@2" }
+      ],
       "editor/title/run": [
         { "command": "enie.ejecutar", "when": "resourceLangId == enie", "group": "1" },
         { "command": "enie.probar", "when": "resourceLangId == enie", "group": "2" }
       ],
       "commandPalette": [
         { "command": "enie.ejecutar", "when": "editorLangId == enie" },
-        { "command": "enie.probar", "when": "editorLangId == enie" }
+        { "command": "enie.probar", "when": "editorLangId == enie" },
+        { "command": "enie.tocar", "when": "editorLangId == enie" },
+        { "command": "enie.parar", "when": "enie.sonando" }
       ]
     },
     "configurationDefaults": {

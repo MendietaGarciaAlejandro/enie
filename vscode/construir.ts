@@ -13,5 +13,7 @@ await Promise.all([
   build({ ...comun, entryPoints: [`${aqui}/../src/cli.ts`], outfile: `${dist}/enie.mjs`, format: "esm", minify: true, external: ["esbuild", "pg-native"],
     // Las librerías de bases de datos usan «require», que en un módulo no existe.
     banner: { js: 'import { createRequire as $requerir } from "node:module"; const require = $requerir(import.meta.url);' } }),
+  // El panel donde suena la música, que es una página.
+  build({ ...comun, platform: "browser", entryPoints: [`${aqui}/src/panel.ts`], outfile: `${dist}/panel.js`, format: "iife", minify: true }),
   build({ ...comun, entryPoints: [`${aqui}/src/prueba.ts`], outfile: `${aqui}/dist-prueba/prueba.cjs`, format: "cjs", external: ["vscode"] }),
 ]);

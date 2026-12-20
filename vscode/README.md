@@ -9,4 +9,15 @@ Soporte para Ñ, el lenguaje de programación en español, en los archivos `.eni
 - **Formato** con `Mayús + Alt + F`.
 - **Ejecutar y pasar las pruebas** con los botones de arriba a la derecha. No hace falta instalar nada más.
 
-La música se escribe en la terminal en lugar de sonar. Para oírla, usa Ñ en vivo.
+## Música
+
+En un programa que usa `ñ/música`:
+
+- **Ctrl + Intro** lo toca, sin guardarlo. Si ya suena, el cambio entra en el siguiente compás, sin parar.
+- **Ctrl + .** para la música. También se puede con los botones de arriba a la derecha, o en la barra de abajo.
+- **Se ilumina lo que suena** en el propio código.
+- Si un bucle falla, se señala su línea y sigue sonando la versión anterior.
+
+En Mac es Cmd en lugar de Ctrl. El sonido sale del panel «Ñ en vivo», que se abre solo. La primera vez que tocas en cada ventana hay que pulsar un botón en él, porque VS Code no deja sonar a una extensión sin permiso.
+
+Ahí no se pueden usar archivos, bases de datos ni OSC, ni los sonidos que hayas añadido a Ñ en vivo. «Ejecutar el programa» sí abre archivos y bases de datos, pero escribe las notas en la terminal en lugar de tocarlas.

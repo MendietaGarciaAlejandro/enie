@@ -8,6 +8,7 @@ import type { Entorno } from "../../src/nucleo/compilador.ts";
 import type { ErrorEnie } from "../../src/nucleo/errores.ts";
 import { formatear } from "../../src/nucleo/formateador.ts";
 import { BIBLIOTECAS } from "../../src/terminal.ts";
+import { EnVivo } from "./musica.ts";
 
 /** La extensión usa el propio compilador de Ñ: lo que enseña es exactamente lo que dirá al ejecutar. */
 
@@ -57,7 +58,9 @@ function terminalDe(enie: string, orden: string, programa: string): vscode.Pseud
   };
 }
 
-export function activate(contexto: vscode.ExtensionContext): void {
+/** Lo que devuelve solo lo usan las pruebas. */
+export function activate(contexto: vscode.ExtensionContext): { vivo: EnVivo } {
+  const vivo = new EnVivo(contexto, entorno, idDe);
   const problemas = vscode.languages.createDiagnosticCollection("enie");
   const analisis = new Map<string, { version: number; analisis: Analisis }>();
   const relojes = new Map<string, ReturnType<typeof setTimeout>>();
@@ -65,9 +68,12 @@ export function activate(contexto: vscode.ExtensionContext): void {
   function revisar(d: vscode.TextDocument): Analisis {
     const a = analizar(idDe(d), entorno);
     analisis.set(idDe(d), { version: d.version, analisis: a });
+    if (vscode.window.activeTextEditor?.document === d) mirarSiSuena(a);
     problemas.set(d.uri, a.errores.map((e) => problema(d, e)));
     return a;
   }
+  /** Los botones de la música solo salen en los programas que la usan. */
+  function mirarSiSuena(a: Analisis) { void vscode.commands.executeCommand("setContext", "enie.suena", a.bibliotecas.has("ñ/motor")); }
   function problema(d: vscode.TextDocument, e: ErrorEnie): vscode.Diagnostic {
     const aqui = e.modulo === idDe(d);
     const pos = d.validatePosition(aqui ? new vscode.Position(e.posicion.linea - 1, e.posicion.columna - 1) : new vscode.Position(0, 0));
@@ -104,10 +110,23 @@ export function activate(contexto: vscode.ExtensionContext): void {
     await vscode.tasks.executeTask(tarea);
   }
 
+  async function tocar() {
+    const d = vscode.window.activeTextEditor?.document;
+    if (d?.languageId !== "enie") return;
+    // Primero se señalan sus errores, para que los de la música sean solo los que faltan.
+    alDia(d);
+    await vivo.tocar(d);
+  }
+
   contexto.subscriptions.push(
-    problemas,
+    problemas, vivo,
+    // Oculto, sigue sonando.
+    vscode.window.registerWebviewViewProvider("enie.vivo", vivo, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.window.onDidChangeActiveTextEditor((e) => { if (e?.document.languageId === "enie") mirarSiSuena(alDia(e.document)); }),
+    vscode.commands.registerCommand("enie.tocar", tocar),
+    vscode.commands.registerCommand("enie.parar", () => vivo.parar()),
     vscode.workspace.onDidOpenTextDocument(pronto),
-    vscode.workspace.onDidChangeTextDocument((e) => pronto(e.document)),
+    vscode.workspace.onDidChangeTextDocument((e) => { if (e.contentChanges.length) vivo.cambiado(e.document); pronto(e.document); }),
     vscode.workspace.onDidSaveTextDocument(pronto),
     vscode.workspace.onDidCloseTextDocument((d) => { problemas.delete(d.uri); analisis.delete(idDe(d)); }),
 
@@ -151,4 +170,5 @@ export function activate(contexto: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("enie.probar", () => correr("probar")),
   );
   for (const d of abiertos()) revisar(d);
+  return { vivo };
 }

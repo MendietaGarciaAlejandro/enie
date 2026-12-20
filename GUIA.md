@@ -79,6 +79,8 @@ code --install-extension instaladores/enie-vscode.vsix
 
 Da colores, errores mientras escribes, sugerencias, ayuda al pasar el ratón, ir a la definición, formato y botones para ejecutar y pasar las pruebas. Usa el mismo compilador que la orden `enie`, así que dice siempre lo mismo.
 
+También toca música: `Ctrl + Intro` toca el programa, o cambia lo que suena sin pararlo, y `Ctrl + .` lo para. Mientras, se ilumina en el código lo que se oye. La primera vez en cada ventana hay que pulsar un botón en el panel «Ñ en vivo», porque VS Code no deja sonar a una extensión sin permiso.
+
 ## El lenguaje
 
 ```

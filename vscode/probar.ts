@@ -33,11 +33,36 @@ const env = { ...Object.fromEntries(Object.entries(process.env).filter(([n]) => 
 const p = spawn(encontrar(), [
   `--user-data-dir=${join(dir, "perfil")}`, `--extensions-dir=${join(dir, "extensiones")}`,
   `--extensionDevelopmentPath=${import.meta.dirname}`, `--extensionTestsPath=${join(import.meta.dirname, "dist-prueba", "prueba.cjs")}`,
-  "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes", "--disable-updates", "--disable-telemetry", carpeta,
+  "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes", "--disable-updates", "--disable-telemetry", "--disable-audio-output", "--remote-debugging-port=0", carpeta,
 ], { env, stdio: "ignore" });
+
+/** VS Code no deja sonar a un panel hasta que alguien lo pulsa. Aquí se pulsa su botón, cuando aparece, como si fuera una persona. */
+async function pulsar(): Promise<boolean> {
+  const puerto = readFileSync(join(dir, "perfil", "DevToolsActivePort"), "utf8").split("\n")[0];
+  const vistas = await (await fetch(`http://127.0.0.1:${puerto}/json/list`)).json() as { url: string; webSocketDebuggerUrl: string }[];
+  for (const v of vistas.filter((x) => x.url.startsWith("vscode-webview:"))) {
+    const ws = new WebSocket(v.webSocketDebuggerUrl);
+    try {
+      await new Promise((bien, mal) => { ws.onopen = bien; ws.onerror = mal; });
+      const boton = '(document.querySelector("iframe")?.contentDocument ?? document).getElementById("despertar")';
+      const evaluar = async (expression: string, userGesture: boolean) => {
+        const dicho = new Promise<string>((r) => { ws.onmessage = (m) => r(String(m.data)); });
+        ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, userGesture, returnByValue: true } }));
+        return JSON.parse(await dicho).result?.result?.value;
+      };
+      if (await evaluar(`${boton}?.hidden`, false) !== false) continue;
+      await evaluar(`${boton}.click()`, true);
+      return true;
+    } finally { ws.close(); }
+  }
+  return false;
+}
+const mirar = setInterval(() => { pulsar().then((ya) => { if (ya) clearInterval(mirar); }, () => {}); }, 250);
+
 const limite = setTimeout(() => p.kill("SIGKILL"), 120_000);
 const codigo = await new Promise<number | null>((r) => p.on("exit", r));
 clearTimeout(limite);
+clearInterval(mirar);
 const resultado = join(carpeta, "resultado.txt");
 console.log(existsSync(resultado) ? readFileSync(resultado, "utf8") : `VS Code ha terminado con el código ${codigo} sin dar un resultado`);
 if (!existsSync(resultado) || !readFileSync(resultado, "utf8").includes("Todo bien")) {

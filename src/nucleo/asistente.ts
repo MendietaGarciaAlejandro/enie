@@ -6,12 +6,12 @@ import { ACORDES, EFECTOS_DISPONIBLES, ESCALAS, MUESTRAS, SINTES } from "../bibl
 
 /** Lo que un editor necesita saber de un programa mientras se escribe. No ejecuta nada. */
 
-export interface Analisis { errores: ErrorEnie[]; anotaciones: Anotacion[] }
+export interface Analisis { errores: ErrorEnie[]; anotaciones: Anotacion[]; /** Las que usa el programa, también a través de otros archivos. */ bibliotecas: ReadonlySet<string> }
 
 export function analizar(id: string, entorno: Entorno): Analisis {
   const anotaciones: Anotacion[] = [];
-  const { errores } = revisar(id, entorno, { anotar: (a) => anotaciones.push(a) });
-  return { errores, anotaciones };
+  const { errores, bibliotecas } = revisar(id, entorno, { anotar: (a) => anotaciones.push(a) });
+  return { errores, anotaciones, bibliotecas };
 }
 
 /** Qué hay en una posición; línea y columna se cuentan desde 1. */

@@ -101,8 +101,68 @@ async function todo() {
   });
 }
 
+/** El sonido no sale por los altavoces, pero el reloj de la música corre igual. */
+async function musica() {
+  interface Vivo { estado: { sonando: boolean; pulso: number | null; bucles: string[]; dormido: boolean }; iluminado: Map<string, vscode.Range[]> }
+  const { vivo } = vscode.extensions.getExtension<{ vivo: Vivo }>("enie.enie")!.exports;
+  const cambiar = async (d: vscode.TextDocument, de: string, a: string) => {
+    const e = new vscode.WorkspaceEdit(), i = d.getText().indexOf(de);
+    assert.ok(i >= 0, `No está ${de}`);
+    e.replace(d.uri, new vscode.Range(d.positionAt(i), d.positionAt(i + de.length)), a);
+    await vscode.workspace.applyEdit(e);
+  };
+  const luces = (d: vscode.TextDocument) => [...vivo.iluminado.values()].flat().map((r) => d.getText(r));
+  const avisos = (d: vscode.TextDocument) => vscode.languages.getDiagnostics(d.uri).map((x) => `${x.range.start.line + 1}: ${x.message}`);
+  writeFileSync(join(carpeta, "golpes.enie"), 'usar "ñ/música"\nexportar función golpe() { tocar("caja") }\n');
+  const d = await abrir("canción.enie", 'usar "ñ/música"\r\nusar "./golpes"\r\n// Suena sin guardarla.\r\ntempo(240)\r\nen_vivo "ritmo" {\r\n    tocar("bombo")\r\n    golpe()\r\n    esperar(4)\r\n}\r\n');
+
+  await paso("toca en el panel sin salir del editor", async () => {
+    await vscode.commands.executeCommand("enie.tocar");
+    // VS Code no deja sonar hasta que se pulsa en el panel: lo hace vscode/probar.ts.
+    await hasta(() => vivo.estado.dormido, "que pida pulsar");
+    assert.ok(!vivo.estado.sonando);
+    await hasta(() => (vivo.estado.pulso ?? 0) >= 2, "que avance");
+    assert.deepEqual(vivo.estado.bucles, ["ritmo"]);
+    assert.equal(vscode.window.activeTextEditor?.document, d);
+  });
+  await paso("ilumina lo que suena, también tras escribir encima", async () => {
+    await hasta(() => luces(d).includes('tocar("bombo")'), "que se ilumine");
+    await cambiar(d, "// Suena sin guardarla.", "// Suena\r\n// sin guardarla, y con más líneas.");
+    await hasta(() => !luces(d).length, "que se apague");
+    await hasta(() => luces(d).includes('tocar("bombo")'), "que se ilumine en su sitio nuevo");
+  });
+  await paso("cambia la música sin pararla, y un error no la corta", async () => {
+    const antes = vivo.estado.pulso!;
+    await cambiar(d, 'tocar("bombo")', 'tocar("palmas")');
+    await cambiar(d, "esperar(4)\r\n}", 'esperar(4)\r\n}\r\nen_vivo "otro" { esperar(1) }');
+    await vscode.commands.executeCommand("enie.tocar");
+    await hasta(() => vivo.estado.bucles.length === 2 && luces(d).includes('tocar("palmas")'), "que entre el cambio");
+    assert.ok(vivo.estado.pulso! > antes, "ha vuelto a empezar");
+    await cambiar(d, 'tocar("palmas")', 'tocr("palmas")');
+    await vscode.commands.executeCommand("enie.tocar");
+    await hasta(() => avisos(d).some((x) => x.includes("tocr")), "que se señale");
+    const p = vivo.estado.pulso!;
+    await hasta(() => vivo.estado.pulso! > p + 4, "que siga sonando");
+    assert.equal(avisos(d).filter((x) => x.includes("tocr")).length, 1);
+    await cambiar(d, 'tocr("palmas")', 'tocar("palmas", constante_lista[9])');
+    await cambiar(d, "tempo(240)", "tempo(240)\r\nconstante constante_lista = [1]");
+    await vscode.commands.executeCommand("enie.tocar");
+    await hasta(() => avisos(d).some((x) => /^8: En «ritmo»/.test(x)), "que se señale la línea que falla al sonar");
+  });
+  await paso("para la música, y explica lo que ahí no se puede usar", async () => {
+    await vscode.commands.executeCommand("enie.parar");
+    await hasta(() => !vivo.estado.sonando, "que pare");
+    await hasta(() => !luces(d).length, "que se apague todo");
+    await cambiar(d, 'usar "ñ/música"', 'usar "ñ/música"\r\nusar "ñ/archivos"');
+    await vscode.commands.executeCommand("enie.tocar");
+    await hasta(() => avisos(d).some((x) => /^2: .*no está disponible aquí\nPara usarlo, ejecuta/.test(x)), "que lo explique");
+    await d.save();
+  });
+}
+
 export async function run(): Promise<void> {
   anotar("VS Code " + vscode.version);
   await todo();
+  await musica();
   anotar("Todo bien");
 }

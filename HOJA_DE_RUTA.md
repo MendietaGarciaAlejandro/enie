@@ -181,8 +181,8 @@ Hacer música con Ñ de forma más intuitiva y visual, no solo escribiendo códi
 - [x] Que lo visual y el código sean lo mismo: lo que se mueve en pantalla cambia el programa, y al revés
 
 ### Extensión de VS Code
-- [ ] Programar música en el IDE: ejecutar, cambiarla sin pararla y detenerla
-- [ ] Ver lo que suena, con el código iluminado, como en Ñ en vivo
+- [x] Programar música en el IDE: ejecutar, cambiarla sin pararla y detenerla
+- [x] Ver lo que suena, con el código iluminado, como en Ñ en vivo
 - [ ] Usar los mismos bloques guardados que en Ñ Studio
 
 **Hecho cuando** alguien que no programa puede montar una canción con bloques, y quien programa puede abrir esa misma canción y seguirla en código.
