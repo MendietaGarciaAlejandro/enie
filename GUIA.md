@@ -702,9 +702,15 @@ Deja un archivo `.apk`, que se copia al móvil y se abre allí; Android pide per
 
 Si encuentras un fallo en Ñ, en [SECURITY.md](SECURITY.md) pone cómo contarlo.
 
+## Las ramas
+
+- `main` es lo publicado: siempre tiene que funcionar. Al subirla, si pasa las pruebas, se actualiza la web.
+- `dev` es donde se junta lo nuevo antes de llegar a `main`.
+- Para trabajar se crea una rama desde `dev`: `feat/…` si es algo nuevo, `fix/…` si es un arreglo. Con las pruebas en verde se une a `dev` y se borra.
+
 ## Publicar una versión
 
-GitHub pasa las pruebas en Windows, Mac y Linux con cada cambio que se sube. Para publicar, cambia `version` en `package.json` y en `vscode/package.json`, cuenta lo nuevo en [CAMBIOS.md](CAMBIOS.md), guarda el commit y sube una etiqueta con el mismo número:
+GitHub pasa las pruebas en Windows, Mac y Linux con cada cambio que se sube. Para publicar, cambia `version` en `package.json` y en `vscode/package.json`, cuenta lo nuevo en [CAMBIOS.md](CAMBIOS.md), guarda el commit, une `dev` a `main` y sube una etiqueta con el mismo número:
 
 ```
 git tag v0.5.0
