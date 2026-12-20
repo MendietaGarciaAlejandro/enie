@@ -7,6 +7,8 @@ const comun = { bundle: true, platform: "node", charset: "utf8", target: "es2023
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 cpSync(`${aqui}/../escritorio/icono.png`, `${dist}/icono.png`);
+// Lleva dentro el compilador, así que su licencia va con él.
+for (const f of ["LICENSE", "EXCEPCION.md"]) cpSync(`${aqui}/../${f}`, `${dist}/${f}`);
 await Promise.all([
   build({ ...comun, entryPoints: [`${aqui}/src/extension.ts`], outfile: `${dist}/extension.cjs`, format: "cjs", minify: true, external: ["vscode"] }),
   // La orden «enie», para ejecutar programas. Compilar a un archivo necesita esbuild, que no va incluido.

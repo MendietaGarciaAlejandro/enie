@@ -48,6 +48,10 @@ jobs:
       - run: npm run pruebas
       - name: Crear la app
         run: npm run escritorio:instalador
+      # Es la misma para los tres sistemas.
+      - name: Crear la extensión de VS Code
+        if: runner.os == 'Linux'
+        run: npm run vscode
       # Mac guarda la «Ñ» de los archivos como «N» más tilde. Si el nombre de la app (extendInfo, en package.json)
       # no está escrito igual, no encuentra sus programas auxiliares y se cierra al abrirse.
       - name: Probar la app creada
@@ -102,6 +106,7 @@ jobs:
             instaladores/enie-*.zip
             instaladores/enie-*.dmg
             instaladores/enie-*.AppImage
+            instaladores/enie-vscode.vsix
           if-no-files-found: error
           # Ya están comprimidos.
           compression-level: 0

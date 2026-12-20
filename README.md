@@ -50,6 +50,8 @@ Si no has programado nunca, dale a «Aprender». Son 17 lecciones cortas: en la 
 
 Cuando te guste cómo suena, «Compartir» mete el programa entero en un enlace. Quien lo abra puede tocarlo y cambiarlo.
 
+Y si prefieres no escribir, en [Ñ Studio](https://mendietagarciaalejandro.github.io/enie/estudio/) se dibujan los ritmos y las melodías y se montan las canciones con el ratón. Todo lo que haces ahí es código de Ñ, y lo puedes ver y cambiar. Está en pruebas.
+
 ## En el móvil
 
 <p>
@@ -69,7 +71,7 @@ Además se pueden hacer servidores con su base de datos (SQLite, PostgreSQL, MyS
 
 ## Instalarlo
 
-Para hacer música o probar el lenguaje basta con [la web](https://mendietagarciaalejandro.github.io/enie/editor/). La app de escritorio, que además abre y guarda archivos, está en [Releases](https://github.com/MendietaGarciaAlejandro/enie/releases/latest). No va firmada, así que Windows y Mac protestan la primera vez que la abres.
+Para hacer música o probar el lenguaje basta con [la web](https://mendietagarciaalejandro.github.io/enie/editor/). La app de escritorio, que además abre y guarda archivos, está en [Releases](https://github.com/MendietaGarciaAlejandro/enie/releases/latest). No va firmada, así que Windows y Mac protestan la primera vez que la abres. Ahí está también la [extensión de VS Code](GUIA.md#vs-code), que corrige mientras escribes y toca música.
 
 Para ejecutar tus programas desde la terminal hace falta Node 24 o posterior:
 

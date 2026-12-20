@@ -81,6 +81,8 @@ Una canción de Ñ Studio no puede usar archivos, bases de datos ni nada del equ
 
 ## VS Code
 
+La extensión está en [Releases](https://github.com/MendietaGarciaAlejandro/enie/releases/latest): descarga `enie-vscode.vsix` y, en VS Code, usa «Instalar desde VSIX…» en el menú de las extensiones. Para crearla desde el código:
+
 ```
 npm run vscode
 code --install-extension instaladores/enie-vscode.vsix
@@ -675,7 +677,7 @@ No van firmadas, así que Windows y Mac avisan al abrirlas la primera vez. Los p
 Una página de Ñ puede ser también una app de Android 8 o posterior. La de Ñ en vivo, por ejemplo:
 
 ```
-node src/cli.ts app interfaz/principal.enie apps --android --nombre="Ñ en vivo" --version=0.4.2
+node src/cli.ts app interfaz/principal.enie apps --android --nombre="Ñ en vivo" --version=0.5.0
 ```
 
 Deja un archivo `.apk`, que se copia al móvil y se abre allí; Android pide permiso para instalar apps que no vienen de Google Play. Hacen falta Java 17 o posterior y las herramientas de Android, que vienen con Android Studio.
@@ -705,11 +707,11 @@ Si encuentras un fallo en Ñ, en [SECURITY.md](SECURITY.md) pone cómo contarlo.
 GitHub pasa las pruebas en Windows, Mac y Linux con cada cambio que se sube. Para publicar, cambia `version` en `package.json` y en `vscode/package.json`, cuenta lo nuevo en [CAMBIOS.md](CAMBIOS.md), guarda el commit y sube una etiqueta con el mismo número:
 
 ```
-git tag v0.4.2
-git push origin v0.4.2
+git tag v0.5.0
+git push origin v0.5.0
 ```
 
-GitHub crea las apps de los tres sistemas, las prueba y, si todo va bien, las publica en *Releases*. Para crearlas sin publicar, lanza «Publicar» a mano desde la pestaña *Actions*.
+GitHub crea las apps de los tres sistemas y la extensión de VS Code, prueba las apps y, si todo va bien, las publica en *Releases*. Para crearlas sin publicar, lanza «Publicar» a mano desde la pestaña *Actions*.
 
 ## Por dentro
 

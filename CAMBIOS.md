@@ -1,11 +1,41 @@
 # Cambios
 
-## Sin publicar
+## 0.5.0
 
+Canciones que se montan con el ratón, y música desde VS Code.
+
+**Ñ Studio, en pruebas**
+- Los ritmos se marcan en una rejilla y las melodías se dibujan sobre un teclado. Cada uno es un bloque, y los bloques se colocan en una línea de tiempo.
+- Cada pista tiene su volumen, su lado, su eco y su reverberación.
+- Todo es código de Ñ, y está a la vista: si cambias uno, cambia el otro.
+- En la app está en el menú Ver, y guarda cada canción y cada bloque en un archivo. También está [en la web](https://mendietagarciaalejandro.github.io/enie/estudio/), donde se quedan en el navegador.
+- Está en pruebas: puede cambiar, los compases son siempre de 4 pulsos y en el móvil cuesta un poco.
+
+**La extensión de VS Code**
+- Toca música. `Ctrl + Intro` toca el programa o cambia lo que suena sin pararlo, y `Ctrl + .` lo para. Mientras, se ilumina el código que se oye.
+- Guarda funciones como bloques y pone los que ya tengas, que son los mismos de la app de Ñ Studio.
+- Ahora se descarga aquí. Antes había que crearla desde el código.
+
+**El lenguaje**
 - `durante(4) { … }` ejecuta un bloque y lo corta a los 4 pulsos.
 - `mezclar("batería", volumen: 0.5, lado: -0.3)` cambia al momento todo lo que suena en un `en_vivo`.
-- **Ñ Studio, en pruebas:** canciones hechas con bloques que se mueven con el ratón, con ritmos y melodías que se dibujan. Está en la web, y en la app en el menú Ver, donde guarda cada canción y cada bloque en un archivo. Por debajo es la biblioteca `ñ/estudio`.
-- La extensión de VS Code toca música: `Ctrl + Intro` para tocar o cambiar lo que suena, y `Ctrl + .` para parar. El código se ilumina al sonar, como en Ñ en vivo. También guarda y pone los bloques de Ñ Studio.
+- La biblioteca [`ñ/estudio`](https://github.com/MendietaGarciaAlejandro/enie/blob/v0.5.0/REFERENCIA.md#ñestudio), que es la que usa Ñ Studio.
+
+**Licencia:** GNU AGPL 3.0, con una [excepción](https://github.com/MendietaGarciaAlejandro/enie/blob/v0.5.0/EXCEPCION.md) para que los programas hechos con Ñ sean de quien los hace.
+
+**Qué archivo descargar**
+
+| Sistema | Archivo |
+|---|---|
+| Windows, para instalar | `enie-0.5.0-instalador.exe` |
+| Windows, para llevar en un USB | `enie-0.5.0-portable.zip` |
+| Windows, un solo archivo | `enie-0.5.0-unico.exe` |
+| Mac | el `.dmg`: `arm64` para los Apple Silicon y `x64` para los Intel |
+| Linux | el `.AppImage` |
+| VS Code | `enie-vscode.vsix`: se instala desde el menú de las extensiones, con «Instalar desde VSIX…» |
+| Móvil | nada: abre [el editor](https://mendietagarciaalejandro.github.io/enie/editor/) en el navegador |
+
+Las apps no están firmadas, así que Windows y Mac avisan al abrirlas la primera vez. En el editor de la app, un programa de Ñ tiene los mismos permisos que tú: no ejecutes los de alguien en quien no confíes.
 
 ## 0.4.2
 
