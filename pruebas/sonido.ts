@@ -142,6 +142,14 @@ test("los cambios no hacen «clic»", () => {
   assert.ok(de("se suelta").volumen < de("seno largo").volumen * 0.7);
   for (const n of ["se calla", "se suelta", "aparece", "se arrepiente", "se va a la derecha", "se filtra"]) assert.ok(de(n).aspereza < normal * 2, `${n}: ${(de(n).aspereza / normal).toFixed(1)} veces más brusco`);
 });
+test("el canal de un bucle no cambia el sonido en el centro, y obedece mientras suena", () => {
+  const fijo = de("canal fijo"), seno = de("seno largo"), flojo = de("canal flojo"), derecha = de("canal a la derecha");
+  assert.ok(Math.abs(db(fijo.volumen, seno.volumen)) < 0.5, `cambia el volumen ${db(fijo.volumen, seno.volumen).toFixed(2)} dB`);
+  assert.ok(Math.abs(db(fijo.izquierda, fijo.derecha)) < 0.2);
+  assert.ok(db(flojo.volumen, fijo.volumen) < -3, `baja ${db(flojo.volumen, fijo.volumen).toFixed(1)} dB`);
+  assert.ok(db(derecha.derecha, derecha.izquierda) > 3);
+  for (const x of [flojo, derecha]) assert.ok(x.aspereza < fijo.aspereza * 2 && !x.raro, "hace clic");
+});
 test("cada efecto cambia mientras suena", () => {
   for (const n of Object.keys(EFECTOS_DISPONIBLES)) {
     const a = de(`${n} fijo`), b = de(`${n} cambia`);

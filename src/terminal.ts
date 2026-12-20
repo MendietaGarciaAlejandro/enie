@@ -22,7 +22,7 @@ const inicio = ahora();
 const nombreNota = new Map(Object.entries(NOTAS).sort(([a], [b]) => b.length - a.length).map(([n, v]) => [v, n]));
 const linea = (cuando: number, s: string) => console.log(`♪ ${Math.max(0, cuando - inicio).toFixed(2).padStart(6)} s  ${s}`);
 
-const con = (efectos: Efecto[]) => (efectos.length ? `  + ${efectos.map((e) => e.nombre).join(" + ")}` : "");
+const con = (todos: Efecto[]) => { const efectos = todos.filter((e) => e.nombre !== "canal"); return efectos.length ? `  + ${efectos.map((e) => e.nombre).join(" + ")}` : ""; };
 
 let alFallar = (e: unknown, bucle?: string) => { console.error(`Error${bucle ? ` en «${bucle}»` : ""}: ${traducir(e).mensaje}`); process.exitCode = 1; };
 let motor: MotorMusical | undefined;

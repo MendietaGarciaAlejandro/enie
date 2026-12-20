@@ -6,10 +6,15 @@ import { analizarLexico, normalizar, sinTildes, type Token } from "./lexico.ts";
  */
 
 export interface BloquePuesto { nombre: string; compas: number; dura: number }
-export interface PistaPuesta { nombre: string; bloques: BloquePuesto[] }
+/** Los ajustes de una pista que se escriben solo si no son los de siempre. */
+export interface Ajustes { volumen: number; lado: number; eco: number; reverberacion: number; callada: boolean }
+export interface PistaPuesta extends Ajustes { nombre: string; bloques: BloquePuesto[] }
+const NORMALES: Ajustes = { volumen: 1, lado: 0, eco: 0, reverberacion: 0, callada: false };
+const CLAVES = Object.keys(NORMALES) as (keyof Ajustes)[], SE_ESCRIBE: Partial<Record<keyof Ajustes, string>> = { reverberacion: "reverberación" };
+export const pistaNueva = (nombre: string): PistaPuesta => ({ nombre, bloques: [], ...NORMALES });
 /** Un trozo del código con su sitio. */
 interface Sitio { inicio: number; fin: number }
-interface Leida { pistas: PistaPuesta[]; sitio: Sitio; /** Dónde están los dos números de cada bloque, si están escritos. */ numeros: ([Sitio, Sitio] | undefined)[][] }
+interface Leida { pistas: PistaPuesta[]; sitio: Sitio; /** Dónde están los dos números de cada bloque, si están escritos. */ numeros: ([Sitio, Sitio] | undefined)[][]; /** Dónde están el nombre y los ajustes de cada pista. */ partes: { nombre: Sitio; ajustes: Sitio }[] }
 
 /** No está escrita de una forma que se pueda mover con el ratón: hay cuentas, listas hechas aparte… */
 class AMano extends Error {}
@@ -33,7 +38,7 @@ function leer(codigo: string): Leida | "a mano" | undefined {
   let i = -1;
   for (const j of sueltos(ts)) if (es(ts[j], "cancion") && es(ts[j + 1], "(") && !es(ts[j - 1], "funcion")) { if (i >= 0) return "a mano"; i = j; }
   if (i < 0) return undefined;
-  const inicio = ts[i].inicio, pistas: PistaPuesta[] = [], numeros: Leida["numeros"] = [];
+  const inicio = ts[i].inicio, pistas: PistaPuesta[] = [], numeros: Leida["numeros"] = [], partes: Leida["partes"] = [];
   const pedir = (v: string) => { if (!es(ts[i], v)) throw new AMano(); return ts[i++]; }, si = (v: string) => es(ts[i], v) && !!++i;
   const numero = (): [number, Sitio] => { const t = ts[i++]; if (t?.tipo !== "numero" || !Number.isInteger(Number(t.valor)) || Number(t.valor) < 1) throw new AMano(); return [Number(t.valor), t]; };
   /** `[ a, b, c ]`, con coma final o sin ella. */
@@ -45,7 +50,7 @@ function leer(codigo: string): Leida | "a mano" | undefined {
       pedir("pista"); pedir("(");
       const t = ts[i++];
       if (t?.tipo !== "texto" || t.partes!.some((p) => typeof p !== "string")) throw new AMano();
-      const p: PistaPuesta = { nombre: t.partes!.join(""), bloques: [] }, suyos: Leida["numeros"][number] = [];
+      const p = pistaNueva(t.partes!.join("")), suyos: Leida["numeros"][number] = [];
       pedir(",");
       lista(() => {
         pedir("bloque"); pedir("(");
@@ -64,22 +69,34 @@ function leer(codigo: string): Leida | "a mano" | undefined {
         p.bloques.push(b);
         suyos.push(donde.compas && donde.dura ? [donde.compas, donde.dura] : undefined);
       });
-      si(",");
-      pedir(")");
+      const desde = ts[i - 1].fin;
+      while (si(",") && !es(ts[i], ")")) {
+        const cual = ts[i++].valor as keyof Ajustes;
+        if (!CLAVES.includes(cual)) throw new AMano();
+        pedir(":");
+        if (cual === "callada") { p.callada = es(ts[i], "verdadero"); if (!p.callada) pedir("falso"); else i++; } else {
+          const menos = si("-"), n = ts[i++];
+          if (n?.tipo !== "numero") throw new AMano();
+          p[cual] = (menos ? -1 : 1) * Number(n.valor);
+        }
+      }
+      const cierra = pedir(")");
+      partes.push({ nombre: t, ajustes: { inicio: desde, fin: cierra.inicio } });
       pistas.push(p);
       numeros.push(suyos);
     });
     si(",");
     const { fin } = pedir(")");
-    return { pistas, sitio: { inicio, fin }, numeros };
+    return { pistas, sitio: { inicio, fin }, numeros, partes };
   } catch (e) { if (e instanceof AMano) return "a mano"; throw e; }
 }
 
 const texto = (s: string) => `"${s.replace(/[\\"{}]/g, "\\$&").replaceAll("\n", "\\n")}"`;
+const ajustes = (p: Ajustes) => CLAVES.filter((k) => p[k] !== NORMALES[k]).map((k) => `, ${SE_ESCRIBE[k] ?? k}: ${typeof p[k] === "boolean" ? (p[k] ? "verdadero" : "falso") : +p[k].toFixed(2)}`).join("");
 function escribir(pistas: PistaPuesta[]): string {
   const deUna = (p: PistaPuesta) => (p.bloques.length
-    ? `    pista(${texto(p.nombre)}, [\n${p.bloques.map((b) => `        bloque(${b.nombre}, compás: ${b.compas}, dura: ${b.dura}),\n`).join("")}    ]),\n`
-    : `    pista(${texto(p.nombre)}, []),\n`);
+    ? `    pista(${texto(p.nombre)}, [\n${p.bloques.map((b) => `        bloque(${b.nombre}, compás: ${b.compas}, dura: ${b.dura}),\n`).join("")}    ]${ajustes(p)}),\n`
+    : `    pista(${texto(p.nombre)}, []${ajustes(p)}),\n`);
   return `canción([\n${pistas.map(deUna).join("")}])`;
 }
 const cambiar = (s: string, { inicio, fin }: Sitio, por: string) => s.slice(0, inicio) + por + s.slice(fin);
@@ -101,11 +118,15 @@ export function cambiarCancion(codigo: string, como: (pistas: PistaPuesta[]) => 
     const usa = /^[ \t]*(exportar\s+)?usar\s+"ñ\/estudio"/m.test(s) ? "" : 'usar "ñ/estudio"\n';
     return `${usa}${s.trimEnd()}\n\n${escribir(pistas)}\n`;
   }
-  const iguales = pistas.length === l.pistas.length && pistas.every((p, i) => p.nombre === l.pistas[i].nombre && p.bloques.length === l.pistas[i].bloques.length && p.bloques.every((b, j) => b.nombre === l.pistas[i].bloques[j].nombre && l.numeros[i][j]));
+  const iguales = pistas.length === l.pistas.length && pistas.every((p, i) => p.bloques.length === l.pistas[i].bloques.length && p.bloques.every((b, j) => b.nombre === l.pistas[i].bloques[j].nombre && l.numeros[i][j]));
   if (!iguales) return cambiar(s, l.sitio, escribir(pistas));
+  const cambios = pistas.flatMap((p, i): [Sitio, string][] => [
+    ...p.bloques.flatMap((b, j): [Sitio, string][] => { const [c, d] = l.numeros[i][j]!; return [[c, String(b.compas)], [d, String(b.dura)]]; }),
+    ...(p.nombre === l.pistas[i].nombre ? [] : [[l.partes[i].nombre, texto(p.nombre)] as [Sitio, string]]),
+    ...(ajustes(p) === ajustes(l.pistas[i]) ? [] : [[l.partes[i].ajustes, ajustes(p)] as [Sitio, string]]),
+  ]);
   // De atrás adelante, para que un cambio no mueva los que faltan.
-  const cambios = pistas.flatMap((p, i) => p.bloques.flatMap((b, j) => { const [c, d] = l.numeros[i][j]!; return [[c, b.compas], [d, b.dura]] as [Sitio, number][]; }));
-  return cambios.sort(([a], [b]) => b.inicio - a.inicio).reduce((t, [donde, n]) => (t.slice(donde.inicio, donde.fin) === String(n) ? t : cambiar(t, donde, String(n))), s);
+  return cambios.sort(([a], [b]) => b.inicio - a.inicio).reduce((t, [donde, por]) => (t.slice(donde.inicio, donde.fin) === por ? t : cambiar(t, donde, por)), s);
 }
 
 export interface Funcion { nombre: string; codigo: string; sitio: Sitio; suNombre: Sitio }
@@ -137,6 +158,9 @@ export function meterFuncion(codigo: string, suya: string): { nombre: string; co
   const nueva = cambiar(f.codigo, f.suNombre, nombre), l = leer(s), en = typeof l === "object" ? l.sitio.inicio : s.length;
   return { nombre, codigo: `${s.slice(0, en).trimEnd()}\n\n${nueva}\n\n${s.slice(en)}`.replace(/^\n+/, "") };
 }
+
+/** El mismo programa, con todas las pistas calladas menos una. */
+export const soloPista = (codigo: string, pista: number): string => cambiarCancion(codigo, (ps) => { for (const [i, p] of ps.entries()) p.callada = i !== pista; });
 
 /** El mismo programa, pero en lugar de la canción suena solo una de sus funciones. */
 export function soloFuncion(codigo: string, nombre: string): string {

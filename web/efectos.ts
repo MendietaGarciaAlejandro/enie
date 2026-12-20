@@ -188,6 +188,14 @@ export function crearEfecto(ctx: BaseAudioContext, e: Efecto, destino: AudioNode
       entrada.connect(g).connect(mojado);
       break;
     }
+    case "canal": {
+      // Siempre en estéreo: así, en el centro, lo que entra sale tal cual.
+      const p = nodo(ctx.createStereoPanner());
+      Object.assign(entrada, { channelCount: 2, channelCountMode: "explicit" });
+      pon(p.pan, (e) => e.lado ?? 0);
+      entrada.connect(ganancia((e) => e.cantidad)).connect(p).connect(mojado);
+      break;
+    }
     case "vaiven": {
       const p = nodo(ctx.createStereoPanner());
       vaiven(vuelta, (e) => e.cantidad, p.pan);

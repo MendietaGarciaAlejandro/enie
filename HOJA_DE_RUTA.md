@@ -174,10 +174,10 @@ Hacer música con Ñ de forma más intuitiva y visual, no solo escribiendo códi
 
 ### Ñ Studio
 - [x] Un prototipo (`estudio/`) que demuestra lo más difícil: la canción es el código, y la línea de tiempo lo lee y lo cambia
-- [ ] Guardar bloques de código musical, con su nombre, en una biblioteca propia
+- [x] Guardar bloques de código musical, con su nombre, para usarlos en otras canciones
 - [ ] Reutilizarlos de forma visual: verlos, escucharlos y colocarlos en una línea de tiempo, al estilo de Suno Studio
-- [ ] Pistas con su volumen, su lado y sus efectos, que se cambian con mandos y no solo con código
-- [ ] Que lo visual y el código sean lo mismo: lo que se mueve en pantalla cambia el programa, y al revés
+- [x] Pistas con su volumen, su lado, su eco y su reverberación, que se cambian con mandos y no solo con código
+- [x] Que lo visual y el código sean lo mismo: lo que se mueve en pantalla cambia el programa, y al revés
 
 ### Extensión de VS Code
 - [ ] Programar música en el IDE: ejecutar, cambiarla sin pararla y detenerla

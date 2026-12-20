@@ -108,6 +108,10 @@ export async function medirTodo(): Promise<Medida[]> {
     await efecto(`${e} fijo`, { nombre: e, mezcla: e === "fase" ? 0.5 : 1 }, undefined);
     await efecto(`${e} cambia`, { nombre: e, mezcla: e === "fase" ? 0.5 : 1 }, c);
   }
+  // ── El canal de un bucle: en el centro no cambia nada, y luego se mueve mientras suena.
+  await efecto("canal fijo", { nombre: "canal", cantidad: 1, lado: 0 }, undefined);
+  await efecto("canal flojo", { nombre: "canal", cantidad: 1, lado: 0 }, { cantidad: 0.1 });
+  await efecto("canal a la derecha", { nombre: "canal", cantidad: 1, lado: 0 }, { cantidad: 1, lado: 1 });
   // ── Ajustes propios de cada efecto: cada uno, con el mínimo y el máximo.
   for (const [e, ajuste, valores, sinte] of PROPIOS) {
     for (const [cual, x] of [["menos", valores[0]], ["más", valores[1]]] as const) {

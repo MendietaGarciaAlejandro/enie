@@ -9,6 +9,8 @@ export interface Efecto {
   nombre: string; mezcla: number; cantidad: number; segundos: number; corte: number | null; resonancia: number | null;
   /** Solo están si se indican: si no, cada efecto tiene los suyos. El retardo, en segundos; la frecuencia, en hercios. */
   frecuencia?: number; retardo?: number; realimentacion?: number; ancho?: number; onda?: string;
+  /** Solo en «canal», que es el volumen (en `cantidad`) y el lado de un bucle entero. */
+  lado?: number;
   /** Si el programa puede cambiarlo mientras suena: no se comparte con otros iguales, y recuerda sus últimos cambios. */
   propio?: { id: number; cambios: CambioEfecto[] };
 }
@@ -106,6 +108,8 @@ export class MotorMusical {
   private version: unknown;
   private esperando: { nombre: string; hilo: Hilo; seguir: (valor: unknown) => void }[] = [];
   private nAvisos = 0;
+  /** El volumen y el lado de cada bucle, y qué versión del programa los pidió. */
+  private canales = new Map<string, { efecto: Efecto; version: unknown }>();
 
   constructor(salida: Salida, { anticipo = 0.15, alFallar, alSonar }: OpcionesMotor) {
     this.salida = salida;
@@ -145,6 +149,8 @@ export class MotorMusical {
       if (this.principal === hilo && !hilo.cancelado) {
         for (const [k, e] of this.escuchas) if (e.version !== version) { e.cerrar(); this.escuchas.delete(k); }
         if (this.externo?.version !== version) this.externo = undefined;
+        // Un programa que ya no dice nada de un bucle lo deja como estaba al principio.
+        for (const [n, c] of this.canales) if (c.version !== version) { this.canal(n, 1, 0); this.canales.delete(n); }
       }
       return v;
     });
@@ -199,6 +205,7 @@ export class MotorMusical {
     this.bucles.clear();
     this.porOir = [];
     this.teclados.clear();
+    this.canales.clear();
     for (const e of this.escuchas.values()) e.cerrar();
     this.escuchas.clear();
     this.externo = undefined;
@@ -328,10 +335,32 @@ export class MotorMusical {
     try { return yield* llamar(bloque, control); } finally { datos[EFECTOS] = antes; }
   }
 
+  /** El volumen y el lado de todo lo que suena en un bucle. Se oye al momento, sin esperar a su vuelta. */
+  canal(nombre: string, volumen: number, lado: number): void {
+    const version = Hilo.actual?.datos[VERSION] ?? this.version, hay = this.canales.get(nombre);
+    if (!hay) {
+      const efecto: Efecto = { nombre: "canal", mezcla: 1, cantidad: volumen, segundos: 0, corte: null, resonancia: null, lado, propio: { id: ++nEfectos, cambios: [] } };
+      this.canales.set(nombre, { efecto, version });
+      // Si el bucle ya estaba en marcha, entra en su siguiente vuelta.
+      const b = this.bucles.get(nombre);
+      for (const v of [b?.siguiente, b?.actual]) if (v) v.efectos = [efecto, ...v.efectos];
+      return;
+    }
+    hay.version = version;
+    const { efecto } = hay, { cambios, id } = efecto.propio!;
+    if (efecto.cantidad === volumen && efecto.lado === lado) return;
+    Object.assign(efecto, { cantidad: volumen, lado });
+    // Un poco de tiempo, para que no haga «clic».
+    const cambio: CambioEfecto = { cuando: this.salida.ahora(), segundos: 0.03, efecto: { ...efecto, propio: undefined } };
+    cambios.push(cambio);
+    if (cambios.length > 8) cambios.shift();
+    this.salida.cambiarEfecto?.(id, cambio);
+  }
   enVivo(nombre: string, bloque: unknown): void {
     // Cada bucle tiene su azar, que depende de la semilla del programa y de su nombre.
     const base = (Hilo.actual?.datos[AZAR] as Azar | undefined)?.semilla ?? "0";
-    const siguiente = { bloque, efectos: this.efectos, semilla: `${base}:${nombre}`, lugar: { bucle: nombre, fuente: this.lugar.fuente, zona: origen.tramo } };
+    const suyo = this.canales.get(nombre)?.efecto;
+    const siguiente = { bloque, efectos: suyo ? [suyo, ...this.efectos] : this.efectos, semilla: `${base}:${nombre}`, lugar: { bucle: nombre, fuente: this.lugar.fuente, zona: origen.tramo } };
     origen.tramo = undefined;
     const version = Hilo.actual?.datos[VERSION];
     const b = this.bucles.get(nombre);
@@ -511,6 +540,8 @@ función pulsos_de(muestra: Texto): Número
 suspende función con_efecto(efecto: Texto, cantidad: Número = 0.5, mezcla: Número? = nulo, pulsos: Número = 0.75, corte: Número? = nulo, resonancia: Número? = nulo, frecuencia: Número? = nulo, retardo: Número? = nulo, realimentación: Número? = nulo, ancho: Número? = nulo, onda: Texto? = nulo, bloque: (EfectoActivo) => Nada)
 /* Repite el bloque para siempre. Al volver a ejecutar, se cambia sin parar la música */
 función en_vivo(nombre: Texto, bloque: () => Nada)
+/* Cambia el volumen (de 0 a 2) y el lado (de -1 a 1) de todo lo que suena en un en_vivo. Se oye al momento */
+función mezclar(nombre: Texto, volumen: Número = 1, lado: Número = 0)
 /* Termina un en_vivo al acabar su vuelta */
 función detener(nombre: Texto)
 /* Para todos los en_vivo y calla en el momento. */
@@ -621,6 +652,12 @@ función escala(raíz: Número, tipo: Texto = "mayor", octavas: Número = 1): Li
           });
         },
         en_vivo: (nombre: string, bloque: unknown) => { m.enVivo(nombre, bloque); return null; },
+        mezclar(nombre: string, volumen = 1, lado = 0) {
+          entre(volumen, 0, 2, "El volumen de un bucle");
+          entre(lado, -1, 1, "El lado");
+          m.canal(nombre, volumen, lado);
+          return null;
+        },
         detener: (nombre: string) => { m.detener(nombre); return null; },
         callar: () => { m.callar(); return null; },
         al_oirse: (bloque: unknown) => { m.alOirse(bloque); return null; },

@@ -42,6 +42,11 @@ estructura BloquePuesto {
 estructura PistaPuesta {
   nombre: Texto
   bloques: Lista<BloquePuesto>
+  volumen: Número
+  lado: Número
+  eco: Número
+  reverberación: Número
+  callada: Lógico
 }
 /* Una función de un programa, con su código. */
 estructura FunciónEscrita {
@@ -58,6 +63,12 @@ función mover_bloque(código: Texto, pista: Número, bloque: Número, a_pista: 
 función quitar_bloque(código: Texto, pista: Número, bloque: Número): Texto
 /* El programa con una pista más, vacía */
 función poner_pista(código: Texto, nombre: Texto): Texto
+/* El programa con el nombre y los ajustes de esa pista como los de «nueva». Sus bloques no cambian. */
+función cambiar_pista(código: Texto, pista: Número, nueva: PistaPuesta): Texto
+/* El programa, con todas las pistas calladas menos una */
+función solo_pista(código: Texto, pista: Número): Texto
+/* Cambia al momento el volumen y el lado de una pista que suena, sin tocar el programa. */
+función mezclar_pista(nombre: Texto, volumen: Número, lado: Número)
 /* El programa sin esa pista ni sus bloques */
 función quitar_pista(código: Texto, pista: Número): Texto
 /* Las funciones de un programa que pueden ser un bloque: las que no reciben nada. */

@@ -909,6 +909,7 @@ Está explicada en la [guía](GUIA.md#música). Estas son sus funciones:
 | Función | Qué hace |
 |---|---|
 | `en_vivo "nombre" { … }` | Repite el bloque para siempre; al volver a ejecutar, se cambia sin parar |
+| `mezclar(nombre, volumen = 1, lado = 0)` | El volumen (de 0 a 2) y el lado (de -1 a 1) de todo lo que suena en un `en_vivo`. Se oye al momento, sin esperar a su vuelta. La primera vez, dilo antes del `en_vivo`: si va después, entra en la siguiente vuelta |
 | `detener(nombre)` | Termina un `en_vivo` al acabar su vuelta |
 | `callar()` | Para todos los `en_vivo` y calla en el momento |
 | `al_oírse { … }` | Ejecuta el bloque cuando se oye el pulso actual. El programa va un poco por delante del sonido, y así lo que se ve va a la vez |
@@ -1076,7 +1077,7 @@ canción([
 | Función | Qué hace |
 |---|---|
 | `canción(pistas)` | Toca las pistas a la vez, y al final vuelve a empezar. Los cambios entran al repetirse cada bloque |
-| `pista(nombre, bloques)` | Una `Pista`, con su `nombre` y sus `bloques`. Suena un bloque cada vez |
+| `pista(nombre, bloques, volumen = 1, lado = 0, eco = 0, reverberación = 0, callada = falso)` | Una `Pista`. Suena un bloque cada vez. El volumen va de 0 a 2; el lado, de -1 (izquierda) a 1 (derecha); el eco y la reverberación, de 0 a 1 |
 | `bloque(suena, compás = 1, dura = 4)` | Un `Bloque`, con la función que `suena`, el `compás` en que empieza y los que `dura` |
 
 ### ñ/midi
@@ -1180,7 +1181,8 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `detener_programa()` | |
 | `dar_formato(código, al_fallar)` | El código ordenado |
 | `pistas_de(código)` | Las pistas de la canción de un programa hecha con [`ñ/estudio`](#ñestudio), como lista de `PistaPuesta`. `nulo` si está escrita de una forma que no se puede mover |
-| `poner_bloque(código, pista, función_, compás, dura = 4)`, `mover_bloque(código, pista, bloque, a_pista, compás, dura)`, `quitar_bloque(código, pista, bloque)`, `poner_pista(código, nombre)`, `quitar_pista(código, pista)` | El programa con ese cambio en su canción. Las pistas y los bloques se cuentan desde 0 |
+| `poner_bloque(código, pista, función_, compás, dura = 4)`, `mover_bloque(código, pista, bloque, a_pista, compás, dura)`, `quitar_bloque(código, pista, bloque)`, `poner_pista(código, nombre)`, `cambiar_pista(código, pista, nueva)`, `quitar_pista(código, pista)` | El programa con ese cambio en su canción. Las pistas y los bloques se cuentan desde 0 |
+| `solo_pista(código, pista)`, `mezclar_pista(nombre, volumen, lado)` | El programa con las demás pistas calladas; y cambiar al momento una que suena, sin tocar el programa |
 | `funciones_de(código)`, `meter_función(código, función_)`, `solo_función(código, nombre)` | Las funciones que pueden ser un bloque, como lista de `FunciónEscrita`; el programa con una más; y el programa tocando solo una |
 | `ejemplos()`, `ejemplo(nombre)` | Los programas de ejemplo |
 | `enlace_de(código, página = "")` | Un enlace que lleva el programa dentro, sin pasar por ningún servidor. `página` dice dónde está el editor, contando desde esta |
@@ -1195,7 +1197,7 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `sonados()`, `onda(puntos = 256)` | Lo que ha sonado hace poco, como lista de `Sonado`, y la onda de los altavoces |
 | `segundo()`, `pulso_en(segundo)`, `segundo_de(pulso)` | El reloj de lo que se oye |
 
-Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`. Una `PistaPuesta`, `nombre` y `bloques`; un `BloquePuesto`, `nombre`, `compás` y `dura`; una `FunciónEscrita`, `nombre` y `código`. Una `Lección`, `título`, `explicación`, `código`, `reto` y `solución`.
+Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`. Una `PistaPuesta`, `nombre`, `bloques`, `volumen`, `lado`, `eco`, `reverberación` y `callada`; un `BloquePuesto`, `nombre`, `compás` y `dura`; una `FunciónEscrita`, `nombre` y `código`. Una `Lección`, `título`, `explicación`, `código`, `reto` y `solución`.
 
 ### ñ/red
 

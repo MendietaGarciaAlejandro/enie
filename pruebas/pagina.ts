@@ -763,6 +763,20 @@ test("Ñ Studio: mover un bloque cambia el código, y cambiar el código mueve e
     assert.deepEqual(await ev(`${AQUI} await new Promise((x) => setTimeout(x, 200)); const r = [!!boton("Volver a tocar"), canta("bloque(bajo, compás: 6, dura: 8)")]; boton("Parar").click(); await hasta(() => boton("Tocar"), "que pare");
       const era = c().value; c().value = era.replace("esperar(8)", "esperr(8)"); c().dispatchEvent(new Event("input", { bubbles: true })); boton("Tocar").click(); await hasta(() => dice().includes("esperr"), "el error"); r.push(/^Línea \\d+/.test(dice()), $$("#numeros .mal").length); c().value = era; c().dispatchEvent(new Event("input", { bubbles: true })); return r;`), [true, true, true, 1]);
 
+    // Los mandos de la pista elegida: se oyen al moverlos, y el código cambia al soltarlos. Todo se puede deshacer.
+    assert.deepEqual(await ev(`${AQUI} const r = [], era = c().value, mueve = async (que, x, suelta) => { const d = $$("input[type=range]").find((i) => i.closest("label").textContent.startsWith(que)); d.value = x; d.dispatchEvent(new Event("input", { bubbles: true })); await ya(); if (suelta) { d.dispatchEvent(new Event("change", { bubbles: true })); await ya(); } };
+      boton("Batería").click(); await ya(); const linea = () => c().value.split("\\n").filter((l) => /^    (pista|\\])/.test(l))[1];
+      await mueve("Volumen", "0.5"); r.push($$("label").some((l) => l.textContent === "Volumen: 50 %"), c().value === era); await mueve("Volumen", "0.5", true); r.push(linea());
+      await mueve("Lado", "-0.3", true); await mueve("Eco", "0.2", true); r.push(linea(), $$("label").some((l) => l.textContent === "Lado: 30 % izquierda"));
+      boton("Callar").click(); await ya(); r.push(linea(), $$(".apagado").length);
+      const n = document.getElementById("nombre-pista") ?? $$("input[type=text]")[0]; n.value = "Ritmos"; n.dispatchEvent(new Event("input", { bubbles: true })); n.dispatchEvent(new Event("change", { bubbles: true })); await ya(); r.push(canta('pista("Ritmos", ['));
+      n.value = "Bajo"; n.dispatchEvent(new Event("change", { bubbles: true })); await ya(); r.push(dice(), c().value.split('pista("Bajo"').length);
+      for (let i = 0; i < 5; i++) { boton("Deshacer").click(); await ya(); } r.push(c().value === era); boton("Rehacer").click(); await ya(); r.push(linea()); boton("Deshacer").click(); await ya();
+      // Escuchar una sola no cambia la canción.
+      $$(".teclas button")[3].click(); await ya(); r.push(c().value === era, $$(".apagado").length); $$(".teclas button")[3].click(); await ya(); r.push($$(".apagado").length); return r;`), [
+      true, true, "    ], volumen: 0.5),", "    ], volumen: 0.5, lado: -0.3, eco: 0.2),", true, "    ], volumen: 0.5, lado: -0.3, eco: 0.2, callada: verdadero),", 1, true, "Ya hay una pista que se llama «Bajo»", 2, true, "    ], volumen: 0.5),", true, 3, 0,
+    ]);
+
     // Un bloque guardado sirve en otra canción.
     assert.deepEqual(await ev(`${AQUI} boton("Guardar").click(); await hasta(() => dice().includes("guardado"), "que lo guarde"); c().value = 'usar "ñ/estudio"\\n'; c().dispatchEvent(new Event("input", { bubbles: true })); await ya();
       const r = [$$(".bloque").length]; $$("aside ul")[1].querySelector("button:nth-of-type(2)").click(); await hasta(() => $$(".bloque").length === 1, "que lo ponga"); r.push(bloques()[0], canta("función ritmo()"), canta("// Un ritmo sencillo"), c().value.split("función ritmo").length);

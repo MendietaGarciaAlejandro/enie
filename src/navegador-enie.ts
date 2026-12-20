@@ -1,6 +1,6 @@
 import { Audio } from "../web/audio.ts";
 import { Ayudante } from "../web/ayudante.ts";
-import { cambiarCancion, funcionesDe, meterFuncion, pistasDe, soloFuncion } from "./nucleo/cancion.ts";
+import { cambiarCancion, funcionesDe, meterFuncion, pistaNueva, pistasDe, soloFuncion, soloPista, type PistaPuesta } from "./nucleo/cancion.ts";
 import { desempaquetar, empaquetar } from "../web/enlaces.ts";
 import { ayudarAEscribir, colorear, irA, moverCursor, numerar, reemplazar, teclear } from "../web/campo.ts";
 import { EJEMPLOS } from "../web/ejemplos.ts";
@@ -258,7 +258,13 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
           if (aPista !== pista) { ps[pista].bloques.splice(bloque, 1); ps[aPista].bloques.push(b); }
         }),
         quitar_bloque: (codigo: string, pista: number, bloque: number) => cambiarCancion(codigo, (ps) => { ps[pista]?.bloques.splice(bloque, 1); }),
-        poner_pista: (codigo: string, nombre: string) => cambiarCancion(codigo, (ps) => { ps.push({ nombre, bloques: [] }); }),
+        poner_pista: (codigo: string, nombre: string) => cambiarCancion(codigo, (ps) => { ps.push(pistaNueva(nombre)); }),
+        cambiar_pista: (codigo: string, pista: number, nueva: PistaPuesta) => cambiarCancion(codigo, (ps) => {
+          const { nombre, volumen, lado, eco, reverberacion, callada } = nueva;
+          if (ps[pista]) Object.assign(ps[pista], { nombre, volumen, lado, eco, reverberacion, callada });
+        }),
+        solo_pista: soloPista,
+        mezclar_pista: (nombre: string, volumen: number, lado: number) => { if (motor.bucles.has(nombre)) motor.canal(nombre, volumen, lado); return null; },
         quitar_pista: (codigo: string, pista: number) => cambiarCancion(codigo, (ps) => { ps.splice(pista, 1); }),
         funciones_de: (codigo: string) => funcionesDe(codigo).map(({ nombre, codigo }) => ({ nombre, codigo })),
         meter_funcion(codigo: string, suya: string) { const r = meterFuncion(codigo, suya); if (!r) throw new ErrorEjecucion("Un bloque es una función que no recibe nada"); return r; },

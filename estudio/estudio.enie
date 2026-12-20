@@ -35,20 +35,49 @@ función compases(ps: Lista<PistaPuesta>): Número {
 }
 función sonando(): Lógico { devolver no bucles().está_vacía() }
 
+// La pista que se escucha sola. No es parte de la canción: no cambia el código.
+variable sola: Número? = nulo
 función tocar_canción() {
     fallos = []
-    ejecutar(código, decir, apuntar)
+    constante s = sola
+    ejecutar(si s == nulo entonces código sino solo_pista(código, s), decir, apuntar)
 }
 función apuntar(f: Fallo) { fallos.agregar(f) }
 función decir(x: Texto) { dice = x }
 // Los cambios se oyen sin volver a darle a Tocar.
 función cambiar(nuevo: Texto) {
     si nuevo == código { devolver }
+    recordar()
+    escribiendo = falso
+    poner_código(nuevo)
+}
+función poner_código(nuevo: Texto) {
     código = nuevo
     guardar("estudio", código)
     dice = ""
     fallos = []
     si sonando() { tocar_canción() }
+}
+
+// ── Deshacer ───────────────────────────────────────
+
+constante antes: Lista<Texto> = []
+constante después: Lista<Texto> = []
+// Todo lo que se escribe seguido cuenta como un cambio.
+variable escribiendo = falso
+
+función recordar() {
+    antes.agregar(código)
+    si antes.longitud() > 200 { antes.quitar(0) }
+    después.vaciar()
+}
+función ir_a_otro(de: Lista<Texto>, a: Lista<Texto>) {
+    si de.está_vacía() { devolver }
+    a.agregar(código)
+    elegido = nulo
+    sola = nulo
+    escribiendo = falso
+    poner_código(de.quitar(de.longitud() - 1))
 }
 
 // ── Elegir y mover bloques ─────────────────────────
@@ -167,6 +196,67 @@ función escuchar(nombre: Texto, texto: Texto) {
     constante con = meter_función(código, texto)
     ejecutar(solo_función(con.código, con.nombre), decir, apuntar)
 }
+// ── Los mandos de una pista ────────────────────────
+
+// Al mover un mando se oye al momento; el código cambia al soltarlo.
+función oír_pista(p: PistaPuesta) { si sola == nulo { mezclar_pista(p.nombre, si p.callada entonces 0 sino p.volumen, p.lado) } }
+función soltar_mando(ps: Lista<PistaPuesta>, i: Número) { cambiar(cambiar_pista(código, i, ps[i])) }
+función callar_pista(ps: Lista<PistaPuesta>, i: Número) {
+    ps[i].callada = no ps[i].callada
+    oír_pista(ps[i])
+    soltar_mando(ps, i)
+}
+función escuchar_sola(i: Número) {
+    sola = si sola == i entonces nulo sino i
+    si sonando() { tocar_canción() }
+}
+función llamar_pista(ps: Lista<PistaPuesta>, i: Número, nombre: Texto) {
+    constante n = nombre.recortar()
+    si n == "" o n == ps[i].nombre { devolver }
+    si ps.alguno(p => p.nombre == n) {
+        dice = "Ya hay una pista que se llama «{n}»"
+        devolver
+    }
+    ps[i].nombre = n
+    soltar_mando(ps, i)
+}
+función por_ciento(x: Número): Texto { devolver "{(x * 100).redondear()} %" }
+función dónde(lado: Número): Texto {
+    devolver si lado == 0 entonces "centro" sino "{por_ciento(lado.absoluto())} {si lado < 0 entonces "izquierda" sino "derecha"}"
+}
+
+// El nombre a medio escribir: si no se guardara, cada pulso de la música lo borraría al redibujar.
+variable escrito: Texto? = nulo
+
+función mandos(ps: Lista<PistaPuesta>) {
+    si pista_elegida >= ps.longitud() { devolver }
+    constante i = pista_elegida
+    constante p = ps[i]
+    elemento("fieldset") {
+        elemento("legend", "Pista")
+        campo("Nombre", escrito ?? p.nombre) { x => escrito = x }.al("change") { s =>
+            escrito = nulo
+            llamar_pista(ps, i, s.valor)
+        }
+        deslizador("Volumen: {por_ciento(p.volumen)}", p.volumen, 0, 2, 0.05) { x =>
+            p.volumen = x
+            oír_pista(p)
+        }.al("change") { _ => soltar_mando(ps, i) }
+        deslizador("Lado: {dónde(p.lado)}", p.lado, -1, 1, 0.1) { x =>
+            p.lado = x
+            oír_pista(p)
+        }.al("change") { _ => soltar_mando(ps, i) }
+        deslizador("Eco: {por_ciento(p.eco)}", p.eco, 0, 1, 0.05) { x => p.eco = x }.al("change") { _ => soltar_mando(ps, i) }
+        deslizador("Reverberación: {por_ciento(p.reverberación)}", p.reverberación, 0, 1, 0.05) { x => p.reverberación = x }.al("change") { _ => soltar_mando(ps, i) }
+        botón("Quitar la pista") {
+            elegido = nulo
+            sola = nulo
+            pista_elegida = 0
+            cambiar(quitar_pista(código, i))
+        }
+    }.clave("mandos {i}")
+}
+
 función otra_pista() {
     constante ps = canción()
     si ps == nulo { devolver }
@@ -181,6 +271,12 @@ atajo("ctrl+.") { detener_programa() }
 
 // ── La pantalla ────────────────────────────────────
 
+// Si esa pista no se oye ahora, porque está callada o se escucha sola otra.
+función apagada(p: Número): Lógico {
+    constante ps = canción()
+    si sola != nulo { devolver sola != p }
+    devolver ps != nulo y ps[p].callada
+}
 función un_bloque(p: Número, i: Número, b: BloquePuesto) {
     constante a = arrastre
     constante moviendo = a != nulo y a.pista == p y a.bloque == i
@@ -195,6 +291,7 @@ función un_bloque(p: Número, i: Número, b: BloquePuesto) {
         .clase("bloque")
         .clase("elegido", es_el_elegido(p, i))
         .clase("moviendo", moviendo)
+        .clase("apagado", apagada(p))
         .atributo("type", "button")
         .atributo("aria-label", "{b.nombre}, del compás {b.compás} al {b.compás + b.dura - 1}")
         .atributo("aria-pressed", "{si es_el_elegido(p, i) entonces "true" sino "false"}")
@@ -223,12 +320,15 @@ función línea_de_tiempo(ps: Lista<PistaPuesta>) {
             para p en 0..<ps.longitud() {
                 grupo {
                     botón(ps[p].nombre) { pista_elegida = p }.clase("nombre").atributo("aria-pressed", "{si pista_elegida == p entonces "true" sino "false"}")
-                    botón("✕") {
-                        elegido = nulo
-                        pista_elegida = 0
-                        cambiar(quitar_pista(código, p))
-                    }.atributo("aria-label", "Quitar la pista {ps[p].nombre}").clase("quitar")
-                }.clase("rótulo")
+                    grupo {
+                        botón("Callar") { callar_pista(ps, p) }
+                            .atributo("aria-pressed", "{si ps[p].callada entonces "true" sino "false"}")
+                            .atributo("aria-label", "Callar {ps[p].nombre}")
+                        botón("Sola") { escuchar_sola(p) }
+                            .atributo("aria-pressed", "{si sola == p entonces "true" sino "false"}")
+                            .atributo("aria-label", "Escuchar sola {ps[p].nombre}")
+                    }.clase("teclas")
+                }.clase("rótulo").clase("elegida", pista_elegida == p)
             }
             botón("+ Pista") { otra_pista() }.clase("otra")
         }.clase("rótulos")
@@ -324,6 +424,10 @@ página("Ñ Studio") {
             botón(si sonando() entonces "Volver a tocar" sino "Tocar") { tocar_canción() }.clase("principal")
             botón("Parar") { detener_programa() }.desactivado(no sonando())
         }.clase("mandos")
+        grupo {
+            botón("Deshacer") { ir_a_otro(antes, después) }.desactivado(antes.está_vacía())
+            botón("Rehacer") { ir_a_otro(después, antes) }.desactivado(después.está_vacía())
+        }.clase("mandos")
         botón(si ver_código entonces "Ocultar el código" sino "Ver el código") {
             ver_código = no ver_código
             guardar("estudio-código", ver_código)
@@ -335,7 +439,10 @@ página("Ñ Studio") {
             constante ps = canción()
             si ps == nulo {
                 párrafo("La canción está escrita de una forma que aquí no se puede mover, con cuentas o listas aparte. Sigue sonando, y se cambia en el código.").clase("aviso")
-            } sino { línea_de_tiempo(ps) }
+            } sino {
+                línea_de_tiempo(ps)
+                mandos(ps)
+            }
             grupo {
                 para f en fallos {
                     constante n = f.línea
@@ -352,8 +459,11 @@ página("Ñ Studio") {
 función cambiar_a_mano(nuevo: Texto) {
     // También avisa cuando el cambio viene de la línea de tiempo.
     si nuevo == código { devolver }
+    si no escribiendo { recordar() }
+    escribiendo = verdadero
     código = nuevo
     elegido = nulo
+    sola = nulo
     fallos = []
     guardar("estudio", código)
 }

@@ -11,6 +11,11 @@ exportar estructura Bloque {
 exportar estructura Pista {
     nombre: Texto
     bloques: Lista<Bloque>
+    volumen: Número
+    lado: Número
+    eco: Número
+    reverberación: Número
+    callada: Lógico
 }
 
 exportar función bloque(suena: () => Nada, compás: Número = 1, dura: Número = 4): Bloque {
@@ -18,7 +23,13 @@ exportar función bloque(suena: () => Nada, compás: Número = 1, dura: Número 
     si dura < 1 o no dura.es_entero() { lanzar "Un bloque dura compases enteros, y al menos uno" }
     devolver Bloque(suena, compás, dura)
 }
-exportar función pista(nombre: Texto, bloques: Lista<Bloque>): Pista { devolver Pista(nombre, bloques) }
+// El volumen va de 0 a 2, el lado de -1 (izquierda) a 1 (derecha), y el eco y la reverberación de 0 a 1.
+exportar función pista(
+    nombre: Texto, bloques: Lista<Bloque>, volumen: Número = 1, lado: Número = 0, eco: Número = 0, reverberación: Número = 0, callada: Lógico = falso,
+): Pista {
+    si eco < 0 o eco > 1 o reverberación < 0 o reverberación > 1 { lanzar "El eco y la reverberación de una pista van de 0 a 1" }
+    devolver Pista(nombre, bloques, volumen, lado, eco, reverberación, callada)
+}
 
 // Toca las pistas a la vez y, al llegar al final, vuelve a empezar. Los cambios entran al repetirse cada bloque.
 exportar función canción(pistas: Lista<Pista>) {
@@ -31,7 +42,18 @@ exportar función canción(pistas: Lista<Pista>) {
     }
     si total == 0 { devolver }
     constante compases = total
-    para p en pistas { en_vivo(p.nombre) { seguir(p.bloques, compases) } }
+    para p en pistas {
+        mezclar(p.nombre, si p.callada entonces 0 sino p.volumen, p.lado)
+        en_vivo(p.nombre) { con_sala(p) { seguir(p.bloques, compases) } }
+    }
+}
+
+función con_sala(p: Pista, bloque: () => Nada) {
+    si p.reverberación > 0 { con_efecto("reverberación", 0.5, mezcla: p.reverberación) { con_eco(p.eco, bloque) } }
+    sino { con_eco(p.eco, bloque) }
+}
+función con_eco(cuánto: Número, bloque: () => Nada) {
+    si cuánto > 0 { con_efecto("eco", 0.45, mezcla: cuánto) { bloque() } } sino { bloque() }
 }
 
 // Lo que toque en el compás en que está, hasta que empiece otro.

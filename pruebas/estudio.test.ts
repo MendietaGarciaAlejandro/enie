@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cambiarCancion, funcionesDe, meterFuncion, pistasDe, soloFuncion } from "../src/nucleo/cancion.ts";
+import { cambiarCancion, funcionesDe, meterFuncion, pistaNueva, pistasDe, soloFuncion, soloPista } from "../src/nucleo/cancion.ts";
 import { formatear } from "../src/nucleo/formateador.ts";
 import { correr, errores, escenario } from "./ayuda.ts";
 
@@ -33,10 +33,13 @@ canción([
 ])
 `;
 
+/** Cada pista suena por su canal, que aquí da igual. */
+const sinCanal = (sonidos: string[]) => sonidos.map((x) => x.replace(" +canal", ""));
+
 test("una canción suena por compases, calla en los huecos y vuelve a empezar", async () => {
   const e = escenario();
   e.evaluar(CANCION);
-  const r = await e.hasta(16.5);
+  const r = sinCanal(await e.hasta(16.5));
   assert.deepEqual(e.fallos, []);
   // A 120, un compás son 2 segundos, y la canción dura cuatro compases.
   assert.deepEqual(r.filter((x) => / bombo/.test(x)), ["0 bombo", "2 bombo", "6 bombo", "8 bombo", "10 bombo", "14 bombo", "16 bombo"]);
@@ -46,10 +49,10 @@ test("una canción suena por compases, calla en los huecos y vuelve a empezar", 
 test("mover un bloque mientras suena entra sin parar la música ni perder el compás", async () => {
   const e = escenario();
   e.evaluar(CANCION);
-  await e.hasta(3);
+  sinCanal(await e.hasta(3));
   // La melodía pasa del compás 2 al 4.
   e.evaluar(cambiarCancion(CANCION, (ps) => { ps[1].bloques[0].compas = 4; }));
-  const r = await e.hasta(8.1);
+  const r = sinCanal(await e.hasta(8.1));
   assert.deepEqual(e.fallos, []);
   assert.deepEqual(r.filter((x) => / bombo/.test(x)), ["6 bombo", "8 bombo"]);
   assert.deepEqual(r.filter((x) => / 60/.test(x) && Number(x.split(" ")[0]) >= 4), ["6 60", "6.5 60", "7 60", "7.5 60"]);
@@ -58,7 +61,7 @@ test("mover un bloque mientras suena entra sin parar la música ni perder el com
 test("un bloque que no espera, o que dura un compás y pico, no descoloca a los demás", async () => {
   const e = escenario();
   e.evaluar(`usar "ñ/estudio"\nfunción golpe() { tocar(bombo) }\nfunción largo() {\n nota(Do4)\n esperar(5)\n}\ncanción([pista("a", [bloque(golpe, 1, 2)]), pista("b", [bloque(largo, 1, 2)])])`);
-  const r = await e.hasta(7.9);
+  const r = sinCanal(await e.hasta(7.9));
   assert.deepEqual([e.fallos, r.filter((x) => / bombo/.test(x)), r.filter((x) => / 60/.test(x))], [[], ["0 bombo", "2 bombo", "4 bombo", "6 bombo"], ["0 60", "4 60"]]);
 });
 
@@ -71,7 +74,7 @@ test("lo que está mal puesto se explica", async () => {
 });
 
 test("se lee la canción que hay escrita", () => {
-  assert.deepEqual(pistasDe(CANCION), [
+  assert.deepEqual(pistasDe(CANCION)!.map(({ nombre, bloques }) => ({ nombre, bloques })), [
     { nombre: "Batería", bloques: [{ nombre: "ritmo", compas: 1, dura: 2 }, { nombre: "ritmo", compas: 4, dura: 1 }] }, { nombre: "Voz {1}", bloques: [{ nombre: "melodía", compas: 2, dura: 1 }] },
   ]);
   assert.deepEqual(pistasDe('mostrar("hola")'), []);
@@ -92,16 +95,54 @@ test("mover un bloque solo cambia sus números", () => {
 });
 
 test("poner, quitar y cambiar de pista deja un código en orden", () => {
-  const r = cambiarCancion(CANCION, (ps) => { ps[0].bloques.push({ nombre: "melodía", compas: 3, dura: 1 }); ps.push({ nombre: 'Coro "2"', bloques: [] }); });
+  const r = cambiarCancion(CANCION, (ps) => { ps[0].bloques.push({ nombre: "melodía", compas: 3, dura: 1 }); ps.push(pistaNueva('Coro "2"')); });
   assert.equal(formatear(r), r);
   assert.deepEqual(pistasDe(r)!.map((p) => [p.nombre, p.bloques.map((b) => b.compas)]), [["Batería", [1, 3, 4]], ["Voz {1}", [2]], ['Coro "2"', []]]);
   assert.deepEqual(errores(r), []);
   // Lo de fuera de la canción no se toca.
   assert.equal(r.slice(0, r.indexOf("canción([")), CANCION.slice(0, CANCION.indexOf("canción([")));
   // En un programa sin canción, se añade.
-  const nuevo = cambiarCancion("función f() { esperar(1) }\n", (ps) => { ps.push({ nombre: "a", bloques: [{ nombre: "f", compas: 1, dura: 4 }] }); });
+  const nuevo = cambiarCancion("función f() { esperar(1) }\n", (ps) => { ps.push({ ...pistaNueva("a"), bloques: [{ nombre: "f", compas: 1, dura: 4 }] }); });
   assert.deepEqual(errores(nuevo), []);
-  assert.deepEqual(pistasDe(nuevo), [{ nombre: "a", bloques: [{ nombre: "f", compas: 1, dura: 4 }] }]);
+  assert.deepEqual(pistasDe(nuevo), [{ ...pistaNueva("a"), bloques: [{ nombre: "f", compas: 1, dura: 4 }] }]);
+});
+
+test("los ajustes de una pista se escriben solo si cambian, y en su sitio", () => {
+  const r = cambiarCancion(CANCION, (ps) => { Object.assign(ps[0], { volumen: 0.8, lado: -0.25 }); Object.assign(ps[1], { nombre: "Coro {a}", eco: 0.3, reverberacion: 0.123456, callada: true }); });
+  // Los comentarios de dentro siguen, y lo demás también.
+  assert.equal(r, CANCION.replace("dura: 1),\n    ]),", "dura: 1),\n    ], volumen: 0.8, lado: -0.25),").replace('"Voz \\{1\\}", [bloque(melodía, compás: 2, dura: 1)])', '"Coro \\{a\\}", [bloque(melodía, compás: 2, dura: 1)], eco: 0.3, reverberación: 0.12, callada: verdadero)'));
+  assert.deepEqual(errores(r), []);
+  assert.deepEqual(pistasDe(r)!.map((p) => [p.nombre, p.volumen, p.lado, p.eco, p.reverberacion, p.callada]), [["Batería", 0.8, -0.25, 0, 0, false], ["Coro {a}", 1, 0, 0.3, 0.12, true]]);
+  // Al dejarlos como estaban, desaparecen; y al rehacer la lista, se conservan.
+  assert.equal(cambiarCancion(r, (ps) => { Object.assign(ps[0], { volumen: 1, lado: 0 }); Object.assign(ps[1], { nombre: "Voz {1}", eco: 0, reverberacion: 0, callada: false }); }), CANCION);
+  const otra = cambiarCancion(r, (ps) => { ps.push(pistaNueva("c")); });
+  assert.equal(formatear(otra), otra);
+  assert.deepEqual(pistasDe(otra)!.slice(0, 2), pistasDe(r));
+  assert.deepEqual(pistasDe(soloPista(r, 1))!.map((p) => p.callada), [true, false]);
+  for (const c of ['canción([pista("a", [], volumen: x)])', 'canción([pista("a", [], 0.5)])', 'canción([pista("a", [], otro: 1)])']) assert.equal(pistasDe(c), undefined, c);
+});
+
+test("el volumen y el lado de un bucle cambian al momento, y los efectos de una pista van con ella", async () => {
+  const e = escenario();
+  // Dicho antes vale desde el principio; después, desde la siguiente vuelta.
+  e.evaluar('mezclar("a", volumen: 0.5)\nen_vivo "a" { nota(Do4)\n esperar(1) }\nen_vivo "b" { nota(Re4)\n esperar(1) }\nmezclar("b", lado: -1)');
+  assert.deepEqual(await e.hasta(0.4), ["0 60 +canal", "0 62"]);
+  assert.equal(e.cambios.length, 0);
+  e.evaluar('mezclar("a", volumen: 0.2)\nen_vivo "a" { nota(Do4)\n esperar(1) }\nen_vivo "b" { nota(Re4)\n esperar(1) }');
+  // Sin esperar al compás. Y de «b» ya no se dice nada, así que vuelve al centro.
+  assert.deepEqual(e.cambios.map((c) => c.replace(/mezcla:\d+,|segundos:0,|corte:null,|resonancia:null,/g, "")), ["0.3 canal {cantidad:0.2,lado:0} en 0.03"]);
+  await e.hasta(0.5);
+  assert.match(e.cambios[1], /canal .*cantidad:1,.*lado:0/);
+  assert.deepEqual(e.fallos, []);
+
+  const s = escenario();
+  s.evaluar('usar "ñ/estudio"\nfunción f() { nota(Do4)\n esperar(4) }\ncanción([pista("a", [bloque(f, 1, 1)], volumen: 0.5, eco: 0.3, reverberación: 0.2), pista("b", [bloque(f, 1, 1)], callada: verdadero)])');
+  assert.deepEqual(await s.hasta(0.4), ["0 60 +canal +reverberacion +eco", "0 60 +canal"]);
+  assert.deepEqual(s.efectos.map((x) => x[0].cantidad), [0.5, 0]);
+  const mal = escenario();
+  mal.evaluar('mezclar("a", volumen: 3)');
+  await mal.hasta(0.1);
+  assert.match(mal.fallos.join(), /El volumen de un bucle tiene que estar entre 0 y 2/);
 });
 
 test("las funciones se guardan con su comentario y se usan en otro programa", () => {
