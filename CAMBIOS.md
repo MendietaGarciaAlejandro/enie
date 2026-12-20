@@ -1,13 +1,35 @@
 # Cambios
 
-## Sin publicar
+## 0.4.2
+
+Arregla más fallos de seguridad, esta vez en los programas compartidos y en las apps.
+
+**Si has hecho una app con `enie app`, sobre todo si lleva un servidor dentro, actualiza y vuelve a crearla.** La web ya está arreglada: no hay que hacer nada.
 
 **Seguridad**
-- Un programa que no usa `"js"` ya no puede llegar a JavaScript por otro camino. En la web, uno que viniera en un enlace podía hacerlo sin que saltase el aviso.
+- Un programa que no usa `"js"` ya no puede llegar a JavaScript por otro camino. En la web, uno que viniera en un enlace podía hacerlo sin que saltase el aviso, si se le daba a ejecutar.
 - Las apps hechas con un servidor dentro solo atienden a su propia ventana. Antes podía pedirles datos cualquier otro programa del equipo.
-- Las apps solo ejecutan lo que llevan dentro, y nadie puede usarlas para ejecutar otra cosa.
+- Las apps solo ejecutan lo que llevan dentro, y nadie puede usarlas para ejecutar otra cosa en su nombre.
 - En Windows y Mac, Ñ en vivo pregunta antes de ejecutar por primera vez un programa que se ha descargado de internet.
-- `SECURITY.md` dice cómo contar un fallo en privado, y la guía, cómo publicar un programa sin sustos.
+
+**Documentación**
+- [Cómo contar un fallo de seguridad](https://github.com/MendietaGarciaAlejandro/enie/blob/v0.4.2/SECURITY.md) en privado.
+- [Cómo publicar un programa sin sustos](https://github.com/MendietaGarciaAlejandro/enie/blob/v0.4.2/GUIA.md#publicar-un-programa-sin-sustos): HTTPS, claves, copias de seguridad y datos personales.
+
+**Licencia:** GNU AGPL 3.0, con una [excepción](https://github.com/MendietaGarciaAlejandro/enie/blob/v0.4.2/EXCEPCION.md) para que los programas hechos con Ñ sean de quien los hace.
+
+**Qué archivo descargar**
+
+| Sistema | Archivo |
+|---|---|
+| Windows, para instalar | `enie-0.4.2-instalador.exe` |
+| Windows, para llevar en un USB | `enie-0.4.2-portable.zip` |
+| Windows, un solo archivo | `enie-0.4.2-unico.exe` |
+| Mac | el `.dmg`: `arm64` para los Apple Silicon y `x64` para los Intel |
+| Linux | el `.AppImage` |
+| Móvil | nada: abre [el editor](https://mendietagarciaalejandro.github.io/enie/editor/) en el navegador |
+
+Las apps no están firmadas, así que Windows y Mac avisan al abrirlas la primera vez. Un programa de Ñ tiene en la app los mismos permisos que tú: no ejecutes los de alguien en quien no confíes.
 
 ## 0.4.1
 
