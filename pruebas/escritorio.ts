@@ -30,6 +30,8 @@ const opciones = [
   `--user-data-dir=${perfil}`, "--sin-foco",
   // Sin tarjeta de sonido (ni ruido): el reloj del audio avanza igual.
   "--disable-audio-output",
+  // Un micrófono simulado, porque en las máquinas de GitHub no hay ninguno. El permiso se sigue pidiendo igual.
+  "--use-fake-device-for-media-stream",
   // Las máquinas de GitHub con Linux no permiten el aislamiento de Chromium.
   ...(process.platform === "linux" && process.env.CI ? ["--no-sandbox"] : []),
 ];
@@ -370,7 +372,7 @@ paso("Ñ Studio se abre en su ventana y guarda en su carpeta", async () => {
   if (process.platform !== "darwin") {
     const micro = (v: { ev(e: string): Promise<any> }) => v.ev(`navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => { s.getTracks().forEach((t) => t.stop()); return "bien"; }, (e) => e.name)`);
     assert.equal(await micro(app.pagina), "NotAllowedError");
-    assert.notEqual(await micro(p), "NotAllowedError");
+    assert.equal(await micro(p), "bien");
   }
   await p.ev(`EnieEstudio.guardar("bloques", "../fuera", "x")`);
   await hasta(() => p.ev(`document.querySelector(".dice").textContent.includes("no vale como nombre")`), "que lo impida");
