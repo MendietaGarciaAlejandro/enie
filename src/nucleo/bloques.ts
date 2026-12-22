@@ -97,6 +97,9 @@ export function cambiarBloque(codigo: string, nombre: string, b: BloqueVisual): 
   return poner(s, l.sitio, escribir(b));
 }
 
+/** Una función con ese dibujo. Lo que no se diga es lo normal. */
+export const funcionDibujada = (nombre: string, b: Partial<BloqueVisual> & Pick<BloqueVisual, "clase">): string => `función ${nombre}() {\n    ${escribir({ ...NADA, ...b })}\n}`;
+
 /** El código de un bloque para empezar, de un compás. */
 export function bloqueNuevo(clase: BloqueVisual["clase"], pulsos = 4): string {
   const b: BloqueVisual = { ...NADA, clase, filas: ["bombo", "caja", "charles"].map((muestra) => ({ muestra, pasos: ".".repeat(Math.round(pulsos / NADA.paso)) })), notas: [], dura: clase === "ritmo" ? NADA.dura : pulsos, sinte: clase === "ritmo" ? NADA.sinte : "piano" };

@@ -98,7 +98,8 @@
       "identity": "-",
       "hardenedRuntime": false,
       "extendInfo": {
-        "CFBundleName": "N\u0303 en vivo"
+        "CFBundleName": "N\u0303 en vivo",
+        "NSMicrophoneUsageDescription": "Para convertir en una canción lo que suena, en Ñ Studio."
       }
     },
     "linux": {

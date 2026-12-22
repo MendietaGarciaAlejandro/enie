@@ -1,9 +1,9 @@
 import { mkdirSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, utilityProcess, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell, systemPreferences, utilityProcess, type MenuItemConstructorOptions } from "electron";
 import type { MenuPropio } from "./biblioteca.ts";
 import { CARPETA } from "./estanteria.ts";
-import { abrirEstudio } from "./estudio.ts";
+import { abrirEstudio, esEstudio } from "./estudio.ts";
 
 /** Proceso principal: la ventana, los menús y los diálogos. Los programas de Ñ corren en pantalla.ts. */
 
@@ -60,7 +60,13 @@ function crearVentana() {
   for (const e of ["maximize", "unmaximize"] as const) v.on(e as "maximize", () => v.webContents.send("maximizada", v.isMaximized()));
   v.webContents.on("will-navigate", (e) => e.preventDefault());
   // Electron pide «midiSysex» para cualquier uso de MIDI, aunque la página solo mande notas.
-  v.webContents.session.setPermissionRequestHandler((_, permiso, responder) => responder(permiso === "midi" || permiso === "midiSysex"));
+  v.webContents.session.setPermissionRequestHandler((quien, permiso, responder, detalles) => {
+    if (permiso !== "media") { responder(permiso === "midi" || permiso === "midiSysex"); return; }
+    const { mediaTypes = [] } = detalles as Electron.MediaAccessPermissionRequest;
+    if (!esEstudio(quien) || mediaTypes.some((t) => t !== "audio")) { responder(false); return; }
+    // Mac tiene además su propio permiso, y lo pregunta la primera vez.
+    if (mac) void systemPreferences.askForMediaAccess("microphone").then(responder, () => responder(false)); else responder(true);
+  });
   v.on("close", (e) => { if (sucio) { e.preventDefault(); ordenar("cerrar"); } });
   v.on("closed", () => { if (ventana === v) ventana = undefined; });
   v.on("unresponsive", async () => {

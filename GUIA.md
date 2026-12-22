@@ -77,6 +77,12 @@ Está en pruebas, y puede cambiar. Sirve para montar canciones con bloques: los 
 - **En la app:** menú Ver → Ñ Studio. Cada canción y cada bloque es un archivo `.enie` de la carpeta `Ñ Studio`, que está en tu carpeta personal; en la versión portable, en `datos`. Se puede tener la misma canción abierta en otro editor: al guardarla allí, cambia aquí.
 - **En la web:** <https://mendietagarciaalejandro.github.io/enie/estudio/>. Las canciones se quedan en el navegador. Si borras sus datos se pierden, así que descarga las que te importen.
 
+### De un audio a una canción
+
+Con «Desde un audio» eliges una grabación, la sueltas en la ventana o dejas que Ñ la oiga por el micrófono, y sale una canción con su tempo, su batería, su bajo, su melodía y sus acordes. Los compases que se repiten son el mismo bloque, así que se puede cambiar y mover como cualquier otra.
+
+Es una aproximación. Acierta casi siempre el tempo y los acordes; la melodía y la batería, bastante, y el bajo es lo que más falla. Va mejor con pocos instrumentos, con un ritmo constante y sin mucho eco. No separa voces ni entiende letras, no reconoce qué canción es, y solo mira los primeros 6 minutos. El audio no sale del equipo.
+
 Una canción de Ñ Studio no puede usar archivos, bases de datos ni nada del equipo, tampoco en la app.
 
 ## VS Code

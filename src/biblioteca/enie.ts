@@ -112,6 +112,26 @@ función borrar_música(estante: Texto, nombre: Texto)
 función abrir_carpeta_de_música()
 /* Ejecuta el bloque cuando otro programa cambia algo en la carpeta, y «falla» si no se puede guardar. */
 función al_cambiar_música(falla: (Texto) => Nada, bloque: () => Nada)
+/* Una canción de Ñ Studio sacada de una grabación */
+estructura CanciónOída {
+  /* El del archivo, sin su extensión */
+  nombre: Texto
+  código: Texto
+  tempo: Número
+  /* Los de cada compás */
+  pulsos: Número
+  compases: Número
+  /* Cuántos bloques distintos tiene */
+  bloques: Número
+}
+/* Escucha un archivo de audio y lo convierte en una canción: tempo, batería, bajo, melodía y acordes. Es aproximado, y todo se hace aquí, sin mandar nada. «al_avanzar» recibe por dónde va, de 0 a 1. */
+suspende función canción_de_audio(archivo: Cualquiera, al_avanzar: (Número) => Nada): CanciónOída
+/* Lo mismo con lo que se oye por el micrófono, hasta que se llama a dejar_de_oír. Es nulo si se ha cancelado. */
+suspende función canción_del_micrófono(al_avanzar: (Número) => Nada): CanciónOída?
+/* Deja el micrófono, para convertir lo oído o para olvidarlo. */
+función dejar_de_oír(convertir: Lógico = verdadero)
+/* Los segundos que lleva oyendo el micrófono, o nulo. */
+función oyendo(): Número?
 /* Una función de un programa, con su código. */
 estructura FunciónEscrita {
   nombre: Texto

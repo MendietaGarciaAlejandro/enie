@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { fabricarBanco } from "./banco.ts";
+import { cancionDePrueba, enWav } from "./cancion-de-prueba.ts";
 import { desempaquetar, empaquetar } from "../web/enlaces.ts";
 
 /** Abre páginas hechas con ñ/web en una ventana oculta y las usa como una persona. */
@@ -862,6 +863,36 @@ test("Ñ Studio: dibujar un ritmo y una melodía escribe su código", { timeout:
     // Lo que está escrito a mano se deja en el código. Y lo dibujado, suena.
     assert.deepEqual(await ev(`${AQUI} $$("aside .nombre").find((b) => b.textContent === "colchón").click(); await hasta(() => document.querySelector(".dibujo")?.textContent.includes("escrito a mano"), "que lo diga"); boton("Tocar").click(); await hasta(() => boton("Volver a tocar"), "que suene"); await new Promise((x) => setTimeout(x, 300)); const r = [$$(".fallo").length]; boton("Parar").click(); localStorage.clear(); return r;`), [0]);
   } finally { await pedir({ movil: null }); }
+  await s.parar();
+});
+
+test("Ñ Studio: un audio o el micrófono se convierten en una canción con bloques", { timeout: 120_000 }, async () => {
+  const s = await servir(join(raiz, "estudio/estudio.enie")), audio = enWav(cancionDePrueba()).toString("base64");
+  const AQUI = `const codigo = () => document.getElementById("codigo").value, dice = () => document.querySelector(".dice").textContent, cual = () => document.querySelector(".cuál").textContent, bytes = () => Uint8Array.from(atob(window.audio), (c) => c.charCodeAt(0));
+    const soltar = (...fs) => { const d = new DataTransfer(); for (const f of fs) d.items.add(f); dispatchEvent(new DragEvent("drop", { dataTransfer: d, cancelable: true })); };`;
+  await ir(s.url);
+  await ev(`window.audio = "${audio}"; localStorage.clear(); return 1;`);
+  // Se suelta en la ventana. La página sigue viva mientras lo convierte.
+  const [nombre, frase, programa, pistas, vueltas] = await ev(`${AQUI} await hasta(() => $$(".bloque").length, "que se abra"); let n = 0; const r = setInterval(() => n++, 10); soltar(new File([bytes()], "Mi maqueta.final.wav")); await hasta(() => $$("progress").length, "que se vea por dónde va"); await hasta(() => cual().includes("Mi maqueta"), "que la convierta"); clearInterval(r); return [cual(), dice(), codigo(), $$(".rótulo .nombre").map((x) => x.textContent).join(), n];`) as [string, string, string, string, number];
+  assert.equal(nombre, "Mi maqueta.final ▾");
+  assert.match(frase, /120 pulsos por minuto, compás de 4 y \d+ bloques/);
+  assert.equal(pistas, "Batería,Bajo,Melodía,Acordes");
+  assert.ok(programa.includes("tempo(120)") && programa.includes('caja: "....x.......x..."'), programa);
+  assert.ok(vueltas > 15, `la página solo ha respondido ${vueltas} veces`);
+  // Se puede tocar y abrir en el teclado, y lo que había antes sigue en su sitio.
+  assert.deepEqual(await ev(`${AQUI} boton("Tocar").click(); await hasta(() => boton("Volver a tocar"), "que suene"); await new Promise((x) => setTimeout(x, 300)); const r = [$$(".fallo").length]; boton("Parar").click(); $$("aside .nombre").find((b) => b.textContent === "melodía").click(); await hasta(() => $$("button.nota").length, "el teclado"); document.querySelector(".cuál").click(); await ya(); r.push($$(".desplegado li").length); document.querySelector(".cuál").click(); await ya(); return r;`), [0, 2]);
+  // Lo que no es un audio se dice, y no cambia nada.
+  assert.match(await ev(`${AQUI} soltar(new File(["nada"], "roto.mp3")); await hasta(() => dice().includes("roto.mp3"), "que lo diga"); return dice() + cual();`) as string, /No es un archivo de audio que se pueda leer.*maqueta/);
+
+  // Un micrófono de mentira, por el que suena la canción.
+  assert.deepEqual(await ev(`${AQUI} window.cerradas = 0; navigator.mediaDevices.getUserMedia = async (que) => { window.pedido = que; const ctx = new AudioContext(), sale = ctx.createMediaStreamDestination(), f = ctx.createBufferSource(); f.buffer = await ctx.decodeAudioData(bytes().buffer); f.connect(sale); f.start(); for (const t of sale.stream.getTracks()) { const para = t.stop.bind(t); t.stop = () => { if (t.readyState === "live") window.cerradas++; para(); }; } return sale.stream; };
+    if (!boton("Oír el micrófono")) boton("Desde un audio").click(); await ya(); boton("Oír el micrófono").click(); await hasta(() => boton("Cancelar"), "que oiga"); await new Promise((x) => setTimeout(x, 400)); boton("Cancelar").click(); await hasta(() => boton("Oír el micrófono") && !boton("Oír el micrófono").disabled, "que lo deje");
+    return [cual(), window.cerradas, pedido.audio.noiseSuppression];`), ["Mi maqueta.final ▾", 1, false]);
+  const [suya, tempo, cerradas] = await ev(`${AQUI} boton("Oír el micrófono").click(); await hasta(() => boton("Convertir"), "que oiga"); await new Promise((x) => setTimeout(x, 9000)); boton("Convertir").click(); await hasta(() => cual().includes("De oído"), "que la convierta"); return [cual(), Number(/tempo\\(([\\d.]+)\\)/.exec(codigo())[1]), window.cerradas];`) as [string, number, number];
+  assert.equal(suya, "De oído ▾");
+  assert.ok(Math.abs(tempo - 120) < 2, `tempo ${tempo}`);
+  assert.equal(cerradas, 2);
+  assert.match(await ev(`${AQUI} navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("no", "NotAllowedError"); }; boton("Desde un audio").click(); await ya(); boton("Oír el micrófono").click(); await hasta(() => dice().includes("permiso"), "que lo diga"); localStorage.clear(); return dice();`) as string, /No hay permiso para usar el micrófono/);
   await s.parar();
 });
 

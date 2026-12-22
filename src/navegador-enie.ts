@@ -10,6 +10,7 @@ import { Grabadora, nombreDeGrabacion } from "../web/grabar.ts";
 import { PuertoWeb } from "../web/midi.ts";
 import { SonidosPropios, type Propio } from "../web/propios.ts";
 import { arrancarReloj } from "../web/reloj.ts";
+import { escuchar, HZ, MAX_SEGUNDOS } from "../web/oido.ts";
 import { Luces, tramosDe, type ConTramos } from "../web/luces.ts";
 import { matematicas, tiempo } from "./biblioteca/comun.ts";
 import { FIRMAS_ENIE } from "./biblioteca/enie.ts";
@@ -26,6 +27,7 @@ import { completar, explicar } from "./nucleo/asistente.ts";
 import { compilar, type Entorno, type Programa } from "./nucleo/compilador.ts";
 import { ErroresCompilacion, ErrorEnie } from "./nucleo/errores.ts";
 import { formatear } from "./nucleo/formateador.ts";
+import { cancionDe } from "./nucleo/transcripcion.ts";
 
 /** La parte de ñ/enie que hay detrás de una página: el compilador, el sonido y el campo donde se escribe. */
 
@@ -101,10 +103,28 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
       /** El segundo que se está oyendo, que va un poco por detrás del que se programa. */
       const oido = () => audio.ahora() - audio.retraso();
       const pulsoOido = () => (motor.sonando ? Math.floor(motor.pulsoEn(oido())) : null);
+      let oyendo: Grabadora | undefined, convertirlo = true;
+      const segundosOidos = () => (oyendo ? Math.floor(oyendo.segundos) : null);
+      /** Lo que hay en un audio, como canción. Va por trozos, para que ni la página ni la música se paren. */
+      const oir = async (datos: ArrayBuffer, titulo: string, alAvanzar: unknown) => {
+        let sonido: AudioBuffer;
+        // Al leerlo en un contexto con otra velocidad, el navegador lo convierte.
+        try { sonido = await new OfflineAudioContext(1, 1, HZ).decodeAudioData(datos); } catch { throw new ErrorEjecucion("No es un archivo de audio que se pueda leer"); }
+        const x = sonido.getChannelData(0).slice(0, HZ * MAX_SEGUNDOS), n = sonido.numberOfChannels;
+        for (let c = 1; c < n; c++) { const otro = sonido.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] += otro[i]; }
+        let antes = performance.now(), dicho = 0;
+        const o = await escuchar(x, async (cuanto) => {
+          const t = performance.now();
+          if (t - dicho > 120) { dicho = t; decir(alAvanzar, cuanto); }
+          if (t - antes > 10) { await new Promise((r) => setTimeout(r)); antes = performance.now(); }
+        });
+        if (!o || !(o.golpes.length + o.bajo.length + o.melodia.length + o.acordes.length)) throw new ErrorEjecucion("No se oye música en esa grabación, o es demasiado corta");
+        return cancionDe(o, titulo);
+      };
       let visto = "";
       arrancarReloj(() => {
         motor.tic();
-        const ahora = `${pulsoOido()} ${segundosGrabados()} ${[...motor.bucles.keys()].join("\n")}`;
+        const ahora = `${pulsoOido()} ${segundosGrabados()} ${segundosOidos()} ${[...motor.bucles.keys()].join("\n")}`;
         // Si ha cambiado lo que se ve de la música, hay que volver a dibujar la página.
         if (ahora !== visto) { visto = ahora; Hilo.alAvanzar?.(); }
       });
@@ -290,6 +310,36 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
         fila_de_ritmo: (muestra: string, pasos: string) => ({ muestra, pasos }),
         nota_puesta: (tono: number, pulso: number, dura: number, fuerza = 1) => ({ tono, pulso, dura, fuerza }),
         llamar_funcion: (codigo: string, nombre: string, nuevo: string) => llamarFuncion(codigo, nombre, nuevo) ?? null,
+        async cancion_de_audio(archivo: unknown, alAvanzar: unknown) {
+          const f = archivoReal(archivo);
+          if (!f) throw new ErrorEjecucion("Solo se puede convertir un archivo elegido en la página");
+          return oir(await f.arrayBuffer(), f.name.replace(/\.[^.]+$/, ""), alAvanzar);
+        },
+        async cancion_del_microfono(alAvanzar: unknown) {
+          if (oyendo) throw new ErrorEjecucion("Ya se está oyendo el micrófono");
+          callar();
+          let entrada: MediaStream;
+          // Lo que hacen los navegadores para que se entienda una voz estropea la música.
+          try { entrada = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch (e) {
+            throw new ErrorEjecucion((e as Error).name === "NotFoundError" ? "No hay ningún micrófono" : "No hay permiso para usar el micrófono");
+          }
+          const fuente = audio.ctx.createMediaStreamSource(entrada);
+          try {
+            await audio.ctx.resume();
+            convertirlo = true;
+            const g = oyendo = new Grabadora(audio.ctx, fuente), { archivo } = await g.empezar();
+            Hilo.alAvanzar?.();
+            const reloj = setTimeout(() => g.terminar(), MAX_SEGUNDOS * 1000), oido = await archivo;
+            clearTimeout(reloj);
+            oyendo = undefined;
+            for (const t of entrada.getTracks()) t.stop();
+            if (!convertirlo) return null;
+            if (!oido) throw new ErrorEjecucion("No se ha oído nada");
+            return await oir(await oido.arrayBuffer(), "", alAvanzar);
+          } finally { oyendo = undefined; fuente.disconnect(); for (const t of entrada.getTracks()) t.stop(); }
+        },
+        dejar_de_oir(convertir = true) { convertirlo = convertir; oyendo?.terminar(); return null; },
+        oyendo: segundosOidos,
         carpeta_de_musica: () => carpetaDeMusica()?.carpeta ?? null,
         leer_musica: async (estante: string) => (await carpetaDeMusica()?.leer(estante)) ?? [],
         guardar_musica: (estante: string, nombre: string, codigo: string) => { carpetaDeMusica()?.guardar(estante, nombre, codigo); return null; },

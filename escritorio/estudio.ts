@@ -25,6 +25,9 @@ function atender() {
   hacer("estudio-abrir", (s) => { mkdirSync(s.carpeta, { recursive: true }); void shell.openPath(s.carpeta); });
 }
 
+/** Si es la ventana de Ñ Studio, que es la única que puede usar el micrófono. */
+export const esEstudio = (w: Electron.WebContents | null): boolean => !!w && !!ventana && w === ventana.webContents;
+
 export function abrirEstudio(carpeta: string, sinFoco: boolean): void {
   if (ventana) {
     if (ventana.isMinimized()) ventana.restore();

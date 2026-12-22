@@ -219,6 +219,68 @@ función menú_de_canciones() {
         }
     }.clase("canciones").al_pulsar_fuera { menú = falso }
 }
+// ── De un audio a una canción ──────────────────────
+
+variable de_audio = falso
+// Por dónde va la conversión, de 0 a 1.
+variable convirtiendo: Número? = nulo
+// Mientras se espera el permiso del micrófono.
+variable pidiendo = falso
+
+función avanza(cuánto: Número) { convirtiendo = cuánto }
+función convertir(archivo: Archivo) {
+    si convirtiendo != nulo { devolver }
+    dice = ""
+    convirtiendo = 0
+    intentar { estrenar(canción_de_audio(archivo, avanza)) } capturar e { dice = "{archivo.nombre}: {e.mensaje}" }
+    convirtiendo = nulo
+}
+función oír_el_micrófono() {
+    dice = ""
+    pidiendo = verdadero
+    intentar {
+        constante c = canción_del_micrófono(avanza)
+        si c != nulo { estrenar(c) }
+    } capturar e { dice = e.mensaje }
+    pidiendo = falso
+    convirtiendo = nulo
+}
+función estrenar(c: CanciónOída) {
+    añadir_canción(si c.nombre == "" entonces "De oído" sino c.nombre, c.código)
+    de_audio = falso
+    dice = "Es lo que se ha entendido: {c.tempo} pulsos por minuto, compás de {c.pulsos} y {c.bloques} bloques. Tócala y corrige lo que haga falta."
+}
+función elegir_audio() { para a en pedir_archivos("audio/*,.mp3,.wav,.ogg,.m4a,.flac") { convertir(a) } }
+
+función panel_de_audio() {
+    grupo {
+        botón("Desde un audio") { de_audio = no de_audio }.atributo("aria-expanded", "{si de_audio entonces "true" sino "false"}").ayuda("Convierte una grabación en una canción con bloques")
+        si de_audio {
+            grupo {
+                constante van = oyendo()
+                constante hecho = convirtiendo
+                si hecho != nulo {
+                    párrafo("Escuchando y apuntando… {por_ciento(hecho)}")
+                    elemento("progress").atributo("max", "1").atributo("value", "{hecho}").atributo("aria-label", "Conversión")
+                } sino si van != nulo {
+                    párrafo("Oyendo el micrófono: {van} segundos. Con unos 20 o 30 suele bastar.")
+                    grupo {
+                        botón("Convertir") { dejar_de_oír() }.clase("principal")
+                        botón("Cancelar") { dejar_de_oír(falso) }
+                    }.clase("órdenes")
+                } sino {
+                    párrafo("Ñ escucha la música y la escribe como una canción: el tempo, la batería, el bajo, la melodía y los acordes. Sale mejor cuantos menos instrumentos haya a la vez.")
+                    grupo {
+                        botón("Elegir un archivo…") { elegir_audio() }.clase("principal")
+                        botón("Oír el micrófono") { oír_el_micrófono() }.desactivado(pidiendo)
+                    }.clase("órdenes")
+                    párrafo("El audio no sale de tu equipo. Si la música es de otra persona, la canción que salga también.").clase("nada")
+                }
+            }.clase("desplegado")
+        }
+    }.clase("canciones").al_pulsar_fuera { si oyendo() == nulo y convirtiendo == nulo { de_audio = falso } }
+}
+
 // El nombre a medio escribir, como el de las pistas.
 variable título_escrito: Texto? = nulo
 
@@ -639,6 +701,7 @@ página("Ñ Studio") {
     elemento("header") {
         título("Ñ Studio")
         menú_de_canciones()
+        panel_de_audio()
         grupo {
             botón(si sonando() entonces "Volver a tocar" sino "Tocar") { tocar_canción() }.clase("principal")
             botón("Parar") { detener_programa() }.desactivado(no sonando())
@@ -692,3 +755,11 @@ función cambiar_a_mano(nuevo: Texto) {
 
 // Aquí abajo, cuando ya existe todo lo que se vuelve a leer.
 al_cambiar_música(decir) { releer() }
+al_soltar { archivos =>
+    para a en archivos {
+        si a.nombre.minúsculas().termina_con(".enie") { añadir_canción(a.nombre.reemplazar(".enie", ""), a.texto()) } sino {
+            de_audio = verdadero
+            convertir(a)
+        }
+    }
+}

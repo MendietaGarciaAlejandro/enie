@@ -366,6 +366,12 @@ paso("Ñ Studio se abre en su ventana y guarda en su carpeta", async () => {
   await hasta(() => leer("canciones", "Mi primera canción.enie").includes("canción(["), "que guarde la primera");
   // Como en la web, lo que se abre aquí no puede llegar al equipo: solo a su carpeta.
   assert.deepEqual(await p.ev("[typeof require, typeof process, typeof module]"), ["undefined", "undefined", "undefined"]);
+  // El micrófono es solo para esta ventana. En Mac lo pregunta el sistema, y en una prueba no hay quien conteste.
+  if (process.platform !== "darwin") {
+    const micro = (v: { ev(e: string): Promise<any> }) => v.ev(`navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => { s.getTracks().forEach((t) => t.stop()); return "bien"; }, (e) => e.name)`);
+    assert.equal(await micro(app.pagina), "NotAllowedError");
+    assert.notEqual(await micro(p), "NotAllowedError");
+  }
   await p.ev(`EnieEstudio.guardar("bloques", "../fuera", "x")`);
   await hasta(() => p.ev(`document.querySelector(".dice").textContent.includes("no vale como nombre")`), "que lo impida");
   assert.ok(!existsSync(en("fuera.enie")));
