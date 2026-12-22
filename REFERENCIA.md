@@ -1201,8 +1201,9 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `compás_de(código)`, `cambiar_compás(código, pulsos)` | Cuántos pulsos tiene cada compás de la canción; y el programa con otros |
 | `llamar_función(código, nombre, nuevo)` | El programa con otro nombre para esa función, o `nulo` si no vale o ya se usa |
 | `nombre_de_nota(tono)`, `percusiones()`, `instrumentos()` | `"Do4"` para 60, y lo que trae Ñ para tocar |
-| `canción_de_audio(archivo, al_avanzar)` | Escucha un archivo de audio y lo convierte en una `CanciónOída`: tempo, batería, bajo, melodía y acordes, en bloques. Es aproximado. `al_avanzar` recibe por dónde va, de 0 a 1 |
-| `canción_del_micrófono(al_avanzar)`, `dejar_de_oír(convertir = verdadero)`, `oyendo()` | Lo mismo con lo que se oye. Espera hasta que se llama a `dejar_de_oír`; con `falso` se olvida, y el resultado es `nulo`. `oyendo` da los segundos que lleva |
+| `canción_de_audio(archivo, al_avanzar, separar = falso)` | Escucha un archivo de audio y lo convierte en una `CanciónOída`: tempo, batería, bajo, melodía y acordes, en bloques. Es aproximado. `al_avanzar` recibe por dónde va, de 0 a 1 |
+| `separador()`, `descargar_separador(al_avanzar)` | En la app, si está `"listo"` o `"falta"` lo que separa los instrumentos antes de convertir; en un navegador, `nulo`. Y descargarlo |
+| `canción_del_micrófono(al_avanzar, separar = falso)`, `dejar_de_oír(convertir = verdadero)`, `oyendo()` | Lo mismo con lo que se oye. Espera hasta que se llama a `dejar_de_oír`; con `falso` se olvida, y el resultado es `nulo`. `oyendo` da los segundos que lleva |
 | `carpeta_de_música()`, `abrir_carpeta_de_música()` | Dónde guarda Ñ Studio sus archivos en la app, o `nulo` en un navegador; y enseñarla |
 | `leer_música(estante)`, `guardar_música(estante, nombre, código)`, `renombrar_música(estante, nombre, nuevo)`, `borrar_música(estante, nombre)` | Lo que hay en ella, como lista de `MúsicaGuardada`. El estante es `"canciones"` o `"bloques"` |
 | `al_cambiar_música(falla) { … }` | Cuando otro programa cambia algo en esa carpeta. `falla` recibe un texto si algo no se puede guardar |

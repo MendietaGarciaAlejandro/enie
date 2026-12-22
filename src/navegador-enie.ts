@@ -10,7 +10,7 @@ import { Grabadora, nombreDeGrabacion } from "../web/grabar.ts";
 import { PuertoWeb } from "../web/midi.ts";
 import { SonidosPropios, type Propio } from "../web/propios.ts";
 import { arrancarReloj } from "../web/reloj.ts";
-import { escuchar, HZ, MAX_SEGUNDOS } from "../web/oido.ts";
+import { escuchar, HZ, MAX_SEGUNDOS, type Partes } from "../web/oido.ts";
 import { Luces, tramosDe, type ConTramos } from "../web/luces.ts";
 import { matematicas, tiempo } from "./biblioteca/comun.ts";
 import { FIRMAS_ENIE } from "./biblioteca/enie.ts";
@@ -62,9 +62,16 @@ export interface CarpetaDeMusica {
   renombrar(estante: string, nombre: string, nuevo: string): void;
   borrar(estante: string, nombre: string): void;
   abrir(): void;
+  /** Si está descargado lo que separa los instrumentos de un audio. */
+  haySeparador(): Promise<boolean>;
+  descargarSeparador(avance: (cuanto: number) => void): Promise<void>;
+  /** Recibe los dos canales a 44100 muestras por segundo. */
+  separar(izquierda: Float32Array, derecha: Float32Array, avance: (cuanto: number) => void): Promise<Partes>;
   alCambiar(f: () => void): void;
   alFallar(f: (mensaje: string) => void): void;
 }
+/** Electron pone delante de un error de dónde viene, y eso no le dice nada a quien lo lee. */
+const sinPrefijo = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, "");
 const carpetaDeMusica = () => (globalThis as { EnieEstudio?: CarpetaDeMusica }).EnieEstudio;
 const EN_PAGINA: PlataformaEnie = {
   entrada: () => ENTRADA, bibliotecas: () => ({}), leer: () => undefined, resolver: (_, r) => r,
@@ -106,18 +113,27 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
       let oyendo: Grabadora | undefined, convertirlo = true;
       const segundosOidos = () => (oyendo ? Math.floor(oyendo.segundos) : null);
       /** Lo que hay en un audio, como canción. Va por trozos, para que ni la página ni la música se paren. */
-      const oir = async (datos: ArrayBuffer, titulo: string, alAvanzar: unknown) => {
+      const oir = async (datos: ArrayBuffer, titulo: string, alAvanzar: unknown, separar: boolean) => {
+        const separador = separar ? carpetaDeMusica() : undefined, entero = separador && datos.slice(0);
+        if (separar && !separador) throw new ErrorEjecucion("Separar los instrumentos solo se puede en la app de escritorio");
         let sonido: AudioBuffer;
         // Al leerlo en un contexto con otra velocidad, el navegador lo convierte.
         try { sonido = await new OfflineAudioContext(1, 1, HZ).decodeAudioData(datos); } catch { throw new ErrorEjecucion("No es un archivo de audio que se pueda leer"); }
         const x = sonido.getChannelData(0).slice(0, HZ * MAX_SEGUNDOS), otro = sonido.numberOfChannels > 1 ? sonido.getChannelData(1) : undefined, lado = otro && x.map((v, i) => v - otro[i]);
         if (otro) for (let i = 0; i < x.length; i++) x[i] += otro[i];
+        let partes: Partes | undefined;
+        if (separador) {
+          const e = await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(entero!), canal = (c: number) => e.getChannelData(Math.min(c, e.numberOfChannels - 1)).slice(0, 44_100 * MAX_SEGUNDOS);
+          // Separar es casi todo el trabajo.
+          try { partes = await separador.separar(canal(0), canal(1), (cuanto) => decir(alAvanzar, cuanto * 0.9)); } catch (e) { throw new ErrorEjecucion(sinPrefijo(e)); }
+        }
+        const ya = partes ? 0.9 : 0;
         let antes = performance.now(), dicho = 0;
         const o = await escuchar(x, async (cuanto) => {
           const t = performance.now();
-          if (t - dicho > 120) { dicho = t; decir(alAvanzar, cuanto); }
+          if (t - dicho > 120) { dicho = t; decir(alAvanzar, ya + (1 - ya) * cuanto); }
           if (t - antes > 10) { await new Promise((r) => setTimeout(r)); antes = performance.now(); }
-        }, lado);
+        }, lado, partes);
         if (!o || !(o.golpes.length + o.bajo.length + o.melodia.length + o.acordes.length)) throw new ErrorEjecucion("No se oye música en esa grabación, o es demasiado corta");
         const { sinMelodia, ...c } = cancionDe(o, titulo);
         return { ...c, sin_melodia: sinMelodia };
@@ -311,12 +327,12 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
         fila_de_ritmo: (muestra: string, pasos: string) => ({ muestra, pasos }),
         nota_puesta: (tono: number, pulso: number, dura: number, fuerza = 1) => ({ tono, pulso, dura, fuerza }),
         llamar_funcion: (codigo: string, nombre: string, nuevo: string) => llamarFuncion(codigo, nombre, nuevo) ?? null,
-        async cancion_de_audio(archivo: unknown, alAvanzar: unknown) {
+        async cancion_de_audio(archivo: unknown, alAvanzar: unknown, separar = false) {
           const f = archivoReal(archivo);
           if (!f) throw new ErrorEjecucion("Solo se puede convertir un archivo elegido en la página");
-          return oir(await f.arrayBuffer(), f.name.replace(/\.[^.]+$/, ""), alAvanzar);
+          return oir(await f.arrayBuffer(), f.name.replace(/\.[^.]+$/, ""), alAvanzar, separar);
         },
-        async cancion_del_microfono(alAvanzar: unknown) {
+        async cancion_del_microfono(alAvanzar: unknown, separar = false) {
           if (oyendo) throw new ErrorEjecucion("Ya se está oyendo el micrófono");
           callar();
           let entrada: MediaStream;
@@ -336,8 +352,15 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
             for (const t of entrada.getTracks()) t.stop();
             if (!convertirlo) return null;
             if (!oido) throw new ErrorEjecucion("No se ha oído nada");
-            return await oir(await oido.arrayBuffer(), "", alAvanzar);
+            return await oir(await oido.arrayBuffer(), "", alAvanzar, separar);
           } finally { oyendo = undefined; fuente.disconnect(); for (const t of entrada.getTracks()) t.stop(); }
+        },
+        separador: async () => { const c = carpetaDeMusica(); return c ? ((await c.haySeparador()) ? "listo" : "falta") : null; },
+        async descargar_separador(alAvanzar: unknown) {
+          const c = carpetaDeMusica();
+          if (!c) throw new ErrorEjecucion("Separar los instrumentos solo se puede en la app de escritorio");
+          try { await c.descargarSeparador((x) => decir(alAvanzar, x)); } catch (e) { throw new ErrorEjecucion(sinPrefijo(e)); }
+          return null;
         },
         dejar_de_oir(convertir = true) { convertirlo = convertir; oyendo?.terminar(); return null; },
         oyendo: segundosOidos,

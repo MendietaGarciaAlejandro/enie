@@ -127,9 +127,13 @@ estructura CanciónOída {
   sin_melodía: Lógico
 }
 /* Escucha un archivo de audio y lo convierte en una canción: tempo, batería, bajo, melodía y acordes. Es aproximado, y todo se hace aquí, sin mandar nada. «al_avanzar» recibe por dónde va, de 0 a 1. */
-suspende función canción_de_audio(archivo: Cualquiera, al_avanzar: (Número) => Nada): CanciónOída
+suspende función canción_de_audio(archivo: Cualquiera, al_avanzar: (Número) => Nada, separar: Lógico = falso): CanciónOída
 /* Lo mismo con lo que se oye por el micrófono, hasta que se llama a dejar_de_oír. Es nulo si se ha cancelado. */
-suspende función canción_del_micrófono(al_avanzar: (Número) => Nada): CanciónOída?
+suspende función canción_del_micrófono(al_avanzar: (Número) => Nada, separar: Lógico = falso): CanciónOída?
+/* Lo que separa los instrumentos de un audio antes de convertirlo: «listo», «falta» si hay que descargarlo, o nulo donde no se puede, como en un navegador */
+suspende función separador(): Texto?
+/* Descarga lo que separa los instrumentos. Pesa 166 MB y es de otros, con su propia licencia. */
+suspende función descargar_separador(al_avanzar: (Número) => Nada)
 /* Deja el micrófono, para convertir lo oído o para olvidarlo. */
 función dejar_de_oír(convertir: Lógico = verdadero)
 /* Los segundos que lleva oyendo el micrófono, o nulo. */

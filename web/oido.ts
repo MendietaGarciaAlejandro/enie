@@ -22,6 +22,8 @@ export interface Oida {
   /** Hay algo que podría ser una melodía, pero no se distingue, como una voz tapada por la mezcla. Entonces no se apunta. */
   sinMelodia: boolean;
 }
+/** La grabación separada en sus partes, a `HZ` y en un solo canal. Con ellas, cada cosa se busca donde está. */
+export interface Partes { bateria: Float32Array; bajo: Float32Array; otros: Float32Array; voz: Float32Array }
 /** Cuenta por dónde va, de 0 a 1, y deja que lo demás siga funcionando. */
 export type Pausa = (cuanto: number) => Promise<void> | void;
 
@@ -293,6 +295,24 @@ async function espectroDeCasillas(x: Float32Array, casillas: number, segundo: (c
   return t;
 }
 
+/** Qué parte de lo que suena tiene una altura clara: cerca de 1 si canta, y de 0 si habla, grita o es ruido. */
+function claridad(x: Float32Array): number {
+  const W = 1024, MAX = 315, MIN = 26, tope = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  let claros = 0, todos = 0;
+  const cada = Math.max(882, Math.floor(x.length / 1500));
+  for (let t = 0; t + W + MAX < x.length; t += cada) {
+    let e = 0;
+    for (let i = 0; i < W; i++) e += x[t + i] ** 2;
+    if (Math.sqrt(e / W) < tope * 0.05) continue;
+    todos++;
+    // Una onda que se repite se parece a sí misma un poco más tarde.
+    let suma = 0, menos = 1;
+    for (let k = 1; k <= MAX; k++) { let q = 0; for (let i = 0; i < W; i += 2) { const d = x[t + i] - x[t + i + k]; q += d * d; } suma += q; if (k >= MIN) menos = Math.min(menos, (q * k) / (suma || 1)); }
+    if (menos < 0.3) claros++;
+  }
+  return todos ? claros / todos : 0;
+}
+
 /** Cuánto se aparta la grabación del La de 440, en semitonos: de −0,5 a 0,5. */
 function afinacionDe(t: Tabla): number {
   let re = 0, im = 0;
@@ -536,14 +556,16 @@ function acordesDe(p: Tabla, casillas: number, largo: number, bajo: Int16Array, 
  * `x` es la grabación en un solo canal, a `HZ` muestras por segundo, y `lado`, si era estéreo, la diferencia entre los dos.
  * Nada si no hay música que apuntar.
  */
-export async function escuchar(x: Float32Array, pausa: Pausa = () => {}, lado?: Float32Array): Promise<Oida | undefined> {
+export async function escuchar(x: Float32Array, pausa: Pausa = () => {}, lado?: Float32Array, partes?: Partes): Promise<Oida | undefined> {
   x = x.subarray(0, HZ * MAX_SEGUNDOS);
   const pico = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
   if (pico < 1e-3 || x.length < HZ * 2) return undefined;
-  if (Math.abs(pico - 1) > 0.05) { x = x.map((v) => v / pico); lado = lado?.map((v) => v / pico); }
+  if (Math.abs(pico - 1) > 0.05) { x = x.map((v) => v / pico); lado = lado?.map((v) => v / pico); if (partes) partes = { bateria: partes.bateria.map((v) => v / pico), bajo: partes.bajo.map((v) => v / pico), otros: partes.otros.map((v) => v / pico), voz: partes.voz.map((v) => v / pico) }; }
   // Casi mono: no hay nada a los lados que quitar.
   const energia = (y: Float32Array) => { let e = 0; for (let k = 0; k < y.length; k += 7) e += y[k] * y[k]; return e; };
   if (lado && energia(lado) < energia(x) * 0.002) lado = undefined;
+  // Una parte casi vacía es que ese instrumento no está.
+  const esta = (y?: Float32Array) => !!y && energia(y) > energia(x) * 0.004;
   const tramo = (a: number, b: number): Pausa => (c) => pausa(a + (b - a) * c);
 
   const v = await enBandas(x, tramo(0, 0.1)), o = entradas(v), { periodo, fase } = pulsosDe(o);
@@ -568,12 +590,19 @@ export async function escuchar(x: Float32Array, pausa: Pausa = () => {}, lado?: 
     oidos = await golpesDe(x, casillas, (c) => justo[c], segundo, tramo(0.2, 0.28));
   }
 
+  // El bombo se sigue buscando en la mezcla, que lo conserva entero; la caja y el charles, sin la voz encima.
+  if (partes && esta(partes.bateria)) { const solos = await golpesDe(partes.bateria, casillas, (c) => justo[c], segundo, tramo(0.24, 0.28)); for (const m of ["caja", "charles"] as const) { oidos[m] = solos[m]; oidos.fuerza[m] = solos.fuerza[m]; } }
   const espectro = await espectroDeCasillas(x, casillas, segundo, tramo(0.28, 0.36)), afinacion = afinacionDe(espectro), p = await tonosDe(espectro, tramo(0.36, 0.55), afinacion);
-  const centro = lado ? await tonosDe(await espectroDeCasillas(x, casillas, segundo, tramo(0.55, 0.62), lado), tramo(0.62, 0.78), afinacion) : { ...p, datos: p.datos.slice() };
+  const tonos = async (y: Float32Array, a: number, b: number) => tonosDe(await espectroDeCasillas(y, casillas, segundo, tramo(a, (a + b) / 2)), tramo((a + b) / 2, b), afinacion);
+  const soloBajo = partes && esta(partes.bajo) ? await tonos(partes.bajo, 0.55, 0.62) : undefined;
+  // La melodía es de la voz si canta. Si habla o no hay, puede llevarla algún instrumento.
+  const voz_ = partes && esta(partes.voz) ? await tonos(partes.voz, 0.62, 0.72) : undefined, canta = !!voz_ && claridad(partes!.voz) > 0.35, resto = partes && esta(partes.otros) ? await tonos(partes.otros, 0.72, 0.84) : undefined;
+  const fuente = canta ? partes!.voz : resto ? partes!.otros : undefined, suyos = fuente ? await golpesDe(fuente, casillas, (c) => justo[c], segundo, tramo(0.84, 0.88)) : oidos;
+  const centro = partes && (canta || resto) ? { ...(canta ? voz_! : resto!), datos: (canta ? voz_! : resto!).datos.slice() } : lado ? await tonosDe(await espectroDeCasillas(x, casillas, segundo, tramo(0.55, 0.62), lado), tramo(0.62, 0.78), afinacion) : { ...p, datos: p.datos.slice() };
   // A los lados están los acordes, sin el bajo ni la voz, cuyos armónicos los confunden: el quinto del bajo hace mayor cualquier acorde.
-  const lados = lado ? await tonosDe(await espectroDeCasillas(lado, casillas, segundo, tramo(0.78, 0.84)), tramo(0.84, 0.98), afinacion) : undefined;
+  const lados = resto ? resto : lado ? await tonosDe(await espectroDeCasillas(lado, casillas, segundo, tramo(0.78, 0.84)), tramo(0.84, 0.98), afinacion) : undefined;
   // La fuerza se mide respecto a lo normal en esta grabación.
-  for (const t of lados ? [p, centro, lados] : [p, centro]) { const alto = percentil(t.datos.filter((_, i) => i % 3 === 0), 0.985) || 1; for (let i = 0; i < t.datos.length; i++) t.datos[i] /= alto; }
+  for (const t of new Set([p, centro, lados, soloBajo].filter((t) => !!t))) { const alto = percentil(t.datos.filter((_, i) => i % 3 === 0), 0.985) || 1; for (let i = 0; i < t.datos.length; i++) t.datos[i] /= alto; }
   const pesoBajo = (t: number) => (t < 48 ? 1 : 0.7);
 
   const { compas, desplazado } = compasDe(elegirGolpes(oidos, ataque), enNotas(voz(p, GRAVE, 52, pesoBajo, 0.3, 0.5), p, ataque, oidos, true), p, casillas / PARTES, Math.round(Math.max(0, ataque.findIndex((v) => v > 0.3)) / PARTES), oidos);
@@ -591,14 +620,15 @@ export async function escuchar(x: Float32Array, pausa: Pausa = () => {}, lado?: 
     promediar(ataque, 1, casillas, quita, largo, 0.35);
   }
   const graves = 53 - GRAVE, abajo = tabla(casillas, graves);
-  for (let c = 0; c < casillas; c++) for (let n = 0; n < graves; n++) abajo.datos[c * graves + n] = Math.max(p.datos[c * TONOS + n], centro.datos[c * TONOS + n]);
+  for (let c = 0; c < casillas; c++) for (let n = 0; n < graves; n++) abajo.datos[c * graves + n] = soloBajo ? soloBajo.datos[c * TONOS + n] : Math.max(p.datos[c * TONOS + n], centro.datos[c * TONOS + n]);
   promediar(abajo.datos, graves, casillas, quita, largo, 0.55);
   promediar(p.datos, TONOS, casillas, quita, largo, 0.6);
   if (lados) promediar(lados.datos, TONOS, casillas, quita, largo, 0.45);
-  promediar(centro.datos, TONOS, casillas, quita, largo, 0.75);
+  // Un arpegio se repite cada compás; una voz, solo en los estribillos.
+  promediar(centro.datos, TONOS, casillas, quita, largo, resto && !canta ? 0.5 : 0.75);
   for (let c = 0; c < casillas; c++) for (let n = 0; n < graves; n++) p.datos[c * TONOS + n] = abajo.datos[c * graves + n];
   // La nota que manda en cada medio compás, contando también con las veces que se repite.
-  const medioCompas = compas % 2 ? largo : largo / 2, porCompas = largo / medioCompas, tramos = Math.ceil((casillas - quita) / medioCompas), raices = raicesDe(x, tramos, (i) => segundo(quita + i * medioCompas), afinacion);
+  const medioCompas = compas % 2 ? largo : largo / 2, porCompas = largo / medioCompas, tramos = Math.ceil((casillas - quita) / medioCompas), raices = raicesDe(partes && soloBajo ? partes.bajo : x, tramos, (i) => segundo(quita + i * medioCompas), afinacion);
   promediar(raices.datos, 12, tramos, 0, porCompas, 0.5);
   // Los graves dicen la raíz, y los lados, el acorde. Por separado dudan; juntos, casi nunca.
   if (lados) {
@@ -619,12 +649,12 @@ export async function escuchar(x: Float32Array, pausa: Pausa = () => {}, lado?: 
   for (let c = 0; c < casillas; c++) {
     const r = raizEn(c), manda = r ? Math.max(...r) : 0;
     // Tras un bombo, lo más grave es suyo, no del bajo.
-    const conBombo = [0, 1, 2].some((d) => c >= d && oidos.bombo[c - d] > percentil(oidos.bombo, 0.97) * 0.4);
+    const conBombo = !soloBajo && [0, 1, 2].some((d) => c >= d && oidos.bombo[c - d] > percentil(oidos.bombo, 0.97) * 0.4);
     for (let n = 0; n < graves; n++) { let q = 1; if (manda > 0.6) q = 0.45 + 0.9 * r![(GRAVE + n) % 12]; if (conBombo && GRAVE + n < 33) q *= 0.35; p.datos[c * TONOS + n] *= q; }
   }
   // El bajo cambia de nota con cada acorde, pero su ritmo se repite: donde no se oye bien, se completa con el de los compases parecidos.
   const suRitmo = new Float32Array(casillas), suTono = new Int16Array(casillas).fill(-1);
-  for (let i = 0; i < tramos; i++) {
+  if (!soloBajo) for (let i = 0; i < tramos; i++) {
     const r = raices.datos.subarray(i * 12, (i + 1) * 12), manda = r.indexOf(Math.max(...r));
     if (r[manda] < 0.65) continue;
     const de = quita + i * medioCompas, a = Math.min(casillas, de + medioCompas), octavas = [33, 45].map((o) => o + ((manda - 9 + 12) % 12)).filter((t) => t <= 52);
@@ -647,7 +677,7 @@ export async function escuchar(x: Float32Array, pausa: Pausa = () => {}, lado?: 
   for (let c = 0; c < casillas; c++) if (vBajo[c] >= 0) for (const a of [12, 19, 24, 28, 31]) { const n = vBajo[c] + a - GRAVE; if (n < TONOS) vivo.datos[c * TONOS + n] *= 0.6; }
   const vMelodia = voz(vivo, 52, AGUDO, (t) => 0.62 + 0.88 * Math.min(1, (t - 52) / 25), 0.32, 0.45);
   // Un toque muy grave que no es de la nota que manda es la cola de un bombo.
-  const bajo = enNotas(vBajo, p, ataque, oidos, true).filter((n) => { const r = raizEn(n.desde); return !(r && Math.max(...r) > 0.6 && r[n.tono % 12] < 0.3 && (n.dura <= 2 || n.tono < 33)); }), sueltas = enNotas(vMelodia, centro, ataque, oidos, false);
+  const bajo = enNotas(vBajo, p, ataque, oidos, true).filter((n) => { const r = raizEn(n.desde); return !(r && Math.max(...r) > 0.6 && r[n.tono % 12] < 0.3 && (n.dura <= 2 || n.tono < 33)); }), sueltas = enNotas(vMelodia, centro, ataque, suyos, false);
 
   // Lo que va antes del primer compás entero se guarda en uno propio, con silencio delante.
   const antes = quita ? largo - quita : 0, mover = <T extends { desde: number }>(xs: T[]) => xs.map((n) => ({ ...n, desde: n.desde + antes }));
@@ -663,9 +693,9 @@ export async function escuchar(x: Float32Array, pausa: Pausa = () => {}, lado?: 
   const soloFondo = new Set([...grave].filter(([, ns]) => ns.every((n) => n.tono <= 65 && enAcorde(n))).map(([c]) => c));
   const quizas = mover(sueltas).filter((n) => !soloFondo.has(deCompas(n)) && !(n.dura >= largo * 0.6 && n.tono <= 67 && enAcorde(n)));
   // Si lo que se ha seguido es una parte pequeña de lo que suena y aparece a ratos, no es una melodía: es ruido que parece notas.
-  const partes: number[] = [];
-  for (const n of quizas) for (let c = Math.max(0, n.desde - antes); c < Math.min(casillas, n.desde - antes + n.dura); c++) { let todo = 0; for (let k = 52 - GRAVE; k < TONOS; k++) todo += centro.datos[c * TONOS + k]; partes.push(centro.datos[c * TONOS + n.tono - GRAVE] / (todo || 1)); }
-  const sinMelodia = quizas.length > 0 && partes.length < casillas * 0.35 && percentil(partes, 0.5) < 0.16, melodia = sinMelodia ? [] : quizas;
+  const proporciones: number[] = [];
+  for (const n of quizas) for (let c = Math.max(0, n.desde - antes); c < Math.min(casillas, n.desde - antes + n.dura); c++) { let todo = 0; for (let k = 52 - GRAVE; k < TONOS; k++) todo += centro.datos[c * TONOS + k]; proporciones.push(centro.datos[c * TONOS + n.tono - GRAVE] / (todo || 1)); }
+  const sinMelodia = quizas.length > 0 && proporciones.length < casillas * 0.35 && percentil(proporciones, 0.5) < 0.16, melodia = sinMelodia ? [] : quizas;
   await pausa(1);
   return {
     tempo: Math.round(((CUADROS * 60) / periodo) * 100) / 100, pulsos: compas, compases, inicio: segundo(-antes),

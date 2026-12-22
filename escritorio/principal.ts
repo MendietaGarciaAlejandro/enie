@@ -4,6 +4,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell, systemPreferences, ut
 import type { MenuPropio } from "./biblioteca.ts";
 import { CARPETA } from "./estanteria.ts";
 import { abrirEstudio, esEstudio } from "./estudio.ts";
+import { DEMUCS, Separador } from "./separador.ts";
 
 /** Proceso principal: la ventana, los menús y los diálogos. Los programas de Ñ corren en pantalla.ts. */
 
@@ -34,6 +35,13 @@ usarDatosPortables();
 
 /** En un USB, la carpeta de Ñ Studio va con el resto de los datos. Las pruebas usan otra. */
 const carpetaDeEstudio = () => app.commandLine.getSwitchValue("carpeta-estudio") || (datosPortables ? resolve(datosPortables, "Ñ Studio") : CARPETA);
+
+/** Para las pruebas: otro modelo, dado como «dirección,bytes,huella». */
+let suSeparador: Separador | undefined;
+const elSeparador = () => {
+  const [direccion, bytes, sha256] = app.commandLine.getSwitchValue("separador").split(",");
+  return (suSeparador ??= new Separador(resolve(app.getPath("userData"), "modelos"), direccion ? { direccion, bytes: Number(bytes), sha256 } : DEMUCS));
+};
 
 let pendiente = programaEn(process.argv, process.cwd());
 
@@ -145,7 +153,7 @@ const menu: MenuItemConstructorOptions[] = [
   { label: "&Programa", submenu: [orden("Ejecutar", "CmdOrCtrl+Enter", "ejecutar", false), orden("Parar", "CmdOrCtrl+.", "parar", false), separador, orden("Dar formato", "Alt+Shift+F", "formato", false)] },
   {
     label: "&Ver", submenu: [
-      { label: "Ñ Studio (en pruebas)", accelerator: "CmdOrCtrl+Shift+E", click: () => abrirEstudio(carpetaDeEstudio(), sinFoco) }, separador,
+      { label: "Ñ Studio (en pruebas)", accelerator: "CmdOrCtrl+Shift+E", click: () => abrirEstudio(carpetaDeEstudio(), sinFoco, elSeparador()) }, separador,
       { role: "zoomIn", label: "Acercar", accelerator: "CmdOrCtrl+Plus" }, { role: "zoomOut", label: "Alejar", accelerator: "CmdOrCtrl+-" }, { role: "resetZoom", label: "Tamaño normal", accelerator: "CmdOrCtrl+0" }, separador,
       { role: "togglefullscreen", label: "Pantalla completa", accelerator: mac ? "Ctrl+Cmd+F" : "F11" }, { role: "toggleDevTools", label: "Herramientas de desarrollo", accelerator: mac ? "Alt+Cmd+I" : "Ctrl+Shift+I" },
     ],

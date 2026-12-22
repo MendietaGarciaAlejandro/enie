@@ -228,18 +228,52 @@ variable convirtiendo: Número? = nulo
 variable pidiendo = falso
 
 función avanza(cuánto: Número) { convirtiendo = cuánto }
+
+// En la app se pueden separar antes los instrumentos, con un modelo que se descarga aparte. En un navegador, nulo.
+variable hay_separador = separador()
+variable separar: Lógico = hay_separador == "listo" y (guardado("estudio-separar") ?? verdadero)
+variable descargando: Número? = nulo
+función baja(cuánto: Número) { descargando = cuánto }
+función traer_separador() {
+    si descargando != nulo { devolver }
+    dice = ""
+    descargando = 0
+    intentar {
+        descargar_separador(baja)
+        separar = verdadero
+        guardar("estudio-separar", verdadero)
+    } capturar e { dice = e.mensaje }
+    hay_separador = separador()
+    descargando = nulo
+}
+función opción_de_separar() {
+    constante van = descargando
+    si van != nulo {
+        párrafo("Descargando el separador… {por_ciento(van)}")
+        elemento("progress").atributo("max", "1").atributo("value", "{van}").atributo("aria-label", "Descarga")
+    } sino si hay_separador == "listo" {
+        casilla("Separar antes los instrumentos", separar) { x =>
+            separar = x
+            guardar("estudio-separar", x)
+        }
+        párrafo("El bajo y los acordes salen mucho mejor, pero tarda más o menos lo que dura la canción.").clase("nada")
+    } sino si hay_separador == "falta" {
+        párrafo("Separando antes los instrumentos sale mucho mejor. Hace falta Demucs, un modelo de Meta que se descarga una sola vez: 166 MB. No es de Ñ, y su autor llegó a decir que es solo para uso científico.").clase("nada")
+        botón("Descargar el separador") { traer_separador() }
+    }
+}
 función convertir(archivo: Archivo) {
     si convirtiendo != nulo { devolver }
     dice = ""
     convirtiendo = 0
-    intentar { estrenar(canción_de_audio(archivo, avanza)) } capturar e { dice = "{archivo.nombre}: {e.mensaje}" }
+    intentar { estrenar(canción_de_audio(archivo, avanza, separar)) } capturar e { dice = "{archivo.nombre}: {e.mensaje}" }
     convirtiendo = nulo
 }
 función oír_el_micrófono() {
     dice = ""
     pidiendo = verdadero
     intentar {
-        constante c = canción_del_micrófono(avanza)
+        constante c = canción_del_micrófono(avanza, separar)
         si c != nulo { estrenar(c) }
     } capturar e { dice = e.mensaje }
     pidiendo = falso
@@ -274,11 +308,12 @@ función panel_de_audio() {
                         botón("Elegir un archivo…") { elegir_audio() }.clase("principal")
                         botón("Oír el micrófono") { oír_el_micrófono() }.desactivado(pidiendo)
                     }.clase("órdenes")
+                    opción_de_separar()
                     párrafo("El audio no sale de tu equipo. Si la música es de otra persona, la canción que salga también.").clase("nada")
                 }
             }.clase("desplegado")
         }
-    }.clase("canciones").al_pulsar_fuera { si oyendo() == nulo y convirtiendo == nulo { de_audio = falso } }
+    }.clase("canciones").al_pulsar_fuera { si oyendo() == nulo y convirtiendo == nulo y descargando == nulo { de_audio = falso } }
 }
 
 // El nombre a medio escribir, como el de las pistas.

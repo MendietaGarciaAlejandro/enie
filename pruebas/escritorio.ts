@@ -3,11 +3,15 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createSocket } from "node:dgram";
+import { createHash } from "node:crypto";
+import { createServer as servidorWeb } from "node:http";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { fabricarBanco } from "./banco.ts";
+import { cancionDePrueba, enWav } from "./cancion-de-prueba.ts";
+import { modeloDePrueba } from "./modelo-de-prueba.ts";
 
 /**
  * Maneja la app de verdad, como lo haría una persona.
@@ -24,7 +28,14 @@ const perfil = join(carpeta, "perfil");
 const marcoPropio = process.platform !== "darwin";
 
 const carpetaDeEstudio = join(carpeta, "mi estudio ñ");
+// El modelo que separa los instrumentos, de mentira y servido desde aquí. La primera vez llega estropeado.
+const modelo = modeloDePrueba();
+let descargas = 0;
+const publicado = servidorWeb((_, r) => { r.end(descargas++ ? modelo : Buffer.alloc(modelo.length)); }).listen(0, "127.0.0.1");
+await new Promise((r) => publicado.once("listening", r));
+after(() => { publicado.close(); });
 const opciones = [
+  `--separador=http://127.0.0.1:${(publicado.address() as AddressInfo).port}/m.onnx,${modelo.length},${createHash("sha256").update(modelo).digest("hex")}`,
   // La de verdad es de quien usa el equipo.
   `--carpeta-estudio=${carpetaDeEstudio}`,
   `--user-data-dir=${perfil}`, "--sin-foco",
@@ -399,6 +410,23 @@ paso("Ñ Studio se abre en su ventana y guarda en su carpeta", async () => {
   await hasta(() => p.ev(`document.querySelector("aside").textContent.includes("de fuera")`), "que aparezca el de fuera");
   await p.ev(`${boton("Tocar")}.click()`);
   await hasta(() => p.ev(`!!${boton("Volver a tocar")}`), "que suene");
+
+  // Separar los instrumentos antes de convertir un audio: primero hay que descargar con qué, y solo vale el archivo exacto.
+  const dice = `document.querySelector(".dice").textContent`;
+  await p.ev(`${boton("Parar")}.click(); ${boton("Desde un audio")}.click()`);
+  await hasta(() => p.ev(`!!${boton("Descargar el separador")}`), "que ofrezca descargarlo");
+  await p.ev(`${boton("Descargar el separador")}.click()`);
+  await hasta(() => p.ev(`${dice}.includes("no es el archivo que se esperaba")`), "que rechace el estropeado");
+  assert.ok(!existsSync(join(perfil, "modelos", "htdemucs.onnx")) && !existsSync(join(perfil, "modelos", "htdemucs.onnx.tmp")));
+  await p.ev(`${boton("Descargar el separador")}.click()`);
+  await hasta(() => p.ev(`!!document.querySelector(".desplegado input[type=checkbox]")?.checked`), "que quede listo y elegido");
+  assert.equal(descargas, 2);
+  await p.ev(`{ const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob("${enWav(cancionDePrueba()).toString("base64")}"), (c) => c.charCodeAt(0))], "Mi maqueta.wav")); dispatchEvent(new DragEvent("drop", { dataTransfer: d, cancelable: true })); }`);
+  await hasta(async () => { const d = await p.ev(dice) as string; if (/separa|cortado/.test(d)) throw new Error(d); return leer("canciones", "Mi maqueta.enie").includes("tempo(120)"); }, "que la separe y la convierta", 60_000);
+  assert.match(leer("canciones", "Mi maqueta.enie"), /pista\("Bajo"/);
+  await p.ev(`{ document.querySelector(".cuál").click(); 1 }`);
+  await hasta(() => p.ev(`!!${boton("Tema 1 2")}`), "el menú");
+  await p.ev(`${boton("Tema 1 2")}.click()`);
 
   // Al abrirla otra vez sigue en la misma canción. Pedirla dos veces no abre dos.
   const cerrarla = async () => { await app.principal.ev(`${VENTANAS}.find((v) => v.webContents.getURL().includes("estudio/")).close()`); await hasta(async () => (await cuantas()) === 1, "que se cierre"); p.cerrar(); };

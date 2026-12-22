@@ -185,7 +185,8 @@ Hacer música con Ñ de forma más intuitiva y visual, no solo escribiendo códi
 - [x] Compases que no sean de 4
 - [x] Convertir una grabación, o lo que se oye por el micrófono, en una canción con bloques
 - [ ] Que se use bien en el móvil
-- [ ] Separar la voz antes de convertir un audio, para poder apuntar también la melodía de una canción cantada
+- [x] Separar los instrumentos antes de convertir un audio, en la app
+- [ ] Probarlo con canciones cantadas, y usar la tarjeta gráfica para que tarde menos
 
 ### Extensión de VS Code
 - [x] Programar música en el IDE: ejecutar, cambiarla sin pararla y detenerla

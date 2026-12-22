@@ -2,13 +2,14 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { BrowserWindow, ipcMain, shell } from "electron";
 import { Estanteria, type Estante } from "./estanteria.ts";
+import type { Separador } from "./separador.ts";
 
 /**
  * La ventana de Ñ Studio. Es la misma página que en la web, y como allí, una canción no puede llegar al equipo:
  * así se puede abrir la de otra persona sin más. Solo guarda en su carpeta.
  */
 
-let ventana: BrowserWindow | undefined, estantes: Estanteria | undefined;
+let ventana: BrowserWindow | undefined, estantes: Estanteria | undefined, separador: Separador | undefined;
 
 /** Lo que pide la página. Se comprueba que sea ella, y un fallo se le cuenta. */
 function atender() {
@@ -22,13 +23,21 @@ function atender() {
   hacer("estudio-guardar", (s, estante, nombre, codigo) => s.guardar(estante as Estante, nombre, String(codigo)));
   hacer("estudio-renombrar", (s, estante, nombre, nuevo) => s.renombrar(estante as Estante, nombre, nuevo));
   hacer("estudio-borrar", (s, estante, nombre) => s.borrar(estante as Estante, nombre));
+  // Separar los instrumentos de un audio. Los avances van por su lado, con la misma ventana.
+  ipcMain.handle("estudio-separador", (e) => suya(e) && !!separador?.listo);
+  ipcMain.handle("estudio-descargar-separador", async (e) => { if (suya(e)) await separador!.descargar((x) => { if (!e.sender.isDestroyed()) e.sender.send("estudio-avance", x); }); });
+  ipcMain.handle("estudio-separar", (e, izquierda: unknown, derecha: unknown) => {
+    if (!suya(e) || !(izquierda instanceof Float32Array) || !(derecha instanceof Float32Array) || izquierda.length !== derecha.length || izquierda.length > 44_100 * 360) throw new Error("Esa grabación no se puede separar");
+    return separador!.separar(izquierda, derecha, (x) => { if (!e.sender.isDestroyed()) e.sender.send("estudio-avance", x); });
+  });
   hacer("estudio-abrir", (s) => { mkdirSync(s.carpeta, { recursive: true }); void shell.openPath(s.carpeta); });
 }
 
 /** Si es la ventana de Ñ Studio, que es la única que puede usar el micrófono. */
 export const esEstudio = (w: Electron.WebContents | null): boolean => !!w && !!ventana && w === ventana.webContents;
 
-export function abrirEstudio(carpeta: string, sinFoco: boolean): void {
+export function abrirEstudio(carpeta: string, sinFoco: boolean, suSeparador: Separador): void {
+  separador = suSeparador;
   if (ventana) {
     if (ventana.isMinimized()) ventana.restore();
     if (!sinFoco) ventana.focus();
@@ -49,7 +58,7 @@ export function abrirEstudio(carpeta: string, sinFoco: boolean): void {
     return { action: "deny" };
   });
   v.webContents.on("will-navigate", (e) => e.preventDefault());
-  v.on("closed", () => { suyos.cerrar(); if (ventana === v) ventana = undefined; });
+  v.on("closed", () => { suyos.cerrar(); separador?.parar(); if (ventana === v) ventana = undefined; });
   try { suyos.vigilar(() => decir("estudio-cambio")); } catch (e) { v.webContents.once("did-finish-load", () => decir("estudio-fallo", `No se puede usar la carpeta ${carpeta}: ${(e as Error).message}`)); }
   void v.loadFile(resolve(__dirname, "estudio/index.html"));
 }

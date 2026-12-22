@@ -83,6 +83,8 @@ Con «Desde un audio» eliges una grabación, la sueltas en la ventana o dejas q
 
 Es una aproximación. Lo que mejor saca es el tempo, los acordes y la batería. El bajo falla más. Una melodía clara sale bien, pero **una voz dentro de una mezcla cargada no se distingue**: entonces no se la inventa, te lo dice y la pones tú. Va mejor con un ritmo constante, y si la grabación es estéreo aprovecha que los acordes suelen ir a los lados. No entiende letras, no reconoce qué canción es, y solo mira los primeros 6 minutos. El audio no sale del equipo.
 
+**En la app se pueden separar antes los instrumentos**, y entonces el bajo y los acordes salen mucho mejor. Se hace con [Demucs](https://github.com/facebookresearch/demucs), un modelo de Meta que se descarga una sola vez desde el mismo panel (166 MB). La canción se separa en tu equipo, y tarda más o menos lo que dura. Ñ no incluye ese modelo porque su licencia no está clara: el autor lo publica como MIT, pero antes había dicho que era [solo para fines científicos](https://github.com/facebookresearch/demucs/issues/327). Si lo vas a usar para algo comercial, infórmate antes.
+
 Una canción de Ñ Studio no puede usar archivos, bases de datos ni nada del equipo, tampoco en la app.
 
 ## VS Code

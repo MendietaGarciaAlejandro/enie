@@ -17,6 +17,9 @@ rmSync(salida, { recursive: true, force: true });
 mkdirSync(salida, { recursive: true });
 cpSync(`${raiz}interfaz/publico/estilo.css`, `${salida}estilo.css`);
 cpSync(`${raiz}escritorio/icono.png`, `${salida}icono.png`);
+// El motor con el que se separan los instrumentos de un audio. Es de Microsoft, con licencia MIT.
+for (const f of ["mjs", "wasm"]) cpSync(`${raiz}node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.${f}`, `${salida}motor/ort-wasm-simd-threaded.${f}`);
+cpSync(`${raiz}escritorio/motor-licencia.txt`, `${salida}motor/LICENSE.txt`);
 
 // Solo se ejecuta código de la app y el de los programas de Ñ («unsafe-eval»).
 const reglas = "default-src 'self'; script-src 'self' 'unsafe-eval' blob:; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src *; object-src 'none'";
@@ -54,6 +57,7 @@ await Promise.all([
   build({ ...comun, entryPoints: [`${raiz}escritorio/puente.ts`], outfile: `${salida}puente.cjs`, format: "cjs" }),
   // La misma página que en la web, sin nada que venga de fuera.
   crearSitio(compilada("estudio/estudio.enie"), `${salida}estudio`, false, true),
+  build({ ...comun, entryPoints: [`${raiz}escritorio/separar.ts`], outfile: `${salida}separar.mjs`, format: "esm" }),
   build({ ...comun, entryPoints: [`${raiz}escritorio/red.ts`], outfile: `${salida}red.cjs`, format: "cjs" }),
   build({
     ...comun, outfile: `${salida}pantalla.js`, format: "iife",
