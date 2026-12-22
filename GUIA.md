@@ -87,7 +87,7 @@ Una canción de Ñ Studio no puede usar archivos, bases de datos ni nada del equ
 
 ## VS Code
 
-La extensión está en [Releases](https://github.com/MendietaGarciaAlejandro/enie/releases/latest): descarga `enie-vscode.vsix` y, en VS Code, usa «Instalar desde VSIX…» en el menú de las extensiones. Para crearla desde el código:
+La extensión está en [Releases](https://github.com/MendietaGarciaAlejandro/enie/releases/latest): descarga `enie-vscode.vsix` y, en VS Code, usa «Instalar desde VSIX…» en el menú de las extensiones. Solo hace falta una vez: después se actualiza sola. Para crearla desde el código:
 
 ```
 npm run vscode

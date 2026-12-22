@@ -8,6 +8,7 @@ import type { Entorno } from "../../src/nucleo/compilador.ts";
 import type { ErrorEnie } from "../../src/nucleo/errores.ts";
 import { formatear } from "../../src/nucleo/formateador.ts";
 import { BIBLIOTECAS } from "../../src/terminal.ts";
+import { actualizar, posterior, traerNueva } from "./actualizar.ts";
 import { guardarBloque, ponerBloque } from "./bloques.ts";
 import { EnVivo } from "./musica.ts";
 
@@ -60,7 +61,7 @@ function terminalDe(enie: string, orden: string, programa: string): vscode.Pseud
 }
 
 /** Lo que devuelve solo lo usan las pruebas. */
-export function activate(contexto: vscode.ExtensionContext): { vivo: EnVivo } {
+export function activate(contexto: vscode.ExtensionContext): { vivo: EnVivo; traerNueva: typeof traerNueva; posterior: typeof posterior } {
   const vivo = new EnVivo(contexto, entorno, idDe);
   const problemas = vscode.languages.createDiagnosticCollection("enie");
   const analisis = new Map<string, { version: number; analisis: Analisis }>();
@@ -128,6 +129,7 @@ export function activate(contexto: vscode.ExtensionContext): { vivo: EnVivo } {
     vscode.commands.registerCommand("enie.parar", () => vivo.parar()),
     vscode.commands.registerCommand("enie.ponerBloque", ponerBloque),
     vscode.commands.registerCommand("enie.guardarBloque", guardarBloque),
+    vscode.commands.registerCommand("enie.actualizar", () => actualizar(contexto, true)),
     vscode.workspace.onDidOpenTextDocument(pronto),
     vscode.workspace.onDidChangeTextDocument((e) => { if (e.contentChanges.length) vivo.cambiado(e.document); pronto(e.document); }),
     vscode.workspace.onDidSaveTextDocument(pronto),
@@ -173,5 +175,6 @@ export function activate(contexto: vscode.ExtensionContext): { vivo: EnVivo } {
     vscode.commands.registerCommand("enie.probar", () => correr("probar")),
   );
   for (const d of abiertos()) revisar(d);
-  return { vivo };
+  void actualizar(contexto);
+  return { vivo, traerNueva, posterior };
 }

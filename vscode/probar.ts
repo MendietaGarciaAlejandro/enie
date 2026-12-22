@@ -1,5 +1,8 @@
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -29,7 +32,15 @@ cpSync(join(import.meta.dirname, "dist", "enie.mjs"), join(instalada, "dist", "e
 const dicho = execFileSync(process.execPath, [join(instalada, "dist", "enie.mjs"), bases], { encoding: "utf8" });
 if (dicho.split("No se puede conectar").length !== 3) throw new Error(`Las bases de datos no funcionan dentro de la extensión: ${dicho}`);
 // Si esto se lanza desde VS Code, sus variables harían que el nuevo se comportara como Node.
-const env = { ...Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^(VSCODE_|ELECTRON_)/.test(n))), ENIE_CARPETA: carpeta };
+// Unas versiones publicadas de mentira: una buena, y otra cuya huella no coincide.
+const paquete = Buffer.from("una extensión"), huella = createHash("sha256").update(paquete).digest("hex");
+const publicadas = createServer((p, r) => {
+  const [, cual, ...resto] = p.url!.split("/"), que = resto.join("/");
+  if (que === "latest/download/enie-vscode.json") r.end(JSON.stringify({ version: cual === "rara" ? "9.0.0/../../x" : "9.0.0", sha256: cual === "rota" ? "0" : huella }));
+  else if (que === "download/v9.0.0/enie-vscode.vsix") r.end(paquete); else r.writeHead(404).end();
+}).listen(0, "127.0.0.1");
+await new Promise((r) => publicadas.once("listening", r));
+const env = { ...Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^(VSCODE_|ELECTRON_)/.test(n))), ENIE_CARPETA: carpeta, ENIE_PUBLICADAS: `http://127.0.0.1:${(publicadas.address() as AddressInfo).port}` };
 const p = spawn(encontrar(), [
   `--user-data-dir=${join(dir, "perfil")}`, `--extensions-dir=${join(dir, "extensiones")}`,
   `--extensionDevelopmentPath=${import.meta.dirname}`, `--extensionTestsPath=${join(import.meta.dirname, "dist-prueba", "prueba.cjs")}`,
@@ -63,6 +74,7 @@ const limite = setTimeout(() => p.kill("SIGKILL"), 120_000);
 const codigo = await new Promise<number | null>((r) => p.on("exit", r));
 clearTimeout(limite);
 clearInterval(mirar);
+publicadas.close();
 const resultado = join(carpeta, "resultado.txt");
 console.log(existsSync(resultado) ? readFileSync(resultado, "utf8") : `VS Code ha terminado con el código ${codigo} sin dar un resultado`);
 if (!existsSync(resultado) || !readFileSync(resultado, "utf8").includes("Todo bien")) {

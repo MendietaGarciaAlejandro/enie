@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- La extensión de VS Code se actualiza sola. Hay que instalar esta versión a mano una última vez.
 - **De un audio a una canción:** Ñ Studio escucha una grabación, o lo que suena por el micrófono, y la escribe con bloques: tempo, compás, batería, bajo, melodía y acordes. Es aproximado, y el audio no sale del equipo.
 - Las herramientas con las que se crean las apps y la extensión ya no tienen avisos de seguridad graves. Queda uno moderado, en `glob`, que hoy no se puede arreglar sin romper los instaladores. No afectaba a lo que se reparte.
 

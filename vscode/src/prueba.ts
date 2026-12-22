@@ -179,10 +179,27 @@ async function bloques() {
   });
 }
 
+async function actualizaciones() {
+  interface Suyo { traerNueva(actual: string, carpeta: vscode.Uri, publicadas: string): Promise<{ version: string; archivo: vscode.Uri } | undefined>; posterior(a: string, b: string): boolean }
+  await paso("busca la versión nueva, y no se fía de una descarga que no coincide", async () => {
+    const { traerNueva, posterior } = vscode.extensions.getExtension<Suyo>("enie.enie")!.exports, publicadas = process.env.ENIE_PUBLICADAS!, donde = vscode.Uri.file(join(carpeta, "descargas")).with({ scheme: "vscode-userdata" });
+    assert.deepEqual([["0.10.0", "0.9.9"], ["1.0.0", "0.9.9"], ["0.6.0", "0.6.0"], ["0.5.9", "0.6.0"]].map(([a, b]) => posterior(a, b)), [true, true, false, false]);
+    const nueva = await traerNueva("0.6.0", donde, `${publicadas}/buena`);
+    assert.equal(nueva?.version, "9.0.0");
+    // Con otra clase de dirección, VS Code la descarga pero no la instala.
+    assert.equal(nueva!.archivo.scheme, "file");
+    assert.equal(readFileSync(nueva!.archivo.fsPath, "utf8"), "una extensión");
+    assert.equal(await traerNueva("9.0.0", donde, `${publicadas}/buena`), undefined);
+    assert.equal(await traerNueva("0.6.0", donde, `${publicadas}/rara`), undefined);
+    await assert.rejects(() => traerNueva("0.6.0", donde, `${publicadas}/rota`), /no ha llegado bien/);
+  });
+}
+
 export async function run(): Promise<void> {
   anotar("VS Code " + vscode.version);
   await todo();
   await musica();
   await bloques();
+  await actualizaciones();
   anotar("Todo bien");
 }

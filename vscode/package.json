@@ -35,7 +35,8 @@
       { "command": "enie.tocar", "title": "Tocar, o cambiar lo que suena", "category": "Ñ", "icon": "$(unmute)" },
       { "command": "enie.parar", "title": "Parar la música", "category": "Ñ", "icon": "$(debug-stop)" },
       { "command": "enie.ponerBloque", "title": "Poner un bloque guardado…", "category": "Ñ" },
-      { "command": "enie.guardarBloque", "title": "Guardar como bloque", "category": "Ñ" }
+      { "command": "enie.guardarBloque", "title": "Guardar como bloque", "category": "Ñ" },
+      { "command": "enie.actualizar", "title": "Buscar una versión nueva", "category": "Ñ" }
     ],
     "keybindings": [
       { "command": "enie.tocar", "key": "ctrl+enter", "mac": "cmd+enter", "when": "editorTextFocus && editorLangId == enie && enie.suena" },
@@ -68,7 +69,8 @@
     "configuration": {
       "title": "Ñ",
       "properties": {
-        "enie.carpetaDeEstudio": { "type": "string", "default": "", "scope": "machine", "description": "La carpeta de Ñ Studio, de donde salen los bloques guardados. Vacío, es «Ñ Studio» en tu carpeta personal, la misma que usa la app." }
+        "enie.carpetaDeEstudio": { "type": "string", "default": "", "scope": "machine", "description": "La carpeta de Ñ Studio, de donde salen los bloques guardados. Vacío, es «Ñ Studio» en tu carpeta personal, la misma que usa la app." },
+        "enie.actualizarSola": { "type": "boolean", "default": true, "scope": "application", "description": "Mirar dos veces al día si hay una versión nueva en GitHub, e instalarla." }
       }
     },
     "configurationDefaults": {
