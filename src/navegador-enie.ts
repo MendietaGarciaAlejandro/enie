@@ -110,16 +110,17 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
         let sonido: AudioBuffer;
         // Al leerlo en un contexto con otra velocidad, el navegador lo convierte.
         try { sonido = await new OfflineAudioContext(1, 1, HZ).decodeAudioData(datos); } catch { throw new ErrorEjecucion("No es un archivo de audio que se pueda leer"); }
-        const x = sonido.getChannelData(0).slice(0, HZ * MAX_SEGUNDOS), n = sonido.numberOfChannels;
-        for (let c = 1; c < n; c++) { const otro = sonido.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] += otro[i]; }
+        const x = sonido.getChannelData(0).slice(0, HZ * MAX_SEGUNDOS), otro = sonido.numberOfChannels > 1 ? sonido.getChannelData(1) : undefined, lado = otro && x.map((v, i) => v - otro[i]);
+        if (otro) for (let i = 0; i < x.length; i++) x[i] += otro[i];
         let antes = performance.now(), dicho = 0;
         const o = await escuchar(x, async (cuanto) => {
           const t = performance.now();
           if (t - dicho > 120) { dicho = t; decir(alAvanzar, cuanto); }
           if (t - antes > 10) { await new Promise((r) => setTimeout(r)); antes = performance.now(); }
-        });
+        }, lado);
         if (!o || !(o.golpes.length + o.bajo.length + o.melodia.length + o.acordes.length)) throw new ErrorEjecucion("No se oye música en esa grabación, o es demasiado corta");
-        return cancionDe(o, titulo);
+        const { sinMelodia, ...c } = cancionDe(o, titulo);
+        return { ...c, sin_melodia: sinMelodia };
       };
       let visto = "";
       arrancarReloj(() => {

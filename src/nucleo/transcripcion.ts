@@ -4,7 +4,7 @@ import { cambiarCancion, pistaNueva, type BloquePuesto, type PistaPuesta } from 
 
 /** De lo que se ha oído a una canción de Ñ Studio: los compases que se parecen son el mismo bloque, puesto varias veces. */
 
-export interface CancionOida { nombre: string; codigo: string; tempo: number; pulsos: number; compases: number; bloques: number }
+export interface CancionOida { nombre: string; codigo: string; tempo: number; pulsos: number; compases: number; bloques: number; sinMelodia: boolean }
 
 /** Lo que pasa en un tramo de una pista, con el tiempo contado desde su principio. */
 interface Suceso { que: string | number; desde: number; dura: number; fuerza: number }
@@ -80,5 +80,5 @@ export function cancionDe(o: Oida, titulo = ""): CancionOida {
 
   const de = titulo.replace(/\s+/g, " ").trim().slice(0, 80);
   const codigo = `usar "ñ/estudio"\n\n// Sacada de oído${de ? ` de «${de}»` : ""}: es una aproximación, para partir de ella.\ntempo(${tempo})\n\n${funciones.join("\n\n")}\n\ncanción([]${o.pulsos === 4 ? "" : `, pulsos: ${o.pulsos}`})\n`;
-  return { codigo: cambiarCancion(codigo, (ps) => { ps.push(...pistas); }), nombre: de, tempo, pulsos: o.pulsos, compases: o.compases, bloques: funciones.length };
+  return { codigo: cambiarCancion(codigo, (ps) => { ps.push(...pistas); }), nombre: de, tempo, pulsos: o.pulsos, compases: o.compases, bloques: funciones.length, sinMelodia: o.sinMelodia };
 }

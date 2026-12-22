@@ -123,6 +123,8 @@ estructura CanciónOída {
   compases: Número
   /* Cuántos bloques distintos tiene */
   bloques: Número
+  /* Si hay una voz o una melodía que no se distingue: entonces no se apunta */
+  sin_melodía: Lógico
 }
 /* Escucha un archivo de audio y lo convierte en una canción: tempo, batería, bajo, melodía y acordes. Es aproximado, y todo se hace aquí, sin mandar nada. «al_avanzar» recibe por dónde va, de 0 a 1. */
 suspende función canción_de_audio(archivo: Cualquiera, al_avanzar: (Número) => Nada): CanciónOída

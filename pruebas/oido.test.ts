@@ -6,7 +6,7 @@ import { formatear } from "../src/nucleo/formateador.ts";
 import { cancionDe } from "../src/nucleo/transcripcion.ts";
 import { escuchar, HZ, PARTES, type NotaOida, type Oida } from "../web/oido.ts";
 import { errores } from "./ayuda.ts";
-import { BAJO, cancionDePrueba, COMPASES, MELODIA } from "./cancion-de-prueba.ts";
+import { ACORDES_DEMBOW, BAJO, cancionDePrueba, COMPASES, dembowDePrueba, MELODIA, RAICES } from "./cancion-de-prueba.ts";
 
 /** De una grabación a una canción. Lo que se oye es aproximado, así que se pide un mínimo de aciertos, no todos. */
 
@@ -44,6 +44,22 @@ test("aguanta que esté baja, desafinada o empiece tarde", async () => {
   }
 });
 
+test("un reguetón: el pulso no es lo que más suena, y el bajo y los acordes salen de los graves y de los lados", async () => {
+  const { x, lado } = dembowDePrueba(), o = (await escuchar(x, undefined, lado))!;
+  assert.ok(Math.abs(o.tempo - 120) < 0.2 && o.pulsos === 4, `${o.tempo} ${o.pulsos}`);
+  assert.ok(Math.abs(o.inicio - 0.1) < 0.05, `empieza en ${o.inicio}`);
+  const compas = (c: number, m: string) => { const f = Array.from({ length: 16 }, () => "."); for (const g of o.golpes) if (g.muestra === m && Math.floor(g.desde / 16) === c) f[g.desde % 16] = "x"; return f.join(""); };
+  for (const c of [2, 5, 9]) assert.deepEqual([compas(c, "bombo"), compas(c, "caja")], ["x...x...x...x...", "...x..x....x..x."], `compás ${c + 1}`);
+  // En cada compás, el bajo toca su raíz, y el acorde es el suyo: mayor o menor.
+  for (let c = 0; c < 12; c++) {
+    const suyo = o.bajo.filter((n) => Math.floor(n.desde / 16) === c), notas = new Set(o.acordes.filter((n) => Math.floor(n.desde / 16) === c).map((n) => n.tono % 12));
+    assert.ok(suyo.length >= 3 && suyo.filter((n) => n.tono % 12 === RAICES[c % 4] % 12).length >= suyo.length * 0.8, `bajo del compás ${c + 1}: ${JSON.stringify(suyo)}`);
+    assert.deepEqual([...notas].sort((a, b) => a - b), ACORDES_DEMBOW[c % 4].map((k) => (RAICES[c % 4] + k) % 12).sort((a, b) => a - b), `acorde del compás ${c + 1}`);
+  }
+  // Los cuatro acordes se repiten tres veces: es un bloque, o poco más.
+  assert.ok(pistasDe(cancionDe(o).codigo)!.find((p) => p.nombre === "Acordes")!.bloques.length <= 2);
+});
+
 test("sin música no se inventa nada", async () => {
   assert.equal(await escuchar(new Float32Array(HZ * 5)), undefined);
   assert.equal(await escuchar(cancionDePrueba().subarray(0, HZ)), undefined);
@@ -67,7 +83,7 @@ test("lo oído se escribe como una canción que se puede tocar y dibujar", async
 test("los compases que se parecen son el mismo bloque, aunque el oído falle en alguno", () => {
   const compas = (c: number, tonos: number[]): NotaOida[] => tonos.map((tono, i) => ({ tono, desde: c * 12 + i * 4, dura: 6, fuerza: 1 })), a = [60, 64, 67], b = [62, 65, 69];
   const melodia = [...compas(0, a), ...compas(1, b), ...compas(2, a), ...compas(3, [62, 65, 71]), ...compas(4, a), ...compas(5, b)];
-  const o: Oida = { tempo: 97.52, pulsos: 3, compases: 8, inicio: 0, golpes: [], bajo: [], melodia, acordes: [], timbre: { seApaga: true, brillo: 0.9 } }, c = cancionDe(o), [p] = pistasDe(c.codigo)!;
+  const o: Oida = { tempo: 97.52, pulsos: 3, compases: 8, inicio: 0, golpes: [], bajo: [], melodia, acordes: [], timbre: { seApaga: true, brillo: 0.9 }, sinMelodia: false }, c = cancionDe(o), [p] = pistasDe(c.codigo)!;
   assert.deepEqual([c.tempo, pulsosDe(c.codigo), p.nombre, new Set(p.bloques.map((x) => x.nombre)).size], [97.5, 3, "Melodía", 1]);
   assert.deepEqual(p.bloques.map((x) => [x.compas, x.dura]), [[1, 6]]);
   const v = bloqueVisual(c.codigo, p.bloques[0].nombre)!;

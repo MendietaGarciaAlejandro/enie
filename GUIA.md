@@ -81,7 +81,7 @@ Está en pruebas, y puede cambiar. Sirve para montar canciones con bloques: los 
 
 Con «Desde un audio» eliges una grabación, la sueltas en la ventana o dejas que Ñ la oiga por el micrófono, y sale una canción con su tempo, su batería, su bajo, su melodía y sus acordes. Los compases que se repiten son el mismo bloque, así que se puede cambiar y mover como cualquier otra.
 
-Es una aproximación. Acierta casi siempre el tempo y los acordes; la melodía y la batería, bastante, y el bajo es lo que más falla. Va mejor con pocos instrumentos, con un ritmo constante y sin mucho eco. No separa voces ni entiende letras, no reconoce qué canción es, y solo mira los primeros 6 minutos. El audio no sale del equipo.
+Es una aproximación. Lo que mejor saca es el tempo, los acordes y la batería. El bajo falla más. Una melodía clara sale bien, pero **una voz dentro de una mezcla cargada no se distingue**: entonces no se la inventa, te lo dice y la pones tú. Va mejor con un ritmo constante, y si la grabación es estéreo aprovecha que los acordes suelen ir a los lados. No entiende letras, no reconoce qué canción es, y solo mira los primeros 6 minutos. El audio no sale del equipo.
 
 Una canción de Ñ Studio no puede usar archivos, bases de datos ni nada del equipo, tampoco en la app.
 

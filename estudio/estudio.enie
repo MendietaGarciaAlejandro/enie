@@ -248,7 +248,7 @@ función oír_el_micrófono() {
 función estrenar(c: CanciónOída) {
     añadir_canción(si c.nombre == "" entonces "De oído" sino c.nombre, c.código)
     de_audio = falso
-    dice = "Es lo que se ha entendido: {c.tempo} pulsos por minuto, compás de {c.pulsos} y {c.bloques} bloques. Tócala y corrige lo que haga falta."
+    dice = "Es lo que se ha entendido: {c.tempo} pulsos por minuto, compás de {c.pulsos} y {c.bloques} bloques.{si c.sin_melodía entonces " La voz o la melodía no se distingue en la mezcla, así que esa la pones tú." sino ""} Tócala y corrige lo que haga falta."
 }
 función elegir_audio() { para a en pedir_archivos("audio/*,.mp3,.wav,.ogg,.m4a,.flac") { convertir(a) } }
 
