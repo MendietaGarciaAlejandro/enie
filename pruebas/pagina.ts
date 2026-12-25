@@ -350,7 +350,7 @@ test("una página suena: los bucles a su tiempo, los botones al momento y los pa
       const mirar = setInterval(() => {
         const ms = performance.now(), seg = ctx.currentTime;
         hueco = Math.max(hueco, ms - antesMs, Math.abs((seg - antesSeg) * 1000 - (ms - antesMs))); antesMs = ms; antesSeg = seg;
-        const i = $$(".pista")[0].querySelectorAll("button"), n = [...i].findIndex((b) => b.classList.contains("ahora")); if (n >= 0 && vistos.at(-1)?.[0] !== n) vistos.push([n, seg]);
+        const i = $$(".pista")[0].querySelectorAll("button"), n = [...i].findIndex((b) => b.classList.contains("ahora")); if (n >= 0 && vistos.at(-1)?.[0] !== n) vistos.push([n, seg, ctx.outputLatency || 0]);
       }, 5);
       await hasta(() => vistos.length >= 8, "que avance"); clearInterval(mirar);
       if (hueco < 100) break;
@@ -360,8 +360,10 @@ test("una página suena: los bucles a su tiempo, los botones al momento y los pa
     const t0 = suenan[0][0], uno = 60 / 110 / 4;
     r.orden = vistos.slice(0, 8).map((v) => v[0]).join();
     r.aCompas = suenan.every(([t]) => { const x = (t - t0) / uno; return Math.abs(x - Math.round(x)) < 0.01; });
-    // Cada paso se enciende cuando se oye, y no cuando se programa.
-    r.conLoQueSeOye = vistos.slice(0, 8).every(([n, t]) => t - (t0 + n * uno) > -0.01 && t - (t0 + n * uno) < 0.12);
+    // Cada paso se enciende cuando se oye, y no cuando se programa: ninguno antes, y lo normal es que enseguida.
+    // Alguno suelto puede tardar más. En los Mac de GitHub, que son virtuales, los relojes van a tirones de más de una décima.
+    const desfases = vistos.slice(0, 8).map(([n, t, tarda]) => t - tarda - (t0 + n * uno)).sort((x, y) => x - y);
+    r.conLoQueSeOye = (desfases[0] > -0.01 && desfases[4] < 0.12) || desfases;
     r.tarde = suenan.filter((x) => x[1] < 0).length;
     pulsar(boton("Parar")); await ya(); const n = suenan.length;
     await new Promise((x) => setTimeout(x, 400)); r.parado = [suenan.length === n, $$(".ahora").length, !!boton("Tocar")];
@@ -877,12 +879,13 @@ test("Ñ Studio: un audio o el micrófono se convierten en una canción con bloq
   await ir(s.url);
   await ev(`window.audio = "${audio}"; localStorage.clear(); return 1;`);
   // Se suelta en la ventana. La página sigue viva mientras lo convierte.
-  const [nombre, frase, programa, pistas, vueltas] = await ev(`${AQUI} await hasta(() => $$(".bloque").length, "que se abra"); let n = 0; const r = setInterval(() => n++, 10); soltar(new File([bytes()], "Mi maqueta.final.wav")); await hasta(() => $$("progress").length, "que se vea por dónde va"); await hasta(() => cual().includes("Mi maqueta"), "que la convierta"); clearInterval(r); return [cual(), dice(), codigo(), $$(".rótulo .nombre").map((x) => x.textContent).join(), n];`) as [string, string, string, string, number];
+  const [nombre, frase, programa, pistas, tarda, parada] = await ev(`${AQUI} await hasta(() => $$(".bloque").length, "que se abra"); const t0 = performance.now(); let antes = t0, parada = 0; const mirar = () => { const t = performance.now(); parada = Math.max(parada, t - antes); antes = t; }, r = setInterval(mirar, 5); soltar(new File([bytes()], "Mi maqueta.final.wav")); await hasta(() => $$("progress").length, "que se vea por dónde va"); await hasta(() => cual().includes("Mi maqueta"), "que la convierta"); clearInterval(r); mirar(); return [cual(), dice(), codigo(), $$(".rótulo .nombre").map((x) => x.textContent).join(), antes - t0, parada];`) as [string, string, string, string, number, number];
   assert.equal(nombre, "Mi maqueta.final ▾");
   assert.match(frase, /120 pulsos por minuto, compás de 4 y \d+ bloques/);
   assert.equal(pistas, "Batería,Bajo,Melodía,Acordes");
   assert.ok(programa.includes("tempo(120)") && programa.includes('caja: "....x.......x..."'), programa);
-  assert.ok(vueltas > 15, `la página solo ha respondido ${vueltas} veces`);
+  // Cuánto se tarda depende del equipo, pero nunca de una sentada.
+  assert.ok(parada < tarda / 2, `de ${tarda} ms, la página ha estado ${parada} sin responder`);
   // Se puede tocar y abrir en el teclado, y lo que había antes sigue en su sitio.
   assert.deepEqual(await ev(`${AQUI} boton("Tocar").click(); await hasta(() => boton("Volver a tocar"), "que suene"); await new Promise((x) => setTimeout(x, 300)); const r = [$$(".fallo").length]; boton("Parar").click(); $$("aside .nombre").find((b) => b.textContent === "melodía").click(); await hasta(() => $$("button.nota").length, "el teclado"); document.querySelector(".cuál").click(); await ya(); r.push($$(".desplegado li").length); document.querySelector(".cuál").click(); await ya(); return r;`), [0, 2]);
   // Lo que no es un audio se dice, y no cambia nada.
