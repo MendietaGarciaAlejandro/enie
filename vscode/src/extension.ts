@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname } from "node:path";
 import * as vscode from "vscode";
+import { leerFuente, rutaDeFuente } from "../../src/fuentes.ts";
 import { analizar, buscar, completar, explicar, type Analisis } from "../../src/nucleo/asistente.ts";
 import type { Sugerencia } from "../../src/nucleo/comprobador.ts";
 import type { Entorno } from "../../src/nucleo/compilador.ts";
@@ -23,15 +23,9 @@ const abiertos = () => vscode.workspace.textDocuments.filter((d) => d.languageId
 const leer = (id: string) => {
   // Lo que hay en el editor cuenta más que lo que hay en el disco.
   const abierto = vscode.workspace.textDocuments.find((d) => idDe(d) === id);
-  return abierto ? abierto.getText() : existsSync(id) ? readFileSync(id, "utf8") : undefined;
+  return abierto ? abierto.getText() : leerFuente(id);
 };
-const entorno: Entorno = {
-  leer, firmas,
-  resolver(desde, ruta) {
-    const r = resolve(dirname(desde), ruta);
-    return r.endsWith(".enie") || existsSync(r) ? r : `${r}.enie`;
-  },
-};
+const entorno: Entorno = { leer, firmas, resolver: (desde, ruta) => rutaDeFuente(dirname(desde), ruta) };
 
 const CLASES: Record<Sugerencia["clase"], vscode.CompletionItemKind> = {
   funcion: vscode.CompletionItemKind.Function, metodo: vscode.CompletionItemKind.Method, campo: vscode.CompletionItemKind.Field,

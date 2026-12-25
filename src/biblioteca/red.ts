@@ -10,6 +10,15 @@ export function deJson($: Runtime, texto: string): unknown {
 /** Un Decimal viaja como texto, para no perder céntimos. */
 export const aJson = ($: Runtime, v: unknown): string => JSON.stringify(v ?? null, (_, x) => (x instanceof $.Decimal ? x.toString() : x));
 
+/** La página de una app es un archivo, y desde ahí se puede leer cualquier otro del equipo. Aquí solo valen los que van dentro de la app. */
+function esDeOtroSitio(direccion: string): boolean {
+  if (globalThis.location?.protocol !== "file:") return false;
+  let u: URL;
+  try { u = new URL(direccion, location.href); } catch { return false; }
+  // Una barra escrita como %2f no cuenta como barra en la dirección, pero sí al abrir el archivo.
+  return u.protocol === "file:" && (!u.href.startsWith(new URL(".", location.href).href) || /%2f|%5c/i.test(u.pathname));
+}
+
 /** ñ/red: pide datos a un servidor. Funciona igual en una página y en la terminal. */
 export const red: Biblioteca = {
   firmas: `
@@ -18,6 +27,7 @@ suspende función pedir(dirección: Texto, método: Texto = "GET", datos: Cualqu
 `,
   crear: ($) => ({
     async pedir(direccion: string, metodo = "GET", datos: unknown = null, cabeceras: Record<string, string> | null = null) {
+      if (esDeOtroSitio(direccion)) throw new ErrorEjecucion(`${direccion} es un archivo del equipo: para leerlo está "ñ/archivos"`);
       const suyas = new Headers(Object.entries(cabeceras ?? {}));
       let cuerpo: string | undefined;
       if (datos !== null) {

@@ -5,7 +5,10 @@ import { request, type IncomingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
+import { red } from "../src/biblioteca/red.ts";
 import { sitioDe, usuarios } from "../src/biblioteca/usuarios.ts";
+import type { Runtime } from "../src/ejecucion/runtime.ts";
+import { leerFuente, rutaDeFuente } from "../src/fuentes.ts";
 import { correr, errores } from "./ayuda.ts";
 
 /** Cada ataque, intentado de verdad contra un servidor de prueba. Si alguno vuelve a funcionar, aquí se ve. */
@@ -150,4 +153,30 @@ test("una consulta solo se puede escribir en el programa, nunca traer de fuera",
   for (const [que, linea] of [['constante q: Cualquiera = "x"', "q"], ['constante q = "x"', "q"], ['constante q = "x"', '"SELECT " + q']]) {
     assert.match(errores(`usar "ñ/datos"\nconstante bd = abrir(":memoria:")\n${que}\nbd.consultar(${linea})`).join(), /SQL/);
   }
+});
+
+test("en una app, «pedir» solo llega a los archivos que van dentro de ella", async () => {
+  const { pedir } = red.crear({} as Runtime) as { pedir(r: string): Promise<unknown> }, pide = (r: string) => pedir(r).then(() => "", (e: Error) => e.message);
+  Object.defineProperty(globalThis, "location", { value: new URL("file:///C:/app/pagina/index.html"), configurable: true });
+  try {
+    for (const r of ["file:///C:/Users/ana/clave.txt", "FILE:///C:/x", " file:///C:/x", "file:/C:/x", "file://otro-equipo/x", "../fuera.txt", "a/../../fuera.txt", "%2e%2e/fuera.txt", "a/..%2f..%2f..%2ffuera.txt", "..%5Cfuera.txt", "..\\fuera.txt", "/x", "//otro-equipo/x"]) assert.match(await pide(r), /es un archivo del equipo/, r);
+    // Estos sí son suyos, aunque Node no sepa pedirlos.
+    for (const r of ["datos.json", "a/../datos.json?x=1", "https://127.0.0.1:9/x"]) assert.doesNotMatch(await pide(r), /es un archivo del equipo/, r);
+  } finally { delete (globalThis as { location?: unknown }).location; }
+});
+
+test("un programa solo puede usar archivos de verdad", () => {
+  const d = mkdtempSync(join(tmpdir(), "enie fuentes-"));
+  try {
+    mkdirSync(join(d, "golpes"));
+    mkdirSync(join(d, "carpeta.enie"));
+    for (const n of ["golpes.enie", "otra"]) writeFileSync(join(d, n), "mostrar(1)");
+    // Con el mismo nombre que una carpeta, es el archivo.
+    assert.equal(rutaDeFuente(d, "./golpes"), join(d, "golpes.enie"));
+    assert.equal(rutaDeFuente(d, "./otra"), join(d, "otra"));
+    assert.equal(leerFuente(join(d, "golpes.enie")), "mostrar(1)");
+    for (const n of ["golpes", "carpeta.enie", "no_está.enie"]) assert.equal(leerFuente(join(d, n)), undefined, n);
+    // Leerlo entero no acabaría nunca.
+    if (process.platform !== "win32") assert.equal(leerFuente("/dev/zero"), undefined);
+  } finally { rmSync(d, { recursive: true, force: true }); }
 });

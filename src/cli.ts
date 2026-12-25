@@ -11,6 +11,7 @@ import { esServidor } from "./biblioteca/servidores.ts";
 import { construir } from "./construir.ts";
 import { cambiarContrasena } from "./contrasena.ts";
 import { cargar, localizar } from "./ejecucion/ejecutor.ts";
+import { rutaDeFuente } from "./fuentes.ts";
 import { AUSENTES_WEB, codigoDePrograma, crearSitio, hacerPaginas, prepararPagina, servirSitio, SOLO_EN_APP, type Compilar } from "./sitio.ts";
 import { BIBLIOTECAS, iniciar, pruebas, servidor } from "./terminal.ts";
 
@@ -31,12 +32,11 @@ const AYUDA = `Ñ ${version}
   enie contraseña datos.db [nombre]      pone otra contraseña a quien la haya olvidado, en un programa con ñ/usuarios`;
 
 const nombre = (id: string) => relative(process.cwd(), id) || id;
-const conExtension = (r: string) => (existsSync(r) || r.endsWith(".enie") ? r : `${r}.enie`);
 const fuente = (id: string) => (existsSync(id) ? readFileSync(id, "utf8") : undefined);
 
 const entorno: Entorno = {
   leer: fuente,
-  resolver: (desde, ruta) => conExtension(resolve(dirname(desde), ruta)),
+  resolver: (desde, ruta) => rutaDeFuente(dirname(desde), ruta),
   firmas: Object.fromEntries(Object.entries(BIBLIOTECAS).map(([n, b]) => [n, b.firmas])),
 };
 
@@ -132,7 +132,7 @@ const compilarWeb = (entrada: string): Compilar => () => {
   }
 };
 servidor.pagina = async (programa, app) => {
-  const r = conExtension(programa);
+  const r = rutaDeFuente(".", programa);
   if (!existsSync(r)) throw new Error(`No encuentro la página ${nombre(r)}`);
   return prepararPagina(compilarWeb(r), app, false);
 };
@@ -154,7 +154,7 @@ function mostrarErrores(e: unknown) {
 
 /** Las páginas que sirve un programa, para que vayan dentro de él. */
 const susPaginas = (p: Programa) => hacerPaginas(p, fuente, (r) => {
-  const a = conExtension(r);
+  const a = rutaDeFuente(".", r);
   if (!existsSync(a)) throw new Error(`no encuentro la página ${nombre(a)}`);
   return compilar(a, entornoWeb);
 });

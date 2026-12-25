@@ -1,16 +1,17 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { ipcRenderer } from "electron";
 import { crearOsc } from "../src/biblioteca/osc.ts";
 import { archivos, datos } from "../src/biblioteca/servidor.ts";
 import type { Udp } from "../src/biblioteca/udp.ts";
 import type { CuerpoModulo } from "../src/ejecucion/ejecutor.ts";
+import { leerFuente, rutaDeFuente } from "../src/fuentes.ts";
 import { crearEnie } from "../src/navegador-enie.ts";
 import { iniciarWeb } from "../src/navegador.ts";
 import { darPorBueno, vieneDeFuera } from "./procedencia.ts";
-import { abierto, crearEscritorio, grabarPendiente, leerPrograma, type Inicio, type MenuPropio } from "./biblioteca.ts";
+import { abierto, crearEscritorio, grabarPendiente, type Inicio, type MenuPropio } from "./biblioteca.ts";
 import type { Aviso, Orden } from "./red.ts";
 
 /** La ventana de la app: la interfaz está escrita en Ñ (interfaz/escritorio.enie), y los programas que se ejecutan en ella pueden usar Node. */
@@ -52,11 +53,8 @@ export async function abrirVentana(modulos: [string, CuerpoModulo][]): Promise<v
   const enie = crearEnie({
     entrada: () => abierto.ruta ?? SIN_NOMBRE,
     bibliotecas: (motor) => ({ "ñ/archivos": archivos, "ñ/datos": datos, "ñ/motor_osc": crearOsc(motor, udp) }),
-    leer: leerPrograma,
-    resolver(desde, r) {
-      const completa = resolve(desde === SIN_NOMBRE ? homedir() : dirname(desde), r);
-      return completa.endsWith(".enie") || existsSync(completa) ? completa : `${completa}.enie`;
-    },
+    leer: leerFuente,
+    resolver: (desde, r) => rutaDeFuente(desde === SIN_NOMBRE ? homedir() : dirname(desde), r),
     cargarJs: async (n) => createRequire(join(abierto.carpeta(), "x.js"))(n),
     // Las rutas de un programa se cuentan desde su carpeta.
     async antesDeEjecutar() {

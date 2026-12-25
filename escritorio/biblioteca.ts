@@ -43,7 +43,6 @@ export function grabarPendiente(alCerrar = false): void {
 
 /** El texto de un archivo. Falla si no es UTF-8, porque al guardarlo se estropearía. */
 const leer = (r: string): string => new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(r));
-export const leerPrograma = (id: string): string | undefined => (existsSync(id) ? leer(id) : undefined);
 
 export function crearEscritorio(inicio: Inicio): Biblioteca {
   archivoSesion = inicio.sesion;
