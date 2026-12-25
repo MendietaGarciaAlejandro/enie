@@ -16,6 +16,9 @@ exportar estructura Pista {
     eco: Número
     reverberación: Número
     callada: Lógico
+    // El canal por el que sale hacia otro programa o aparato, de 1 a 16. Con 0 suena aquí.
+    midi: Número
+    salida: Texto
 }
 
 exportar función bloque(suena: () => Nada, compás: Número = 1, dura: Número = 4): Bloque {
@@ -24,11 +27,14 @@ exportar función bloque(suena: () => Nada, compás: Número = 1, dura: Número 
     devolver Bloque(suena, compás, dura)
 }
 // El volumen va de 0 a 2, el lado de -1 (izquierda) a 1 (derecha), y el eco y la reverberación de 0 a 1.
+// Con midi: 1 la pista suena en otro programa, por ese canal: en la primera salida MIDI que haya, o en la que tenga ese nombre.
 exportar función pista(
     nombre: Texto, bloques: Lista<Bloque>, volumen: Número = 1, lado: Número = 0, eco: Número = 0, reverberación: Número = 0, callada: Lógico = falso,
+    midi: Número = 0, salida: Texto = "",
 ): Pista {
     si eco < 0 o eco > 1 o reverberación < 0 o reverberación > 1 { lanzar "El eco y la reverberación de una pista van de 0 a 1" }
-    devolver Pista(nombre, bloques, volumen, lado, eco, reverberación, callada)
+    si midi < 0 o midi > 16 o no midi.es_entero() { lanzar "El canal MIDI de una pista va de 1 a 16, y con 0 suena aquí" }
+    devolver Pista(nombre, bloques, volumen, lado, eco, reverberación, callada, midi, salida)
 }
 
 // Un ritmo dibujado: una fila por sonido, y en cada paso «x» (un golpe), «o» (uno suave) o «.» (nada).
@@ -85,10 +91,14 @@ exportar función canción(pistas: Lista<Pista>, pulsos: Número = 4) {
     si sobra > 0.001 y sobra < pulsos - 0.001 { esperar(pulsos - sobra) }
     para p en pistas {
         mezclar(p.nombre, si p.callada entonces 0 sino p.volumen, p.lado)
-        en_vivo(p.nombre) { con_sala(p) { seguir(p.bloques, compases, pulsos) } }
+        en_vivo(p.nombre) { donde_toque(p) { seguir(p.bloques, compases, pulsos) } }
     }
 }
 
+función donde_toque(p: Pista, bloque: () => Nada) {
+    si p.midi > 0 { con_midi(p.midi, si p.salida == "" entonces nulo sino p.salida) { bloque() } }
+    sino { con_sala(p, bloque) }
+}
 función con_sala(p: Pista, bloque: () => Nada) {
     si p.reverberación > 0 { con_efecto("reverberación", 0.5, mezcla: p.reverberación) { con_eco(p.eco, bloque) } }
     sino { con_eco(p.eco, bloque) }

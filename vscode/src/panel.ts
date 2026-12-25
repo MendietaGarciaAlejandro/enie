@@ -46,6 +46,7 @@ function contar(e: unknown, antes = "", pista = "") {
 }
 
 const motor = new MotorMusical(audio, {
+  puerto,
   alSonar: (s) => { if (sonados.length > 2000) sonados.splice(0, 1000); sonados.push({ ...s, tramos: tramosDe(s) }); },
   alFallar: (bucle, e, sigue) => contar(e, bucle && `En «${bucle}»: `, sigue ? "Sigue sonando la versión anterior" : bucle ? "Este bucle se ha parado" : "Se ha parado la música"),
 });

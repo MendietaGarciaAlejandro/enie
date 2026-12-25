@@ -3,6 +3,7 @@ import { ErrorEjecucion } from "@enie/lenguaje/ejecucion/errores.ts";
 import { alAzar, AZAR, Azar, Hilo, origen, sembrar, type Espera, type Gen } from "@enie/lenguaje/ejecucion/hilos.ts";
 import { llamar, recibe } from "@enie/lenguaje/ejecucion/runtime.ts";
 import { sinTildes } from "@enie/lenguaje/nucleo/lexico.ts";
+import { mandarNotas, NOTA_DE_GOLPE, type PuertoMidi } from "./aparatos.ts";
 
 /** `mezcla`, `cantidad` y `resonancia` van de 0 a 1; `segundos` es el tiempo del eco o del trémolo; `corte`, en hercios. */
 export interface Efecto {
@@ -66,6 +67,8 @@ export interface OpcionesMotor {
   alSonar?(s: Sonado): void;
   /** Cuánto antes se programa cada sonido, para que el ritmo no dependa de lo ocupado que esté el programa. */
   anticipo?: number;
+  /** Por dónde sale lo que va a otro aparato. */
+  puerto?: PuertoMidi;
   alFallar(bucle: string, error: unknown, sigueAnterior: boolean): void;
 }
 
@@ -80,7 +83,9 @@ interface Pendiente { pulso: number; hilo: Hilo; seguir: () => void }
 interface Tramo { pulso: number; seg: number; bpm: number }
 
 const PULSO = Symbol("pulso"), VERSION = Symbol("version"), VUELTA = Symbol("vuelta"), EFECTOS = Symbol("efectos");
-const SEMILLA = Symbol("semilla"), CUENTAS = Symbol("cuentas"), RECIBIDOS = Symbol("recibidos"), SINCRONIZADO = Symbol("sincronizado"), LUGAR = Symbol("lugar"), SOLTAR = Symbol("soltar"), LIMITE = Symbol("límite"), AHORA_MISMO = Symbol("ahora mismo");
+const SEMILLA = Symbol("semilla"), CUENTAS = Symbol("cuentas"), RECIBIDOS = Symbol("recibidos"), SINCRONIZADO = Symbol("sincronizado"), LUGAR = Symbol("lugar"), SOLTAR = Symbol("soltar"), LIMITE = Symbol("límite"), AHORA_MISMO = Symbol("ahora mismo"), APARATO = Symbol("aparato");
+/** Donde suena lo que toca un hilo, si no es aquí. */
+interface Aparato { canal: number; salida: string | null }
 interface Aviso { id: number; pulso: number; valor: unknown }
 const COMPAS = 4, MAX_COMPAS = 16;
 
@@ -98,6 +103,10 @@ export class MotorMusical {
   private anticipo: number;
   private alFallar: OpcionesMotor["alFallar"];
   private alSonar: OpcionesMotor["alSonar"];
+  private puerto: PuertoMidi | undefined;
+  private preparado?: Promise<void>;
+  private listo = false;
+  private sinPermiso = "";
   private tramos: Tramo[] = [{ pulso: 0, seg: 0, bpm: 120 }];
   private cola: Pendiente[] = [];
   private principal?: Hilo;
@@ -114,7 +123,8 @@ export class MotorMusical {
   /** El volumen y el lado de cada bucle, y qué versión del programa los pidió. */
   private canales = new Map<string, { efecto: Efecto; version: unknown }>();
 
-  constructor(salida: Salida, { anticipo = 0.15, alFallar, alSonar }: OpcionesMotor) {
+  constructor(salida: Salida, { anticipo = 0.15, alFallar, alSonar, puerto }: OpcionesMotor) {
+    this.puerto = puerto;
     this.salida = salida;
     this.anticipo = anticipo;
     this.alFallar = alFallar;
@@ -216,6 +226,8 @@ export class MotorMusical {
     this.cola = [];
     this.esperando = [];
     this.avisos.clear();
+    // La próxima vez se vuelve a pedir.
+    if (this.sinPermiso) { this.sinPermiso = ""; this.preparado = undefined; }
   }
 
   /** Posición en pulsos del hilo que se está ejecutando. */
@@ -365,6 +377,29 @@ export class MotorMusical {
     try { return yield* llamar(bloque, control); } finally { datos[EFECTOS] = antes; }
   }
 
+  /** Lo que suene en el bloque se toca en otro aparato o programa, y no aquí. */
+  *conMidi(canal: number, salida: string | null, bloque: unknown): Gen {
+    const { datos } = Hilo.actual!, antes = datos[APARATO];
+    datos[APARATO] = { canal, salida } satisfies Aparato;
+    try { return yield* llamar(bloque); } finally { datos[APARATO] = antes; }
+  }
+  /** Manda fuera unas notas, si es donde tienen que sonar. Si no, da falso. */
+  fuera(tonos: () => number[], cuando: number, segs: number, volumen: number, sinFin = false): boolean {
+    const a = Hilo.actual?.datos[APARATO] as Aparato | undefined, { puerto } = this;
+    if (!a) return false;
+    const suyas = tonos();
+    if (!puerto) return true;
+    // Hasta que haya permiso no hay a dónde mandar, y la música no espera.
+    if (!this.listo && puerto.preparar) {
+      if (this.sinPermiso) throw new ErrorEjecucion(`No se puede usar MIDI: ${this.sinPermiso}`);
+      this.preparado ??= puerto.preparar().then(() => { this.listo = true; }, (e: Error) => { this.sinPermiso = e.message; });
+      return true;
+    }
+    // El volumen de la pista también cuenta, aunque el sonido no pase por aquí.
+    mandarNotas(this, puerto, suyas, cuando, segs, volumen * (this.canales.get(this.lugar.bucle)?.efecto.cantidad ?? 1), a.canal, a.salida, sinFin);
+    return true;
+  }
+
   /** El volumen y el lado de todo lo que suena en un bucle. Se oye al momento, sin esperar a su vuelta. */
   canal(nombre: string, volumen: number, lado: number): void {
     const version = Hilo.actual?.datos[VERSION] ?? this.version, hay = this.canales.get(nombre);
@@ -464,6 +499,7 @@ export const ACORDES: Record<string, number[]> = {
   sus2: [0, 2, 7], quinta: [0, 7], mayor6: [0, 4, 7, 9], menor6: [0, 3, 7, 9], novena: [0, 4, 7, 10, 14], mayor9: [0, 4, 7, 11, 14], menor9: [0, 3, 7, 10, 14],
   anadida9: [0, 4, 7, 14], semidisminuido: [0, 3, 6, 10], disminuido7: [0, 3, 6, 9], menor_mayor7: [0, 3, 7, 11],
 };
+function sinNota(muestra: string): never { throw new ErrorEjecucion(`«${muestra}» no tiene una nota MIDI`); }
 function uno<T>(tabla: Record<string, T>, n: string, que: string): T {
   n = sinTildes(n);
   if (!Object.hasOwn(tabla, n)) throw new ErrorEjecucion(`No existe ${que} «${n}». Hay: ${Object.keys(tabla).join(", ")}`);
@@ -570,6 +606,8 @@ función marcar_origen(marcas: Lista<(Texto, Número, Número)>)
 función pulsos_de(muestra: Texto): Número
 /* Aplica un efecto a todo lo que suene dentro del bloque */
 suspende función con_efecto(efecto: Texto, cantidad: Número = 0.5, mezcla: Número? = nulo, pulsos: Número = 0.75, corte: Número? = nulo, resonancia: Número? = nulo, frecuencia: Número? = nulo, retardo: Número? = nulo, realimentación: Número? = nulo, ancho: Número? = nulo, onda: Texto? = nulo, bloque: (EfectoActivo) => Nada)
+/* Lo que suene dentro del bloque se toca por MIDI en otro aparato o programa, en vez de aquí. Sin salida, en la primera que haya */
+suspende función con_midi(canal: Número = 1, salida: Texto? = nulo, bloque: () => Nada)
 /* Ejecuta el bloque, pero a los tantos pulsos lo corta, con las notas que aún sonaran. Si acaba antes, sigue */
 suspende función durante(pulsos: Número, bloque: () => Nada)
 /* Repite el bloque para siempre. Al volver a ejecutar, se cambia sin parar la música */
@@ -623,6 +661,7 @@ función escala(raíz: Número, tipo: Texto = "mayor", octavas: Número = 1): Li
           const p = m.pulso(), cuando = m.segundos(p), segs = m.segundos(Math.min(m.limite, p + (duracion ?? (m.conTecla ? 64 : 1)))) - cuando;
           const voces = (Array.isArray(tono) ? tono : tono == null ? [] : [tono]).map(tonoValido);
           m.suena(cuando, segs, volumen, { tonos: voces });
+          if (m.fuera(() => voces, cuando, segs, volumen, duracion === undefined)) return sonando(m, voces.map(() => undefined), true);
           const suenan = voces.map((t) => (segs > 0 && volumen >= 0 ? m.salida.nota(cuando, t, segs, timbre) : undefined));
           if (m.conTecla) for (const v of suenan) m.alSoltar(() => v?.soltar?.());
           return sonando(m, suenan, true);
@@ -650,7 +689,9 @@ función escala(raíz: Número, tipo: Texto = "mayor", octavas: Número = 1): Li
           velocidad *= sube;
           estirar *= sube;
           if (!(estirar >= 0.05 && estirar <= 20)) throw new ErrorEjecucion(`No se puede estirar tanto una muestra: serían ${+estirar.toPrecision(2)} veces, y el límite es 20`);
-          m.suena(cuando, (dura * (hasta - desde) * estirar) / Math.abs(velocidad), volumen, { muestra });
+          const segs = (dura * (hasta - desde) * estirar) / Math.abs(velocidad);
+          m.suena(cuando, segs, volumen, { muestra });
+          if (m.fuera(() => [NOTA_DE_GOLPE[muestra] ?? sinNota(muestra)], cuando, segs, volumen)) return sonando(m, [], false);
           return sonando(m, [volumen >= 0 ? m.salida.golpe(cuando, muestra, { volumen, velocidad, estirar, desde, hasta, lado, corte, resonancia, efectos: m.efectos }) : undefined], false);
         },
         marcar_origen: (marcas: [string, number, number][]) => { origen.marcas = marcas; return null; },
@@ -685,6 +726,11 @@ función escala(raíz: Número, tipo: Texto = "mayor", octavas: Número = 1): Li
               return null;
             },
           });
+        },
+        con_midi(canal = 1, salida: string | null = null, bloque: unknown) {
+          if (!Number.isInteger(canal)) throw new ErrorEjecucion("El canal tiene que ser un número entero");
+          entre(canal, 1, 16, "El canal");
+          return m.conMidi(canal, salida, bloque);
         },
         durante(pulsos: number, bloque: unknown) { if (!(pulsos > 0)) throw new ErrorEjecucion("Hay que decir cuántos pulsos, y más de 0"); return m.durante(pulsos, bloque); },
         en_vivo: (nombre: string, bloque: unknown) => { m.enVivo(nombre, bloque); return null; },

@@ -1,17 +1,8 @@
 import type { Biblioteca } from "@enie/lenguaje/ejecucion/ejecutor.ts";
 import { ErrorEjecucion } from "@enie/lenguaje/ejecucion/errores.ts";
 import { origen } from "@enie/lenguaje/ejecucion/hilos.ts";
+import { mandarNotas, type PuertoMidi } from "./aparatos.ts";
 import type { MotorMusical } from "./musica.ts";
-
-/** Los aparatos MIDI del equipo. */
-export interface PuertoMidi {
-  salidas(): string[];
-  entradas(): string[];
-  /** `cuando`, en segundos del reloj de la música. Sin `salida`, la primera que haya. */
-  enviar(cuando: number, datos: number[], salida: string | null): void;
-  /** `cuando`, en segundos del reloj de la música; si no se sabe, ahora. */
-  alRecibir(f: (datos: ArrayLike<number>, entrada: string, cuando?: number) => void): void;
-}
 
 const entre = (n: number, a: number, b: number, que: string) => { if (!(n >= a && n <= b)) throw new ErrorEjecucion(`${que} tiene que estar entre ${a} y ${b}`); };
 const entero = (n: number, a: number, b: number, que: string) => { if (!Number.isInteger(n)) throw new ErrorEjecucion(`${que} tiene que ser un número entero`); entre(n, a, b, que); };
@@ -95,14 +86,7 @@ función teclado(entrada: Texto? = nulo, canal: Número? = nulo, bloque: (Númer
           for (const t of tonos) if (typeof t !== "number" || !(t >= 0 && t <= 127)) throw new ErrorEjecucion("El tono tiene que ser una nota, como Do4");
           const p = m.pulso(), cuando = m.segundos(p), segs = m.segundos(p + (duracion ?? 1)) - cuando;
           m.suena(cuando, segs, volumen, { tonos });
-          if (!(segs > 0 && volumen > 0)) return null;
-          for (const t of tonos.map(Math.round)) {
-            puerto.enviar(cuando, [0x8f + canal, t, Math.max(1, Math.min(127, de0a127(volumen)))], salida);
-            const apagar = (c: number) => puerto.enviar(c, [0x7f + canal, t, 0], salida);
-            // Acaba un poco antes, para que la siguiente igual vuelva a empezar. Con una tecla, acaba al soltarla.
-            if (duracion === undefined && m.conTecla) m.alSoltar(() => apagar(Math.max(cuando, m.salida.ahora())));
-            else apagar(cuando + Math.max(segs * 0.95, segs - 0.02));
-          }
+          mandarNotas(m, puerto, tonos, cuando, segs, volumen, canal, salida, duracion === undefined);
           return null;
         },
         mandar_control(control: number, valor: number, canal = 1, salida: string | null = null) {

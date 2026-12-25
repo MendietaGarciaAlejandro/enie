@@ -213,6 +213,12 @@ función menú_de_canciones() {
                     botón("Descargar") { descargar("{canciones[abierta].nombre}.enie", código) }
                     botón("Borrar") { borrar_canción() }
                 }.clase("órdenes")
+                párrafo("Para seguirla en otro programa:")
+                grupo {
+                    botón("DAWproject") { llevar("dawproject") }.ayuda("Para Studio Pro, Bitwig o Cubase, con sus bloques y su mezcla")
+                    botón("MIDI") { llevar("mid") }.ayuda("Lo abren casi todos los programas de música")
+                }.clase("órdenes")
+                párrafo("Van las notas, no el sonido: los instrumentos los pones allí.").clase("nada")
                 si carpeta == nulo { párrafo("Se guardan solas en este navegador. Para no perderlas, descárgalas.").clase("nada") } sino {
                     párrafo("Se guardan solas en {carpeta}").clase("nada")
                     botón("Abrir la carpeta") { abrir_carpeta_de_música() }
@@ -221,6 +227,55 @@ función menú_de_canciones() {
         }
     }.clase("canciones").al_pulsar_fuera { menú = falso }
 }
+// ── A otro programa ────────────────────────────────
+
+función llevar(formato: Texto) {
+    dice = "Preparando el archivo…"
+    intentar {
+        constante sin_nota = llevar_canción(código, canciones[abierta].nombre, formato)
+        dice = si sin_nota.está_vacía() entonces "Descargado" sino "Descargado. Estos golpes no tienen nota propia en una batería MIDI, así que hay que decirle al otro programa qué son: {sin_nota.unir(", ")}"
+        menú = falso
+    } capturar e { dice = e.mensaje }
+}
+
+// Los programas a los que se puede mandar una pista mientras suena. Nulo si aún no se ha preguntado.
+variable aparatos: Lista<Texto>? = nulo
+función buscar_aparatos() {
+    intentar {
+        aparatos = aparatos_midi()
+        dice = ""
+    } capturar e { dice = e.mensaje }
+}
+constante AQUÍ = "Ñ"
+constante LA_PRIMERA = "La primera salida MIDI"
+función salida_de_pista(ps: Lista<PistaPuesta>, i: Número) {
+    constante p = ps[i]
+    constante hay = aparatos
+    constante suena_en = si p.midi == 0 entonces AQUÍ sino si p.salida == "" entonces LA_PRIMERA sino p.salida
+    si hay == nulo y p.midi == 0 {
+        botón("Mandar a otro programa…") { buscar_aparatos() }.ayuda("La pista suena en otro programa o aparato, por MIDI")
+        devolver
+    }
+    variable posibles = [AQUÍ]
+    si hay != nulo { posibles = posibles + hay }
+    si no posibles.contiene(suena_en) { posibles = posibles + [suena_en] }
+    opciones("Suena en", posibles, suena_en) { x =>
+        p.salida = si x == AQUÍ o x == LA_PRIMERA entonces "" sino x
+        p.midi = si x == AQUÍ entonces 0 sino mate.máximo(1, p.midi)
+        soltar_mando(ps, i)
+    }
+    si p.midi > 0 {
+        opciones("Canal", 1..16, p.midi) { x =>
+            p.midi = x
+            soltar_mando(ps, i)
+        }
+    }
+    si hay != nulo y hay.está_vacía() {
+        párrafo("No hay ninguna salida MIDI. Para mandarla a otro programa de este equipo hace falta un cable virtual, como loopMIDI en Windows o el IAC de Mac.").clase("nada")
+        botón("Volver a buscar") { buscar_aparatos() }
+    } sino si hay == nulo { botón("Buscar otras salidas") { buscar_aparatos() } }
+}
+
 // ── De un audio a una canción ──────────────────────
 
 variable de_audio = falso
@@ -524,6 +579,7 @@ función mandos(ps: Lista<PistaPuesta>) {
         }.al("change") { _ => soltar_mando(ps, i) }
         deslizador("Eco: {por_ciento(p.eco)}", p.eco, 0, 1, 0.05) { x => p.eco = x }.al("change") { _ => soltar_mando(ps, i) }
         deslizador("Reverberación: {por_ciento(p.reverberación)}", p.reverberación, 0, 1, 0.05) { x => p.reverberación = x }.al("change") { _ => soltar_mando(ps, i) }
+        salida_de_pista(ps, i)
         botón("Quitar la pista") {
             elegido = nulo
             sola = nulo

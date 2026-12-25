@@ -94,7 +94,8 @@ legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-pat
 .campo { display: flex; flex-direction: column; gap: .2rem; min-width: 9.5rem; font-size: .875rem; font-variant-numeric: tabular-nums; }
 input { font: inherit; font-size: .9375rem; color: var(--tinta); accent-color: var(--foco); }
 input[type="text"] { padding: .25rem .5rem; background: #10151a; border: 1px solid #3b4855; border-radius: 5px; width: 10rem; }
-fieldset button { margin-left: auto; }
+fieldset button:last-child { margin-left: auto; }
+fieldset .nada { max-width: 32rem; margin: 0; }
 .otra { margin: .5rem; }
 .ventana { flex: 1; min-width: 0; overflow-x: auto; }
 .hoja { position: relative; }

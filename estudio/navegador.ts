@@ -31,6 +31,7 @@ import { ErroresCompilacion, ErrorEnie } from "@enie/lenguaje/nucleo/errores.ts"
 import { formatear } from "@enie/lenguaje/nucleo/formateador.ts";
 import { normalizar } from "@enie/lenguaje/nucleo/lexico.ts";
 import type { PrepararPagina } from "@enie/lenguaje/paquete.ts";
+import { apuntar, enDawproject, enMidi } from "./canciones/llevar.ts";
 import { cancionDe } from "./canciones/transcripcion.ts";
 
 /** La parte de ñ/enie que hay detrás de una página: el compilador, el sonido y el campo donde se escribe. */
@@ -39,6 +40,8 @@ const ENTRADA = "tu programa", EN_ESCRITORIO = "Este módulo necesita la app de 
 const AUSENTES = { "ñ/servidor": CON_ORDEN, "ñ/usuarios": CON_ORDEN, "ñ/web": CON_ORDEN, "ñ/enie": CON_ORDEN };
 /** Dónde está el editor en la red, para los enlaces que se hacen desde una app. */
 const EN_LA_RED = "https://mendietagarciaalejandro.github.io/enie/editor/";
+/** Si una canción manda algo a otro programa: el permiso se pide antes de empezar, y no a mitad. */
+const SALE_POR_MIDI = /(?<![\p{L}\p{N}_])(con_midi|midi\s*:)/u;
 /** Segundos de lo que ya ha sonado que se recuerdan. */
 const MEMORIA = 8;
 
@@ -103,6 +106,7 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
         decir(alFallar, fallo(antes + l.mensaje, l.modulo, l.linea, undefined, pista));
       };
       const motor = new MotorMusical(audio, {
+        puerto,
         alSonar: (s) => { if (sonados.length > 2000) sonados.splice(0, 1000); sonados.push({ ...s, tramos: tramosDe(s) }); },
         alFallar: (bucle, e, sigue) => contar(e, bucle && `En «${bucle}»: `, sigue ? "Sigue sonando la versión anterior" : bucle ? "Este bucle se ha parado" : "Se ha parado la música"),
       });
@@ -250,7 +254,7 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
             if (x === "js") continue;
             try { externos[x] = await plataforma.cargarJs(x.slice(3)); } catch (e) { decir(fallar, fallo(`No se pudo cargar "${x}": ${(e as Error).message}`)); return null; }
           }
-          if (p.bibliotecas.includes("ñ/motor_midi")) await puerto.preparar().catch((e: Error) => { throw new ErrorEjecucion(`No se puede usar MIDI: ${e.message}`); });
+          if (p.bibliotecas.includes("ñ/motor_midi") || SALE_POR_MIDI.test(codigo)) await puerto.preparar().catch((e: Error) => { throw new ErrorEjecucion(`No se puede usar MIDI: ${e.message}`); });
 
           if ((await plataforma.antesDeEjecutar?.()) === false) return null;
 
@@ -321,10 +325,32 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
         quitar_bloque: (codigo: string, pista: number, bloque: number) => cambiarCancion(codigo, (ps) => { ps[pista]?.bloques.splice(bloque, 1); }),
         poner_pista: (codigo: string, nombre: string) => cambiarCancion(codigo, (ps) => { ps.push(pistaNueva(nombre)); }),
         cambiar_pista: (codigo: string, pista: number, nueva: PistaPuesta) => cambiarCancion(codigo, (ps) => {
-          const { nombre, volumen, lado, eco, reverberacion, callada } = nueva;
-          if (ps[pista]) Object.assign(ps[pista], { nombre, volumen, lado, eco, reverberacion, callada });
+          const { nombre, volumen, lado, eco, reverberacion, callada, midi, salida } = nueva;
+          if (ps[pista]) Object.assign(ps[pista], { nombre, volumen, lado, eco, reverberacion, callada, midi, salida });
         }),
         solo_pista: soloPista,
+        async llevar_cancion(codigo: string, nombre: string, formato: string) {
+          if (formato !== "mid" && formato !== "dawproject") throw new ErrorEjecucion(`No se puede llevar como «${formato}»: solo como "mid" o "dawproject"`);
+          let p: Programa;
+          try { p = compilar(plataforma.entrada(), entorno(codigo), { vigilar: true, origen: SE_ILUMINAN }); } catch (e) {
+            if (!(e instanceof ErroresCompilacion)) throw e;
+            throw new ErrorEjecucion(`Antes hay que arreglar la línea ${e.errores[0].posicion.linea}: ${e.errores[0].message}`);
+          }
+          if (p.externos.length) throw new ErrorEjecucion("Este programa usa JavaScript, y aquí no se puede");
+          await Promise.all([audio.listo, propios.listos]);
+          let c;
+          try {
+            c = await apuntar(codigo, audio, (mudo) => ejecutarModulos(crearRuntime({ escribir() {}, fallar() {} }), cargar(p), {
+              ...bibliotecas, "ñ/motor": crearMusica(mudo), "ñ/motor_midi": crearMidi(mudo, { salidas: () => [], entradas: () => [], enviar() {}, alRecibir() {} }), "ñ/pruebas": crearPruebas(() => {}),
+            }, {}));
+          } catch (e) { const l = localizar(e, p); throw new ErrorEjecucion(l.linea && l.modulo === plataforma.entrada() ? `Línea ${l.linea}: ${l.mensaje}` : l.mensaje); }
+          descargar(`${nombre}.${formato}`, new Blob([formato === "mid" ? enMidi(c, nombre) : enDawproject(c, nombre, "1.0")], { type: formato === "mid" ? "audio/midi" : "application/octet-stream" }));
+          return c.propios.map(([muestra]) => muestra);
+        },
+        async aparatos_midi() {
+          try { await puerto.preparar(); } catch (e) { throw new ErrorEjecucion(`No se puede usar MIDI: ${(e as Error).message}`); }
+          return puerto.salidas();
+        },
         mezclar_pista: (nombre: string, volumen: number, lado: number) => { if (motor.bucles.has(nombre)) motor.canal(nombre, volumen, lado); return null; },
         quitar_pista: (codigo: string, pista: number) => cambiarCancion(codigo, (ps) => { ps.splice(pista, 1); }),
         funciones_de: (codigo: string) => funcionesDe(codigo).map(({ nombre, codigo }) => ({ nombre, codigo })),

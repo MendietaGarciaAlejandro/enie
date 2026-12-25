@@ -1,3 +1,5 @@
+import { NOTA_DE_GOLPE } from "./aparatos.ts";
+
 /** La biblioteca ñ/midi. Lo que habla con los aparatos está en JavaScript (ñ/motor_midi, en midi.ts). */
 export const MIDI = String.raw`
 exportar usar "ñ/patrones"
@@ -7,19 +9,8 @@ función falta_golpe(muestra: Texto): Número { lanzar "«{muestra}» no tiene u
 // Qué nota es cada percusión en casi todos los aparatos, que suelen tocarlas en el canal 10.
 exportar función nota_de_golpe(muestra: Texto): Número {
     constante n: Número? = según muestra {
-        "bombo", "bombo_grave" => 36
-        "aro" => 37
-        "caja" => 38
-        "palmas" => 39
-        "charles" => 42
-        "tom" => 45
-        "charles_abierto" => 46
-        "platillo" => 49
-        "cencerro" => 56
-        "conga" => 63
-        "maraca" => 70
-        "claves" => 75
-        sino => nulo
+${Object.entries(NOTA_DE_GOLPE).map(([m, n]) => `        "${m}" => ${n}
+`).join("")}        sino => nulo
     }
     devolver n ?? falta_golpe(muestra)
 }

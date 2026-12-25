@@ -187,7 +187,7 @@ Hacer música con Ñ de forma más intuitiva y visual, no solo escribiendo códi
 - [ ] Que se use bien en el móvil
 - [x] Separar los instrumentos antes de convertir un audio, en la app
 - [ ] Probarlo con canciones cantadas, y usar la tarjeta gráfica para que tarde menos
-- [ ] Mandar cada pista a otro programa por MIDI, y llevar canciones a Studio Pro y Bitwig con DAWproject
+- [x] Mandar cada pista a otro programa por MIDI, y llevar canciones a Studio Pro y Bitwig con DAWproject
 - [ ] Usar en la app los plugins de música que ya tengas: instrumentos VST3 y CLAP, y después efectos
 
 ### Extensión de VS Code

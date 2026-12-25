@@ -1,5 +1,6 @@
 import type { Parte, PrepararTerminal } from "@enie/lenguaje/paquete.ts";
-import { crearMidi, type PuertoMidi } from "./biblioteca/midi.ts";
+import type { PuertoMidi } from "./biblioteca/aparatos.ts";
+import { crearMidi } from "./biblioteca/midi.ts";
 import { crearMusica, MotorMusical, MUESTRAS, NOTAS, type Efecto } from "./biblioteca/musica.ts";
 import { crearOsc } from "./biblioteca/osc.ts";
 
@@ -28,7 +29,7 @@ export const preparar: PrepararTerminal = (fallar): Parte => {
     duracion: () => 1,
     muestras: () => MUESTRAS,
     tieneInstrumento: () => true,
-  }, { alFallar: (bucle, e) => fallar(e, bucle) });
+  }, { puerto, alFallar: (bucle, e) => fallar(e, bucle) });
   return {
     bibliotecas: { "ñ/motor": crearMusica(obtenerMotor), "ñ/motor_midi": crearMidi(obtenerMotor, puerto), "ñ/motor_osc": crearOsc(obtenerMotor) },
     async ejecutar(programa, alAcabar) {

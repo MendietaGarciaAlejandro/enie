@@ -917,6 +917,7 @@ Está explicada en la [guía](GUIA.md#música). Estas son sus funciones:
 | Función | Qué hace |
 |---|---|
 | `en_vivo "nombre" { … }` | Repite el bloque para siempre; al volver a ejecutar, se cambia sin parar |
+| `con_midi(canal = 1, salida = nulo) { … }` | Lo que suene dentro se toca por MIDI en otro aparato o programa, y no aquí. Cada golpe va con su nota de batería |
 | `durante(pulsos) { … }` | Ejecuta el bloque, pero a los tantos pulsos lo corta, con las notas que aún sonaran. Los golpes acaban de sonar. Si el bloque acaba antes, sigue sin esperar |
 | `mezclar(nombre, volumen = 1, lado = 0)` | El volumen (de 0 a 2) y el lado (de -1 a 1) de todo lo que suena en un `en_vivo`. Se oye al momento, sin esperar a su vuelta. La primera vez, dilo antes del `en_vivo`: si va después, entra en la siguiente vuelta |
 | `detener(nombre)` | Termina un `en_vivo` al acabar su vuelta |
@@ -1087,7 +1088,7 @@ canción([
 | Función | Qué hace |
 |---|---|
 | `canción(pistas, pulsos = 4)` | Toca las pistas a la vez, y al final vuelve a empezar. `pulsos` son los que tiene cada compás: 3 para un vals. Los cambios entran al repetirse cada bloque |
-| `pista(nombre, bloques, volumen = 1, lado = 0, eco = 0, reverberación = 0, callada = falso)` | Una `Pista`. Suena un bloque cada vez. El volumen va de 0 a 2; el lado, de -1 (izquierda) a 1 (derecha); el eco y la reverberación, de 0 a 1 |
+| `pista(nombre, bloques, volumen = 1, lado = 0, eco = 0, reverberación = 0, callada = falso, midi = 0, salida = "")` | Una `Pista`. Suena un bloque cada vez. El volumen va de 0 a 2; el lado, de -1 (izquierda) a 1 (derecha); el eco y la reverberación, de 0 a 1. Con `midi`, un canal de 1 a 16, suena en otro programa o aparato, por la `salida` que se diga o por la primera |
 | `rejilla(filas, paso = 0.25)` | Un ritmo dibujado: `rejilla({ bombo: "x...x...", caja: "..x...xo" })`. En cada paso, `x` es un golpe, `o` uno suave, y un punto, nada |
 | `notas(lista, dura = 4, sinte = "triángulo", volumen = 0.7)` | Una melodía dibujada. De cada nota, su altura, en qué pulso empieza, cuántos dura y, si se quiere, su fuerza, donde 1 es lo normal: `notas([(Do4, 0, 1), (Mi4, 1, 2, 0.5)])`. El primer pulso es el 0, y `dura` es lo que ocupa todo |
 | `bloque(suena, compás = 1, dura = 4)` | Un `Bloque`, con la función que `suena`, el `compás` en que empieza y los que `dura` |
@@ -1194,6 +1195,8 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `dar_formato(código, al_fallar)` | El código ordenado |
 | `pistas_de(código)` | Las pistas de la canción de un programa hecha con [`ñ/estudio`](#ñestudio), como lista de `PistaPuesta`. `nulo` si está escrita de una forma que no se puede mover |
 | `poner_bloque(código, pista, función_, compás, dura = 4)`, `mover_bloque(código, pista, bloque, a_pista, compás, dura)`, `quitar_bloque(código, pista, bloque)`, `poner_pista(código, nombre)`, `cambiar_pista(código, pista, nueva)`, `quitar_pista(código, pista)` | El programa con ese cambio en su canción. Las pistas y los bloques se cuentan desde 0 |
+| `llevar_canción(código, nombre, formato)` | Descarga la canción para abrirla en otro programa, como `"mid"` o como `"dawproject"`. Devuelve los golpes que no tienen nota en una batería MIDI |
+| `aparatos_midi()` | Los programas y aparatos a los que se puede mandar una pista. La primera vez, el navegador pide permiso |
 | `solo_pista(código, pista)`, `mezclar_pista(nombre, volumen, lado)` | El programa con las demás pistas calladas; y cambiar al momento una que suena, sin tocar el programa |
 | `funciones_de(código)`, `meter_función(código, función_)`, `solo_función(código, nombre)` | Las funciones que pueden ser un bloque, como lista de `FunciónEscrita`; el programa con una más; y el programa tocando solo una |
 | `bloque_visual(código, nombre)`, `cambiar_bloque(código, nombre, nuevo)`, `bloque_nuevo(clase, pulsos = 4)` | Cómo se dibuja una función hecha con `rejilla` o con `notas`, o `nulo` si hace algo más; el programa con otro dibujo; y el código de una para empezar, `"ritmo"` o `"melodía"` |
@@ -1220,7 +1223,7 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `sonados()`, `onda(puntos = 256)` | Lo que ha sonado hace poco, como lista de `Sonado`, y la onda de los altavoces |
 | `segundo()`, `pulso_en(segundo)`, `segundo_de(pulso)` | El reloj de lo que se oye |
 
-Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`. Una `PistaPuesta`, `nombre`, `bloques`, `volumen`, `lado`, `eco`, `reverberación` y `callada`; un `BloquePuesto`, `nombre`, `compás` y `dura`; una `FunciónEscrita` y una `MúsicaGuardada`, `nombre` y `código`; una `CanciónOída`, `nombre`, `código`, `tempo`, `pulsos`, `compases`, `bloques` y `sin_melodía`. Un `BloqueVisual`, `clase`, `filas`, `paso`, `notas`, `dura`, `sinte` y `volumen`; una `FilaDeRitmo`, `muestra` y `pasos`; una `NotaPuesta`, `tono`, `pulso`, `dura` y `fuerza`. Una `Lección`, `título`, `explicación`, `código`, `reto` y `solución`.
+Un `Fallo` tiene `mensaje`, `línea`, `columna` y `pista`. Un `Sonado`, `cuando`, `duración`, `volumen`, `tono`, `muestra` y `bucle`. Un `SonidoPropio`, `nombre`, `es_banco` e `instrumentos`. Una `PistaPuesta`, `nombre`, `bloques`, `volumen`, `lado`, `eco`, `reverberación`, `callada`, `midi` y `salida`; un `BloquePuesto`, `nombre`, `compás` y `dura`; una `FunciónEscrita` y una `MúsicaGuardada`, `nombre` y `código`; una `CanciónOída`, `nombre`, `código`, `tempo`, `pulsos`, `compases`, `bloques` y `sin_melodía`. Un `BloqueVisual`, `clase`, `filas`, `paso`, `notas`, `dura`, `sinte` y `volumen`; una `FilaDeRitmo`, `muestra` y `pasos`; una `NotaPuesta`, `tono`, `pulso`, `dura` y `fuerza`. Una `Lección`, `título`, `explicación`, `código`, `reto` y `solución`.
 
 ### ñ/red
 

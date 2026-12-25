@@ -392,6 +392,8 @@ paso("Ñ Studio se abre en su ventana y guarda en su carpeta", async () => {
     assert.equal(await micro(app.pagina), "NotAllowedError");
     assert.equal(await micro(p), "bien");
   }
+  // Para mandar una pista a otro programa.
+  assert.equal(await p.ev(`navigator.requestMIDIAccess().then(() => "bien", (e) => e.name)`), "bien");
   await p.ev(`EnieEstudio.guardar("bloques", "../fuera", "x")`);
   await hasta(() => p.ev(`document.querySelector(".dice").textContent.includes("no vale como nombre")`), "que lo impida");
   assert.ok(!existsSync(en("fuera.enie")));

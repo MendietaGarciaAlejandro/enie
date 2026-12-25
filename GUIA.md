@@ -85,6 +85,12 @@ Es una aproximación. Lo que mejor saca es el tempo, los acordes y la batería. 
 
 **En la app se pueden separar antes los instrumentos**, y entonces el bajo y los acordes salen mucho mejor. Se hace con [Demucs](https://github.com/facebookresearch/demucs), un modelo de Meta que se descarga una sola vez desde el mismo panel (166 MB). La canción se separa en tu equipo, y tarda más o menos lo que dura. Ñ no incluye ese modelo porque su licencia no está clara: el autor lo publica como MIT, pero antes había dicho que era [solo para fines científicos](https://github.com/facebookresearch/demucs/issues/327). Si lo vas a usar para algo comercial, infórmate antes.
 
+### Seguir una canción en otro programa
+
+En el menú de la canción, **DAWproject** descarga un archivo que abren Studio Pro, Bitwig y Cubase, con cada pista, sus bloques, su volumen, su lado y el tempo. **MIDI** descarga uno que abre casi cualquier programa de música, sin los bloques. En los dos van las notas, también las de los bloques escritos a mano, pero no el sonido ni los efectos: los instrumentos los eliges allí. Los golpes usan las notas de siempre en una batería, como el 36 para el bombo.
+
+También se puede mandar una pista mientras suena. Con «Mandar a otro programa…», en los mandos de la pista, se elige dónde se oye y por qué canal, y deja de sonar en Ñ. En el código es `pista("Bajo", [ … ], midi: 2, salida: "loopMIDI")`. Si el otro programa está en el mismo equipo hace falta un cable virtual, como loopMIDI en Windows o el IAC de Mac.
+
 Una canción de Ñ Studio no puede usar archivos, bases de datos, JavaScript ni nada del equipo, tampoco en la app. Así se puede abrir la de otra persona sin miedo.
 
 ## VS Code
@@ -537,7 +543,7 @@ teclado { tono, fuerza =>                                // suena mientras tiene
 }
 ```
 
-`salidas_midi()` y `entradas_midi()` dicen lo que hay conectado. Se elige una con parte de su nombre: `midi(Do4, salida: "yamaha")`. Para mandar notas a otro programa del mismo equipo hace falta un cable virtual, como loopMIDI en Windows o el IAC de Mac.
+`salidas_midi()` y `entradas_midi()` dicen lo que hay conectado. Se elige una con parte de su nombre: `midi(Do4, salida: "yamaha")`. Para que todo lo de un bloque suene en otro sitio, notas y golpes, `con_midi(canal: 2) { … }`, que no necesita `usar "ñ/midi"`. Para mandar notas a otro programa del mismo equipo hace falta un cable virtual, como loopMIDI en Windows o el IAC de Mac.
 
 ### Ir a la vez que otros programas
 

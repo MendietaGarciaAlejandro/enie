@@ -10,7 +10,7 @@ node enie.ts web estudio/paginas/estudio/estudio.enie
 | Dónde | Qué hay |
 |---|---|
 | `paginas/` | Las pantallas: `editor` es Ñ en vivo; `estudio`, Ñ Studio, y `portada`, la de la web |
-| `canciones/` | Leer una canción de su código, cambiarla sin tocar lo demás, y sacarla de una grabación |
+| `canciones/` | Leer una canción de su código, cambiarla sin tocar lo demás, sacarla de una grabación y llevarla a otros programas |
 | `editor/` | El campo donde se escribe, las sugerencias, las lecciones y los ejemplos |
 | `biblioteca/` | Lo que ofrecen `ñ/estudio`, con la que se montan las canciones, y `ñ/enie`, con la que están hechas las pantallas |
 | `navegador.ts` | Lo que hay detrás de `ñ/enie`: el compilador, el sonido y los archivos |

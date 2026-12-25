@@ -1,5 +1,11 @@
 # Cambios
 
+## Sin publicar
+
+**De Ñ Studio a otros programas**
+- Una canción se puede descargar como DAWproject, para seguirla en Studio Pro, Bitwig o Cubase, o como MIDI, que abren casi todos. Van las notas, los bloques, la mezcla y el tempo; los instrumentos los pones allí.
+- Una pista puede sonar en otro programa o aparato por MIDI. En código, `pista(…, midi: 2)`, y fuera de Ñ Studio, `con_midi(canal: 2) { … }`.
+
 ## 0.7.0
 
 Arregla un fallo de seguridad de Ñ Studio, y aprende a convertir una grabación en una canción.

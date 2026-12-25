@@ -7,7 +7,7 @@ import { arrancarReloj } from "./sonido/reloj.ts";
 
 /** Lo que necesita una página para sonar. Solo se incluye en las que usan música. */
 export const preparar: PrepararPagina = async (fallar, usadas) => {
-  const audio = new Audio(new AudioContext({ latencyHint: "interactive" })), motor = new MotorMusical(audio, { alFallar: (_, e) => fallar(e) }), puerto = new PuertoWeb(audio.ctx);
+  const audio = new Audio(new AudioContext({ latencyHint: "interactive" })), puerto = new PuertoWeb(audio.ctx), motor = new MotorMusical(audio, { puerto, alFallar: (_, e) => fallar(e) });
   // Los navegadores no dejan sonar a una página hasta que alguien la toca. Mientras, el reloj de la música está parado.
   const despertar = () => { if (audio.ctx.state === "suspended") void audio.ctx.resume(); };
   for (const s of ["pointerdown", "keydown"]) addEventListener(s, despertar, true);

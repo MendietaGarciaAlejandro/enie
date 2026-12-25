@@ -1,4 +1,4 @@
-import type { PuertoMidi } from "../biblioteca/midi.ts";
+import type { PuertoMidi } from "../biblioteca/aparatos.ts";
 import { ErrorEjecucion } from "@enie/lenguaje/ejecucion/errores.ts";
 
 /** MIDI de verdad, con Web MIDI. El permiso se pide la primera vez que un programa lo necesita. */

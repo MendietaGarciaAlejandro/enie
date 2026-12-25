@@ -875,6 +875,39 @@ test("Ñ Studio: dibujar un ritmo y una melodía escribe su código", { timeout:
   await s.parar();
 });
 
+test("Ñ Studio: una canción se descarga para otro programa, y una pista puede sonar en él", { timeout: 120_000 }, async () => {
+  const s = await servir(join(raiz, "estudio/paginas/estudio/estudio.enie"));
+  const AQUI = `const c = () => document.getElementById("codigo"), dice = () => document.querySelector(".dice").textContent;`;
+  await ir(s.url);
+  const [nombres, midi, zip, sigue] = await ev(`localStorage.clear(); ${AQUI} await hasta(() => $$(".bloque").length === 5, "que se vea la canción");
+    const nombres = [], archivos = []; window.archivos = archivos;
+    const crear = URL.createObjectURL; URL.createObjectURL = (b) => { if (!/javascript/.test(b.type)) archivos.push(b); return crear.call(URL, b); };
+    HTMLAnchorElement.prototype.click = function () { nombres.push(this.download); };
+    for (const t of ["MIDI", "DAWproject"]) { document.querySelector(".cuál").click(); await ya(); boton(t).click(); await hasta(() => dice() === "Descargado" && archivos.length === nombres.length && nombres.length === (t === "MIDI" ? 1 : 2), "que descargue " + t); }
+    const texto = async (b) => String.fromCharCode(...new Uint8Array(await b.arrayBuffer()));
+    return [nombres, await texto(archivos[0]), await texto(archivos[1]), $$(".bloque").length];`) as [string[], string, string, number];
+  assert.deepEqual(nombres, ["Mi primera canción.mid", "Mi primera canción.dawproject"]);
+  assert.ok(midi.startsWith("MThd") && midi.split("MTrk").length === 6);
+  assert.ok(zip.startsWith("PK"));
+  assert.equal(zip.match(/<Clip /g)?.length, 5);
+  assert.equal(zip.match(/<Tempo [^>]*value="112"/g)?.length, 1);
+  assert.equal(sigue, 5);
+  if (process.env.GUARDAR_CANCION) for (const [i, x] of [midi, zip].entries()) writeFileSync(join(process.env.GUARDAR_CANCION, nombres[i]), Buffer.from(x, "latin1"));
+
+  // Con un aparato conectado, la pista se elige en una lista, y desde entonces solo suena allí.
+  assert.deepEqual(await ev(`${AQUI} const mandado = [], salida = (name) => ({ name, send: (d) => { if (d[0] >> 4 === 9) mandado.push([name, d[0], d[1]].join(" ")); } });
+    Object.defineProperty(navigator, "requestMIDIAccess", { value: async () => ({ inputs: new Map(), outputs: new Map([["1", salida("Uno")], ["2", salida("Dos")]]) }) });
+    $$(".rótulo .nombre").find((b) => b.textContent === "Fondo").click(); await ya();
+    boton("Mandar a otro programa…").click(); await hasta(() => $$("label").some((l) => l.innerText.startsWith("Suena en")), "la lista");
+    const r = [[...campo("Suena en").options].map((o) => o.textContent)];
+    elegir("Suena en", "Dos"); await ya(); elegir("Canal", "5"); await ya();
+    r.push(c().value.includes('], midi: 5, salida: "Dos")'));
+    boton("Tocar").click(); await hasta(() => mandado.length >= 3, "que lo mande"); r.push(mandado.slice(0, 3)); boton("Parar").click();
+    elegir("Suena en", "Ñ"); await ya(); r.push(c().value.includes("midi:"), $$(".fallo").length);
+    return r;`), [["Ñ", "Uno", "Dos"], true, ["Dos 148 57", "Dos 148 60", "Dos 148 64"], false, 0]);
+  await s.parar();
+});
+
 test("Ñ Studio: un audio o el micrófono se convierten en una canción con bloques", { timeout: 120_000 }, async () => {
   const s = await servir(join(raiz, "estudio/paginas/estudio/estudio.enie")), audio = enWav(cancionDePrueba()).toString("base64");
   const AQUI = `const codigo = () => document.getElementById("codigo").value, dice = () => document.querySelector(".dice").textContent, cual = () => document.querySelector(".cuál").textContent, bytes = () => Uint8Array.from(atob(window.audio), (c) => c.charCodeAt(0));

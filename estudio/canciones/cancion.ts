@@ -7,9 +7,9 @@ import { analizarLexico, normalizar, sinTildes, type Token } from "@enie/lenguaj
 
 export interface BloquePuesto { nombre: string; compas: number; dura: number }
 /** Los ajustes de una pista que se escriben solo si no son los de siempre. */
-export interface Ajustes { volumen: number; lado: number; eco: number; reverberacion: number; callada: boolean }
+export interface Ajustes { volumen: number; lado: number; eco: number; reverberacion: number; callada: boolean; /** El canal por el que sale hacia otro programa, o 0. */ midi: number; /** El nombre de la salida; vacío, la primera. */ salida: string }
 export interface PistaPuesta extends Ajustes { nombre: string; bloques: BloquePuesto[] }
-const NORMALES: Ajustes = { volumen: 1, lado: 0, eco: 0, reverberacion: 0, callada: false };
+const NORMALES: Ajustes = { volumen: 1, lado: 0, eco: 0, reverberacion: 0, callada: false, midi: 0, salida: "" };
 const CLAVES = Object.keys(NORMALES) as (keyof Ajustes)[], SE_ESCRIBE: Partial<Record<keyof Ajustes, string>> = { reverberacion: "reverberación" };
 export const pistaNueva = (nombre: string): PistaPuesta => ({ nombre, bloques: [], ...NORMALES });
 /** Un trozo del código con su sitio. */
@@ -76,7 +76,11 @@ function leer(codigo: string): Leida | "a mano" | undefined {
         const cual = ts[i++].valor as keyof Ajustes;
         if (!CLAVES.includes(cual)) throw new AMano();
         pedir(":");
-        if (cual === "callada") { p.callada = es(ts[i], "verdadero"); if (!p.callada) pedir("falso"); else i++; } else {
+        if (cual === "salida") {
+          const s = ts[i++];
+          if (s?.tipo !== "texto" || s.partes!.some((x) => typeof x !== "string")) throw new AMano();
+          p.salida = s.partes!.join("");
+        } else if (cual === "callada") { p.callada = es(ts[i], "verdadero"); if (!p.callada) pedir("falso"); else i++; } else {
           const menos = si("-"), n = ts[i++];
           if (n?.tipo !== "numero") throw new AMano();
           p[cual] = (menos ? -1 : 1) * Number(n.valor);
@@ -100,7 +104,8 @@ function leer(codigo: string): Leida | "a mano" | undefined {
 }
 
 const texto = (s: string) => `"${s.replace(/[\\"{}]/g, "\\$&").replaceAll("\n", "\\n")}"`;
-const ajustes = (p: Ajustes) => CLAVES.filter((k) => p[k] !== NORMALES[k]).map((k) => `, ${SE_ESCRIBE[k] ?? k}: ${typeof p[k] === "boolean" ? (p[k] ? "verdadero" : "falso") : +p[k].toFixed(2)}`).join("");
+const comoSeEscribe = (x: number | boolean | string) => (typeof x === "boolean" ? (x ? "verdadero" : "falso") : typeof x === "string" ? texto(x) : String(+x.toFixed(2)));
+const ajustes = (p: Ajustes) => CLAVES.filter((k) => p[k] !== NORMALES[k]).map((k) => `, ${SE_ESCRIBE[k] ?? k}: ${comoSeEscribe(p[k])}`).join("");
 const conPulsos = (n: number) => (n === PULSOS ? "" : `, pulsos: ${n}`);
 function escribir(pistas: PistaPuesta[], pulsos = PULSOS): string {
   const deUna = (p: PistaPuesta) => (p.bloques.length

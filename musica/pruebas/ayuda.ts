@@ -2,6 +2,7 @@ import type { Biblioteca } from "@enie/lenguaje/ejecucion/ejecutor.ts";
 import { cargar, ejecutarModulos, localizar } from "@enie/lenguaje/ejecucion/ejecutor.ts";
 import { crearRuntime } from "@enie/lenguaje/ejecucion/runtime.ts";
 import { crearAyuda, type Ayuda } from "@enie/lenguaje/pruebas/ayuda.ts";
+import type { PuertoMidi } from "../biblioteca/aparatos.ts";
 import { crearMidi } from "../biblioteca/midi.ts";
 import { crearMusica, MotorMusical, MUESTRAS, type Ajuste, type Efecto, type Sonado, type Timbre } from "../biblioteca/musica.ts";
 import { crearOsc } from "../biblioteca/osc.ts";
@@ -26,19 +27,19 @@ export function escenario({ base, preparar } = suya) {
   const cambiable = (quien: unknown) => ({ soltar: () => { cambios.push(`${+(t - 0.1).toFixed(3)} suelta ${quien}`); }, cambiar: (c: number, a: Ajuste, s: number) => anotarCambio(quien, c, a, s) });
   const con = (es: Efecto[]) => es.map((x) => ` +${x.nombre}`).join("");
   const duraciones: Record<string, number> = { ...Object.fromEntries(MUESTRAS.map((m) => [m, 0.5])), loop: 4 };
+  const enviados: string[] = [];
+  let recibir: (datos: number[], entrada: string, cuando?: number) => void = () => {};
+  const puerto: PuertoMidi = {
+    salidas: () => ["Sinte"], entradas: () => ["Teclado"], alRecibir: (f) => { recibir = f; },
+    enviar: (c, d, salida) => enviados.push(`${+(c - 0.1).toFixed(3)} ${d.join(" ")}${salida ? ` ${salida}` : ""}`),
+  };
   const motor = new MotorMusical({
     ahora: () => t, nota: (c, tono, _d, timbre) => { timbres.push(timbre); efectos.push(timbre.efectos); anotar(c, tono + con(timbre.efectos)); return cambiable(tono); },
     golpe: (c, m, g) => { anotar(c, m + (g.velocidad === 1 ? "" : ` x${+g.velocidad.toFixed(3)}`) + (g.estirar === 1 ? "" : ` estirada ${+g.estirar.toFixed(3)}`) + (g.desde > 0 || g.hasta < 1 ? ` ${+g.desde.toFixed(3)}-${+g.hasta.toFixed(3)}` : "") + con(g.efectos)); return cambiable(m); },
     cambiarEfecto: (_, { cuando, efecto: { nombre, propio, ...e }, segundos }) => anotarCambio(nombre, cuando, e, segundos),
     duracion: (m) => duraciones[m], muestras: () => Object.keys(duraciones),
-  }, { anticipo: 0.1, alSonar: (s) => sonados.push(s), alFallar: (b, e, sigue) => fallos.push(`${b}: ${localizar(e, { modulos: [] } as never).mensaje}${sigue ? " (sigue)" : ""}`) });
-  const enviados: string[] = [];
-  let recibir: (datos: number[], entrada: string, cuando?: number) => void = () => {};
-  const midi = crearMidi(() => motor, {
-    salidas: () => ["Sinte"], entradas: () => ["Teclado"], alRecibir: (f) => { recibir = f; },
-    enviar: (c, d, salida) => enviados.push(`${+(c - 0.1).toFixed(3)} ${d.join(" ")}${salida ? ` ${salida}` : ""}`),
-  });
-  const libs = { ...base, "ñ/motor": crearMusica(() => motor), "ñ/motor_midi": midi, "ñ/motor_osc": crearOsc(() => motor) };
+  }, { anticipo: 0.1, puerto, alSonar: (s) => sonados.push(s), alFallar: (b, e, sigue) => fallos.push(`${b}: ${localizar(e, { modulos: [] } as never).mensaje}${sigue ? " (sigue)" : ""}`) });
+  const libs = { ...base, "ñ/motor": crearMusica(() => motor), "ñ/motor_midi": crearMidi(() => motor, puerto), "ñ/motor_osc": crearOsc(() => motor) };
   return {
     motor, sonidos, fallos, timbres, cambios, efectos, sonados, enviados,
     /** Un mensaje MIDI que llega de fuera. */

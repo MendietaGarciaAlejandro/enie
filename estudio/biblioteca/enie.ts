@@ -44,6 +44,10 @@ estructura PistaPuesta {
   eco: Número
   reverberación: Número
   callada: Lógico
+  /* El canal MIDI por el que sale hacia otro programa, de 1 a 16, o 0 si suena aquí */
+  midi: Número
+  /* Por qué salida; vacío, la primera que haya */
+  salida: Texto
 }
 /* Una fila de un ritmo dibujado. En «pasos», un signo por paso: x es un golpe, o uno suave, y un punto, nada. */
 estructura FilaDeRitmo {
@@ -156,6 +160,10 @@ función cambiar_pista(código: Texto, pista: Número, nueva: PistaPuesta): Text
 función solo_pista(código: Texto, pista: Número): Texto
 /* Cambia al momento el volumen y el lado de una pista que suena, sin tocar el programa. */
 función mezclar_pista(nombre: Texto, volumen: Número, lado: Número)
+/* Descarga la canción de un programa para abrirla en otro: "mid" es un archivo MIDI, que abren casi todos, y "dawproject", para Studio Pro, Bitwig o Cubase, lleva también los bloques y la mezcla. Van las notas, no el sonido. Devuelve los golpes que no tienen su nota en una batería MIDI. */
+suspende función llevar_canción(código: Texto, nombre: Texto, formato: Texto): Lista<Texto>
+/* Los programas y aparatos a los que se puede mandar una pista por MIDI. La primera vez, el navegador pide permiso. */
+suspende función aparatos_midi(): Lista<Texto>
 /* El programa sin esa pista ni sus bloques */
 función quitar_pista(código: Texto, pista: Número): Texto
 /* Las funciones de un programa que pueden ser un bloque: las que no reciben nada. */
