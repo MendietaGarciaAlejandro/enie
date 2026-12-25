@@ -36,6 +36,8 @@ writeFileSync(`${salida}index.html`, `<!doctype html>
 </html>
 `);
 
+writeFileSync(`${salida}sonidos.html`, '<!doctype html><meta charset="utf-8"><title>Sonidos</title><script src="sonidos.js"></script>\n');
+
 /** Las dos pantallas, la del editor y la de Ñ Studio, están escritas en Ñ. */
 function compilada(programa: string): Programa {
   const entrada = resolve(raiz, programa), leer = (id: string) => (existsSync(id) ? readFileSync(id, "utf8") : undefined);
@@ -57,6 +59,8 @@ await Promise.all([
   build({ ...comun, entryPoints: [`${raiz}escritorio/puente.ts`], outfile: `${salida}puente.cjs`, format: "cjs" }),
   // La misma página que en la web, sin nada que venga de fuera.
   crearSitio(compilada("estudio/estudio.enie"), `${salida}estudio`, false, true),
+  // Una página que solo sabe leer los sonidos añadidos en el editor, para Ñ Studio.
+  build({ ...comun, platform: "browser", outfile: `${salida}sonidos.js`, format: "iife", stdin: { contents: 'import { guardados } from "./sonidos.ts"; globalThis.guardados = guardados;', resolveDir: `${raiz}web`, loader: "ts" } }),
   build({ ...comun, entryPoints: [`${raiz}escritorio/separar.ts`], outfile: `${salida}separar.mjs`, format: "esm" }),
   build({ ...comun, entryPoints: [`${raiz}escritorio/red.ts`], outfile: `${salida}red.cjs`, format: "cjs" }),
   build({

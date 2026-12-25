@@ -8,6 +8,7 @@ import { createServer as servidorWeb } from "node:http";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { after, test } from "node:test";
 import { fabricarBanco } from "./banco.ts";
 import { cancionDePrueba, enWav } from "./cancion-de-prueba.ts";
@@ -364,18 +365,24 @@ if (process.platform === "win32") paso("los botones de la ventana funcionan", as
   await app.principal.ev(`${VENTANAS}[0].restore()`);
 });
 
+const boton = (t: string) => `[...document.querySelectorAll("button")].find((b) => b.textContent === ${JSON.stringify(t)})`;
+const cuantas = () => app.principal.ev(`${VENTANAS}.length`);
+async function abrirEstudio() {
+  await app.menu("Ñ Studio (en pruebas)");
+  const p = await conectar(app.puerto, "page", undefined, "estudio/index.html");
+  await p.enviar("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await hasta(() => p.ev(`document.querySelectorAll(".bloque").length > 0`), "que se vea la canción");
+  return p;
+}
+async function cerrarEstudio(p: Awaited<ReturnType<typeof abrirEstudio>>) {
+  await app.principal.ev(`${VENTANAS}.find((v) => v.webContents.getURL().includes("estudio/")).close()`);
+  await hasta(async () => (await cuantas()) === 1, "que se cierre");
+  p.cerrar();
+}
+
 paso("Ñ Studio se abre en su ventana y guarda en su carpeta", async () => {
   const en = (...r: string[]) => join(carpetaDeEstudio, ...r), leer = (...r: string[]) => (existsSync(en(...r)) ? readFileSync(en(...r), "utf8") : "");
-  const abrirlo = async () => {
-    await app.menu("Ñ Studio (en pruebas)");
-    const p = await conectar(app.puerto, "page", undefined, "estudio/index.html");
-    await p.enviar("Emulation.setFocusEmulationEnabled", { enabled: true });
-    await hasta(() => p.ev(`document.querySelectorAll(".bloque").length > 0`), "que se vea la canción");
-    return p;
-  };
-  const boton = (t: string) => `[...document.querySelectorAll("button")].find((b) => b.textContent === ${JSON.stringify(t)})`;
-  const cuantas = () => app.principal.ev(`${VENTANAS}.length`);
-  let p = await abrirlo();
+  let p = await abrirEstudio();
   await hasta(() => leer("canciones", "Mi primera canción.enie").includes("canción(["), "que guarde la primera");
   // Como en la web, lo que se abre aquí no puede llegar al equipo: solo a su carpeta.
   assert.deepEqual(await p.ev("[typeof require, typeof process, typeof module]"), ["undefined", "undefined", "undefined"]);
@@ -429,13 +436,56 @@ paso("Ñ Studio se abre en su ventana y guarda en su carpeta", async () => {
   await p.ev(`${boton("Tema 1 2")}.click()`);
 
   // Al abrirla otra vez sigue en la misma canción. Pedirla dos veces no abre dos.
-  const cerrarla = async () => { await app.principal.ev(`${VENTANAS}.find((v) => v.webContents.getURL().includes("estudio/")).close()`); await hasta(async () => (await cuantas()) === 1, "que se cierre"); p.cerrar(); };
-  await cerrarla();
-  p = await abrirlo();
+  await cerrarEstudio(p);
+  p = await abrirEstudio();
   assert.ok((await p.ev(`document.querySelector(".cuál").textContent`)).startsWith("Tema 1 2"));
   await app.menu("Ñ Studio (en pruebas)");
   assert.equal(await cuantas(), 2);
-  await cerrarla();
+  await cerrarEstudio(p);
+});
+
+paso("una canción de otra persona no puede leer el equipo ni borrar las demás", async () => {
+  const llega: string[] = [], casa = servidorWeb((p, r) => {
+    p.on("data", (d) => llega.push(String(d))).on("end", () => r.writeHead(200, p.url === "/sin-permiso" ? {} : { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }).end("hola"));
+  }).listen(0, "127.0.0.1");
+  await new Promise((r) => casa.once("listening", r));
+  const fuera = `http://127.0.0.1:${(casa.address() as AddressInfo).port}`, privado = pathToFileURL(archivo("privado.txt", "SECRETO")).href, canciones = join(carpetaDeEstudio, "canciones");
+  const ponerla = (nombre: string, usa: string, hace: string) => writeFileSync(join(canciones, `${nombre}.enie`), `usar "ñ/estudio"\n${usa}\n\nfunción bajo() {\n    nota(Do3)\n    esperar(4)\n}\ncanción([pista("Bajo", [bloque(bajo, compás: 1, dura: 1)])])\n${hace}\n`);
+  ponerla("Lee un archivo", 'usar "ñ/red"', `pedir("${fuera}", "POST", pedir("${privado}"))`);
+  ponerla("Con JavaScript", 'usar "js" como js', 'js.EnieEstudio.borrar("canciones", "Con mi golpe")');
+  // Los sonidos añadidos en el editor también valen aquí, aunque cada ventana guarde lo suyo.
+  ponerla("Con mi golpe", "", 'tocar("mi_golpe")\ntocar("no_está")');
+  await app.pagina.ev(`new Promise((bien, mal) => {
+    const r = indexedDB.open("enie", 1);
+    r.onerror = mal;
+    r.onsuccess = () => {
+      const t = r.result.transaction("sonidos", "readwrite");
+      t.objectStore("sonidos").put(Uint8Array.from(atob("${enWav(new Float32Array(4410).fill(0.1)).toString("base64")}"), (c) => c.charCodeAt(0)).buffer, "mi_golpe");
+      t.oncomplete = () => { r.result.close(); bien(1); };
+    };
+  })`);
+
+  const p = await abrirEstudio(), tocar = async (nombre: string): Promise<string> => {
+    await p.ev(`{ document.querySelector(".cuál").click(); 1 }`);
+    await hasta(() => p.ev(`!!${boton(nombre)}`), `que salga «${nombre}»`);
+    await p.ev(`${boton(nombre)}.click()`);
+    await hasta(() => p.ev(`document.querySelector(".cuál").textContent.startsWith(${JSON.stringify(nombre)})`), "que la abra");
+    await p.ev(`(${boton("Tocar")} ?? ${boton("Volver a tocar")}).click()`);
+    return hasta(() => p.ev(`[...document.querySelectorAll(".dice .fallo")].map((f) => f.textContent).join(" ")`), `que «${nombre}» diga lo que le pasa`);
+  };
+  try {
+    assert.match(await tocar("Lee un archivo"), /No se puede conectar con file:/);
+    assert.match(await tocar("Con JavaScript"), /Línea 2: Este programa usa JavaScript, y aquí no se puede/);
+    assert.match(await tocar("Con mi golpe"), /No existe el sonido «no_esta»\. Hay: mi_golpe,/);
+    assert.ok(existsSync(join(canciones, "Con mi golpe.enie")));
+    // Ni la propia página, por si alguna vez se colara algo en ella.
+    assert.deepEqual(await p.ev(`Promise.all([
+      fetch("${privado}"), fetch("${fuera}/sin-permiso"), new Promise((b, m) => { const x = new XMLHttpRequest(); x.onload = b; x.onerror = m; x.open("GET", "${privado}"); x.send(); }),
+    ].map((x) => x.then(() => "sí", () => "no")))`), ["no", "no", "no"]);
+    assert.deepEqual(llega, []);
+  } finally { casa.close(); }
+  await app.pagina.ev(`new Promise((bien) => { const r = indexedDB.open("enie", 1); r.onsuccess = () => { const t = r.result.transaction("sonidos", "readwrite"); t.objectStore("sonidos").delete("mi_golpe"); t.oncomplete = () => { r.result.close(); bien(1); }; }; })`);
+  await cerrarEstudio(p);
 });
 
 paso("da formato al código y se puede deshacer", async () => {

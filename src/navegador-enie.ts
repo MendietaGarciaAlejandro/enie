@@ -27,6 +27,7 @@ import { completar, explicar } from "./nucleo/asistente.ts";
 import { compilar, type Entorno, type Programa } from "./nucleo/compilador.ts";
 import { ErroresCompilacion, ErrorEnie } from "./nucleo/errores.ts";
 import { formatear } from "./nucleo/formateador.ts";
+import { normalizar } from "./nucleo/lexico.ts";
 import { cancionDe } from "./nucleo/transcripcion.ts";
 
 /** La parte de ñ/enie que hay detrás de una página: el compilador, el sonido y el campo donde se escribe. */
@@ -57,6 +58,8 @@ export interface PlataformaEnie {
 /** La carpeta de Ñ Studio, que en la app pone escritorio/puente.ts. En un navegador no hay. */
 export interface CarpetaDeMusica {
   carpeta: string;
+  /** Los que se han añadido en el editor. */
+  sonidos(): Promise<[string, ArrayBuffer][]>;
   leer(estante: string): Promise<{ nombre: string; codigo: string }[]>;
   guardar(estante: string, nombre: string, codigo: string): void;
   renombrar(estante: string, nombre: string, nuevo: string): void;
@@ -84,7 +87,7 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
   return {
     firmas: FIRMAS_ENIE,
     crear: () => {
-      const audio = new Audio(new AudioContext({ latencyHint: "interactive" })), puerto = new PuertoWeb(audio.ctx), propios = new SonidosPropios(audio), grabadora = new Grabadora(audio.ctx, audio.analizador);
+      const audio = new Audio(new AudioContext({ latencyHint: "interactive" })), puerto = new PuertoWeb(audio.ctx), propios = new SonidosPropios(audio, carpetaDeMusica()?.sonidos), grabadora = new Grabadora(audio.ctx, audio.analizador);
       void propios.listos.then(() => Hilo.alAvanzar?.());
       const segundosGrabados = () => (grabadora.grabando ? Math.floor(grabadora.segundos) : null), propio = (s: { nombre: string; es_banco: boolean; instrumentos: string[] }): Propio => (s.es_banco ? s : { nombre: s.nombre });
       let sonados: ConTramos[] = [], programa: Programa | undefined, suelto: Hilo | undefined, pruebas: Prueba[] = [], alFallar: unknown, ejecutado = "", ultimo: HTMLTextAreaElement | undefined;
@@ -223,7 +226,7 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
       };
 
       return {
-        async ejecutar(codigo: string, alMostrar: unknown, fallar: unknown) {
+        async ejecutar(codigo: string, alMostrar: unknown, fallar: unknown, conJs = true) {
           alFallar = fallar;
           const entrada = ejecutado = plataforma.entrada();
           let p: Programa;
@@ -232,6 +235,11 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
           } catch (e) {
             if (!(e instanceof ErroresCompilacion)) throw e;
             for (const x of e.errores) decir(fallar, fallo(x.message, x.modulo, x.posicion.linea, x.posicion.columna, x.pista));
+            return null;
+          }
+          if (!conJs && p.externos.length) {
+            const antes = /^[ \t]*usar\b[^\n]*"js[":]/m.exec(normalizar(codigo))?.index;
+            decir(fallar, fallo("Este programa usa JavaScript, y aquí no se puede", entrada, antes === undefined ? undefined : normalizar(codigo).slice(0, antes).split("\n").length, undefined, "Con JavaScript, un programa de otra persona podría hacer cualquier cosa en esta página. En Ñ en vivo sí se puede usar"));
             return null;
           }
           const externos: Record<string, unknown> = { js: globalThis };

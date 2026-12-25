@@ -181,8 +181,8 @@ suspende función grabar(): Texto?
 función terminar_grabación()
 /* Los segundos que lleva la grabación; nulo si no se está grabando. */
 función grabando(): Número?
-/* Ejecuta un programa. Si ya sonaba otro, lo cambia sin parar la música. */
-suspende función ejecutar(código: Texto, al_mostrar: (Texto) => Nada, al_fallar: (Fallo) => Nada)
+/* Ejecuta un programa. Si ya sonaba otro, lo cambia sin parar la música. Sin con_javascript, el que lo usa no llega a empezar: así se puede tocar el de otra persona. */
+suspende función ejecutar(código: Texto, al_mostrar: (Texto) => Nada, al_fallar: (Fallo) => Nada, con_javascript: Lógico = verdadero)
 /* Para el programa y calla todo lo que suene */
 función detener_programa()
 /* El código ordenado. Si tiene un error, lo cuenta y lo devuelve como estaba. */

@@ -88,8 +88,10 @@ variable sola: Número? = nulo
 función tocar_canción() {
     fallos = []
     constante s = sola
-    ejecutar(si s == nulo entonces código sino solo_pista(código, s), decir, apuntar)
+    tocar_programa(si s == nulo entonces código sino solo_pista(código, s))
 }
+// La canción puede ser de otra persona: sin JavaScript, solo puede hacer música.
+función tocar_programa(programa: Texto) { ejecutar(programa, decir, apuntar, con_javascript: falso) }
 función apuntar(f: Fallo) { fallos.agregar(f) }
 función decir(x: Texto) { dice = x }
 // Los cambios se oyen sin volver a darle a Tocar.
@@ -468,7 +470,7 @@ función nuevo_bloque(clase: Texto) {
 función escuchar(nombre: Texto, texto: Texto) {
     fallos = []
     constante con = meter_función(código, texto)
-    ejecutar(solo_función(con.código, con.nombre), decir, apuntar)
+    tocar_programa(solo_función(con.código, con.nombre))
 }
 // ── Los mandos de una pista ────────────────────────
 

@@ -794,6 +794,10 @@ test("Ñ Studio: mover un bloque cambia el código, y cambiar el código mueve e
     assert.deepEqual(await ev(`${AQUI} boton("Guardar").click(); await hasta(() => dice().includes("guardado"), "que lo guarde"); c().value = 'usar "ñ/estudio"\\n'; c().dispatchEvent(new Event("input", { bubbles: true })); await ya();
       const r = [$$(".bloque").length]; [...$$("aside ul")[1].querySelectorAll("button")].find((b) => b.textContent === "Poner").click(); await hasta(() => $$(".bloque").length === 1, "que lo ponga"); r.push(bloques()[0], canta("función ritmo()"), canta("// Un ritmo sencillo"), c().value.split("función ritmo").length);
       [...$$("aside ul")[1].querySelectorAll("button")].find((b) => b.textContent === "Poner").click(); await hasta(() => $$(".bloque").length === 2, "el segundo"); r.push(bloques()[1], c().value.split("función ritmo").length); localStorage.clear(); return r;`), [0, "ritmo, del compás 1 al 4", true, true, 2, "ritmo, del compás 5 al 8", 2]);
+
+    // La canción puede ser de otra persona, así que no se le deja usar JavaScript.
+    assert.deepEqual(await ev(`${AQUI} const era = document.title; c().value = 'usar "ñ/estudio"\\nusar "js" como js\\njs.document.title = "ha entrado"\\nfunción a() { esperar(1) }\\ncanción([pista("A", [bloque(a, compás: 1, dura: 1)])])\\n'; c().dispatchEvent(new Event("input", { bubbles: true })); await ya();
+      (boton("Tocar") ?? boton("Volver a tocar")).click(); await hasta(() => document.querySelector(".dice .fallo"), "que lo diga"); localStorage.clear(); return [document.querySelector(".dice .fallo").textContent, document.title === era];`), ["Línea 2: Este programa usa JavaScript, y aquí no se puede", true]);
   } finally { await pedir({ movil: null }); }
   await s.parar();
 });

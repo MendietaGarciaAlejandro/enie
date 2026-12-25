@@ -18,9 +18,10 @@ export class SonidosPropios {
   private bancos = new Map<string, string[]>();
   /** Se cumple cuando se han recuperado los de la última vez; falso si no se ha podido. */
   listos: Promise<boolean>;
-  constructor(audio: Audio) {
+  /** `traer` da los que ya había; si no se dice, los de esta página. */
+  constructor(audio: Audio, traer = guardados) {
     this.audio = audio;
-    this.listos = guardados().then((l) => Promise.all(l.map(async ([n, d]) => {
+    this.listos = traer().then((l) => Promise.all(l.map(async ([n, d]) => {
       if (n.startsWith(BANCO)) this.abrirBanco(n.slice(BANCO.length), d);
       else { await audio.agregar(n, d); this.sueltos.add(n); }
     }))).then(() => true, () => false);

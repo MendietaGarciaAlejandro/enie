@@ -1189,7 +1189,7 @@ Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [in
 | `teclear(antes, después = "")` | Escribe donde está el cursor, que se queda entre los dos textos; si hay algo seleccionado, lo rodea. `teclear("(", ")")` |
 | `mover_cursor(letras)`, `deshacer()` | Lo que en un móvil no tiene tecla |
 | `teclado_a_la_vista()` | Si se está escribiendo con el teclado de la pantalla |
-| `ejecutar(código, al_mostrar, al_fallar)` | Ejecuta un programa. Si ya sonaba otro, lo cambia sin parar la música |
+| `ejecutar(código, al_mostrar, al_fallar, con_javascript = verdadero)` | Ejecuta un programa. Si ya sonaba otro, lo cambia sin parar la música. Con `con_javascript: falso`, uno que use `"js"` falla en lugar de ejecutarse: es lo que conviene si puede ser de otra persona |
 | `detener_programa()` | |
 | `dar_formato(código, al_fallar)` | El código ordenado |
 | `pistas_de(código)` | Las pistas de la canción de un programa hecha con [`ñ/estudio`](#ñestudio), como lista de `PistaPuesta`. `nulo` si está escrita de una forma que no se puede mover |

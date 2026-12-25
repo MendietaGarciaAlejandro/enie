@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, systemPreferences, utilityProcess, type MenuItemConstructorOptions } from "electron";
 import type { MenuPropio } from "./biblioteca.ts";
 import { CARPETA } from "./estanteria.ts";
-import { abrirEstudio, esEstudio } from "./estudio.ts";
+import { abrirEstudio, esEstudio, registrarEstudio } from "./estudio.ts";
 import { DEMUCS, Separador } from "./separador.ts";
 
 /** Proceso principal: la ventana, los menús y los diálogos. Los programas de Ñ corren en pantalla.ts. */
@@ -32,6 +32,7 @@ function usarDatosPortables() {
   try { mkdirSync(datos, { recursive: true }); app.setPath("userData", datos); datosPortables = datos; } catch { /* carpeta de solo lectura: se usa la del usuario */ }
 }
 usarDatosPortables();
+registrarEstudio();
 
 /** En un USB, la carpeta de Ñ Studio va con el resto de los datos. Las pruebas usan otra. */
 const carpetaDeEstudio = () => app.commandLine.getSwitchValue("carpeta-estudio") || (datosPortables ? resolve(datosPortables, "Ñ Studio") : CARPETA);

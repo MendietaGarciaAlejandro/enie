@@ -1,13 +1,33 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { BrowserWindow, ipcMain, shell } from "electron";
+import { BrowserWindow, ipcMain, protocol, shell, WebContentsView } from "electron";
 import { Estanteria, type Estante } from "./estanteria.ts";
 import type { Separador } from "./separador.ts";
 
 /**
  * La ventana de Ñ Studio. Es la misma página que en la web, y como allí, una canción no puede llegar al equipo:
  * así se puede abrir la de otra persona sin más. Solo guarda en su carpeta.
+ *
+ * Por eso tiene su propia dirección. A una página abierta desde el disco, con file://, Electron le deja leer
+ * cualquier archivo del equipo y saltarse los permisos de otros sitios, y con ella a la canción que se toca.
  */
+const ESQUEMA = "enie", PAGINA = `${ESQUEMA}://estudio/index.html`;
+/** Todo lo que hay en esa dirección. */
+const ARCHIVOS = new Map([["index.html", "text/html"], ["app.js", "text/javascript"], ["estilo.css", "text/css"]]);
+/** Hay que decirlo antes de que la app esté lista. */
+export function registrarEstudio(): void { protocol.registerSchemesAsPrivileged([{ scheme: ESQUEMA, privileges: { standard: true, secure: true, supportFetchAPI: true } }]); }
+function servir({ url }: { url: string }): Response {
+  const { host, pathname } = new URL(url), archivo = pathname.slice(1), tipo = host === "estudio" ? ARCHIVOS.get(archivo) : undefined;
+  return tipo ? new Response(readFileSync(resolve(__dirname, "estudio", archivo)), { headers: { "content-type": `${tipo}; charset=utf-8` } }) : new Response(null, { status: 404 });
+}
+/** Los sonidos que se han añadido en el editor. Cada dirección guarda lo suyo, así que los lee una página que está en la del editor. */
+async function sonidosDelEditor(): Promise<[string, ArrayBuffer][]> {
+  const { webContents: w } = new WebContentsView({ webPreferences: { sandbox: true } });
+  try {
+    await w.loadFile(resolve(__dirname, "sonidos.html"));
+    return await w.executeJavaScript("guardados()") as [string, ArrayBuffer][];
+  } finally { w.close(); }
+}
 
 let ventana: BrowserWindow | undefined, estantes: Estanteria | undefined, separador: Separador | undefined;
 
@@ -19,6 +39,8 @@ function atender() {
     try { f(estantes, ...datos); } catch (x) { e.sender.send("estudio-fallo", (x as Error).message); }
   });
   ipcMain.on("estudio-carpeta", (e) => { e.returnValue = suya(e) ? estantes!.carpeta : null; });
+  protocol.handle(ESQUEMA, servir);
+  ipcMain.handle("estudio-sonidos", (e) => (suya(e) ? sonidosDelEditor() : []));
   ipcMain.handle("estudio-leer", (e, estante: Estante) => (suya(e) ? estantes!.leer(estante) : []));
   hacer("estudio-guardar", (s, estante, nombre, codigo) => s.guardar(estante as Estante, nombre, String(codigo)));
   hacer("estudio-renombrar", (s, estante, nombre, nuevo) => s.renombrar(estante as Estante, nombre, nuevo));
@@ -60,5 +82,5 @@ export function abrirEstudio(carpeta: string, sinFoco: boolean, suSeparador: Sep
   v.webContents.on("will-navigate", (e) => e.preventDefault());
   v.on("closed", () => { suyos.cerrar(); separador?.parar(); if (ventana === v) ventana = undefined; });
   try { suyos.vigilar(() => decir("estudio-cambio")); } catch (e) { v.webContents.once("did-finish-load", () => decir("estudio-fallo", `No se puede usar la carpeta ${carpeta}: ${(e as Error).message}`)); }
-  void v.loadFile(resolve(__dirname, "estudio/index.html"));
+  void v.loadURL(PAGINA);
 }
