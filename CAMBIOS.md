@@ -1,10 +1,43 @@
 # Cambios
 
-## Sin publicar
+## 0.7.0
 
-- La extensión de VS Code se actualiza sola. Hay que instalar esta versión a mano una última vez.
-- **De un audio a una canción:** Ñ Studio escucha una grabación, o lo que suena por el micrófono, y la escribe con bloques: tempo, compás, batería, bajo, melodía y acordes. Es aproximado, y el audio no sale del equipo. En la app se pueden separar antes los instrumentos, con un modelo que se descarga aparte.
-- Las herramientas con las que se crean las apps y la extensión ya no tienen avisos de seguridad graves. Queda uno moderado, en `glob`, que hoy no se puede arreglar sin romper los instaladores. No afectaba a lo que se reparte.
+Arregla un fallo de seguridad de Ñ Studio, y aprende a convertir una grabación en una canción.
+
+**Seguridad: si usas la app, actualízala**
+- En la app de escritorio, una canción de otra persona podía leer cualquier archivo del equipo al tocarla en Ñ Studio, y mandarlo por internet. Pasa en la 0.5.0 y la 0.6.0. Hasta que actualices, no toques ahí canciones que no sean tuyas. La web y Android no tenían este fallo.
+- Las canciones de Ñ Studio ya no pueden usar JavaScript, ni en la app ni en la web. Con él podían borrar las demás.
+- La primera vez que lo abras en la app actualizada, Ñ Studio no recordará en qué canción estabas. Tus canciones, tus bloques y tus sonidos siguen ahí.
+
+**De un audio a una canción, en Ñ Studio**
+- Escucha una grabación, o lo que suena por el micrófono, y la escribe con bloques: tempo, compás, batería, bajo, melodía y acordes. Es aproximado, y sirve para empezar desde ahí.
+- En la app se pueden separar antes los instrumentos, y así el bajo y los acordes salen mejor. Lo hace [Demucs](https://github.com/facebookresearch/demucs), un modelo que se descarga aparte, 166 MB, y solo si lo pides.
+- El audio no sale del equipo.
+
+**La extensión de VS Code**
+- Se actualiza sola, y solo a versiones firmadas. Hay que instalar esta a mano una última vez.
+- Si un programa que vas a tocar usa JavaScript, pregunta antes si te fías de quien lo ha escrito, porque podría leer lo que tengas copiado.
+
+**Lo demás**
+- En una app hecha con `enie app`, `pedir` solo llega a los archivos que van dentro de ella, no a los del equipo.
+- `usar "./golpes"` encuentra `golpes.enie` aunque al lado haya una carpeta que se llame `golpes`.
+- Las herramientas con las que se crean las apps ya no tienen avisos de seguridad graves. No afectaban a lo que se reparte.
+
+**Licencia:** GNU AGPL 3.0, con una [excepción](https://github.com/MendietaGarciaAlejandro/enie/blob/v0.7.0/EXCEPCION.md) para que los programas hechos con Ñ sean de quien los hace.
+
+**Qué archivo descargar**
+
+| Sistema | Archivo |
+|---|---|
+| Windows, para instalar | `enie-0.7.0-instalador.exe` |
+| Windows, para llevar en un USB | `enie-0.7.0-portable.zip` |
+| Windows, un solo archivo | `enie-0.7.0-unico.exe` |
+| Mac | el `.dmg`: `arm64` para los Apple Silicon y `x64` para los Intel |
+| Linux | el `.AppImage` |
+| VS Code | `enie-vscode.vsix`: se instala desde el menú de las extensiones, con «Instalar desde VSIX…» |
+| Móvil | nada: abre [el editor](https://mendietagarciaalejandro.github.io/enie/editor/) en el navegador |
+
+Las apps no están firmadas, así que Windows y Mac avisan al abrirlas la primera vez. En el editor de la app, un programa de Ñ tiene los mismos permisos que tú: no ejecutes los de alguien en quien no confíes.
 
 ## 0.6.0
 

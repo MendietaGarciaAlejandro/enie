@@ -2,7 +2,7 @@
   "name": "enie",
   "displayName": "Ñ",
   "description": "Colores, errores, sugerencias, formato y música en vivo para Ñ, el lenguaje de programación en español",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "license": "AGPL-3.0-only",
   "publisher": "enie",
   "private": true,
