@@ -27,6 +27,8 @@ export class EnVivo implements vscode.WebviewViewProvider, vscode.Disposable {
   private pendiente?: AlPanel;
   private versiones = new Map<number, { id: string; codigo: string }>();
   private ultima = 0;
+  /** Los programas con JavaScript que se ha dicho que se toquen, hasta cerrar la ventana. */
+  private deFiar = new Set<string>();
   private fallos = vscode.languages.createDiagnosticCollection("enie-musica");
   private barra = vscode.window.createStatusBarItem("enie.musica", vscode.StatusBarAlignment.Left, 10);
   private luz = vscode.window.createTextEditorDecorationType({
@@ -44,12 +46,22 @@ export class EnVivo implements vscode.WebviewViewProvider, vscode.Disposable {
   }
   dispose(): void { this.fallos.dispose(); this.barra.dispose(); this.luz.dispose(); }
 
+  /** VS Code deja a los paneles leer lo que se ha copiado, y con JavaScript se puede llegar a ello. Lo cambian las pruebas. */
+  preguntar = async (): Promise<boolean> => await vscode.window.showWarningMessage("Este programa usa JavaScript. ¿Te fías de quien lo ha escrito?", {
+    modal: true, detail: "Mientras suena puede hacer lo mismo que una página web y, además, leer lo que hayas copiado, como una contraseña, y mandarlo por internet.",
+  }, "Tocar") === "Tocar";
+
   /** Toca el programa tal como está en el editor, sin guardarlo. Si ya suena, el cambio entra en el siguiente compás. */
   async tocar(d: vscode.TextDocument): Promise<void> {
     const id = this.idDe(d), codigo = normalizar(d.getText());
     this.fallos.clear();
     try {
-      const programa = compilar(id, this.entorno, { vigilar: true, origen: true }), version = ++this.ultima;
+      const programa = compilar(id, this.entorno, { vigilar: true, origen: true });
+      if (programa.externos.length && !this.deFiar.has(id)) {
+        if (!(await this.preguntar())) return;
+        this.deFiar.add(id);
+      }
+      const version = ++this.ultima;
       this.versiones.set(version, { id, codigo });
       this.versiones.delete(version - RECUERDA);
       await this.mandar({ que: "tocar", version, programa, codigo });

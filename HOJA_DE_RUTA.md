@@ -156,7 +156,7 @@ Lo que hace falta para pasar de proyecto de aficionado a uno en el que se pueda 
 - [x] Revisar el compilador y el editor: qué puede hacer un programa de otra persona, y qué se le avisa a quien lo abre
 - [x] Revisar las apps, que pueden llegar a los archivos del equipo: permisos de la ventana, enlaces y archivos que se abren
 - [x] Revisar las librerías de las que depende Ñ, y que GitHub avise cuando una tenga un fallo conocido
-- [ ] Quitar el aviso de `glob` cuando `electron-builder` use una versión nueva
+- [x] Revisar la extensión de VS Code, y que solo se actualice a versiones firmadas
 - [x] Decir en un `SECURITY.md` cómo contar un fallo en privado
 - [ ] Firmar las apps, para que se sepa que no las ha cambiado nadie
 
@@ -187,11 +187,15 @@ Hacer música con Ñ de forma más intuitiva y visual, no solo escribiendo códi
 - [ ] Que se use bien en el móvil
 - [x] Separar los instrumentos antes de convertir un audio, en la app
 - [ ] Probarlo con canciones cantadas, y usar la tarjeta gráfica para que tarde menos
+- [ ] Mandar cada pista a otro programa por MIDI, y llevar canciones a Studio Pro y Bitwig con DAWproject
+- [ ] Usar en la app los plugins de música que ya tengas: instrumentos VST3 y CLAP, y después efectos
 
 ### Extensión de VS Code
 - [x] Programar música en el IDE: ejecutar, cambiarla sin pararla y detenerla
 - [x] Ver lo que suena, con el código iluminado, como en Ñ en vivo
 - [x] Usar los mismos bloques guardados que en Ñ Studio
+- [x] Que se actualice sola
+- [ ] Publicarla en la tienda de VS Code
 
 **Hecho cuando** alguien que no programa puede montar una canción con bloques, y quien programa puede abrir esa misma canción y seguirla en código.
 

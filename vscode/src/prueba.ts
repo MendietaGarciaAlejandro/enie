@@ -2,10 +2,14 @@ import assert from "node:assert/strict";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as vscode from "vscode";
+import type { posterior, traerNueva } from "./actualizar.ts";
+import { ORIGEN } from "./firma.ts";
+import type { EnVivo } from "./musica.ts";
 
 /** Se ejecuta dentro de un VS Code de verdad: lo lanza vscode/probar.ts. */
 
 const carpeta = process.env.ENIE_CARPETA!;
+interface Suyo { vivo: EnVivo; traerNueva: typeof traerNueva; posterior: typeof posterior }
 // Las ventanas de VS Code no escriben en la terminal: el resultado va a un archivo, paso a paso.
 const anotar = (s: string) => appendFileSync(join(carpeta, "resultado.txt"), `${s}\n`);
 
@@ -103,8 +107,7 @@ async function todo() {
 
 /** El sonido no sale por los altavoces, pero el reloj de la música corre igual. */
 async function musica() {
-  interface Vivo { estado: { sonando: boolean; pulso: number | null; bucles: string[]; dormido: boolean }; iluminado: Map<string, vscode.Range[]> }
-  const { vivo } = vscode.extensions.getExtension<{ vivo: Vivo }>("enie.enie")!.exports;
+  const { vivo } = vscode.extensions.getExtension<Suyo>("enie.enie")!.exports;
   const cambiar = async (d: vscode.TextDocument, de: string, a: string) => {
     const e = new vscode.WorkspaceEdit(), i = d.getText().indexOf(de);
     assert.ok(i >= 0, `No está ${de}`);
@@ -158,6 +161,23 @@ async function musica() {
     await hasta(() => avisos(d).some((x) => /^2: .*no está disponible aquí\nPara usarlo, ejecuta/.test(x)), "que lo explique");
     await d.save();
   });
+  await paso("pregunta antes de tocar un programa con JavaScript, y solo una vez", async () => {
+    const js = await abrir("ajena.enie", 'usar "ñ/música"\nusar "js" como js\ntempo(240)\nen_vivo "ajeno" { esperar(js.Math.max(1, 0)) }\n'), preguntar = vivo.preguntar;
+    let veces = 0, dice = false;
+    vivo.preguntar = async () => { veces++; return dice; };
+    try {
+      await vscode.commands.executeCommand("enie.tocar");
+      await new Promise((r) => setTimeout(r, 1000));
+      assert.deepEqual([veces, vivo.estado.sonando], [1, false]);
+      dice = true;
+      for (let i = 0; i < 2; i++) await vscode.commands.executeCommand("enie.tocar");
+      await hasta(() => vivo.estado.bucles.includes("ajeno"), "que suene");
+      assert.equal(veces, 2);
+    } finally { vivo.preguntar = preguntar; }
+    await vscode.commands.executeCommand("enie.parar");
+    await hasta(() => !vivo.estado.sonando, "que pare");
+    await js.save();
+  });
 }
 
 async function bloques() {
@@ -180,18 +200,25 @@ async function bloques() {
 }
 
 async function actualizaciones() {
-  interface Suyo { traerNueva(actual: string, carpeta: vscode.Uri, publicadas: string): Promise<{ version: string; archivo: vscode.Uri } | undefined>; posterior(a: string, b: string): boolean }
-  await paso("busca la versión nueva, y no se fía de una descarga que no coincide", async () => {
-    const { traerNueva, posterior } = vscode.extensions.getExtension<Suyo>("enie.enie")!.exports, publicadas = process.env.ENIE_PUBLICADAS!, donde = vscode.Uri.file(join(carpeta, "descargas")).with({ scheme: "vscode-userdata" });
+  const { traerNueva, posterior } = vscode.extensions.getExtension<Suyo>("enie.enie")!.exports, donde = vscode.Uri.file(join(carpeta, "descargas")).with({ scheme: "vscode-userdata" });
+  const de = (cual: string) => { const base = `${process.env.ENIE_PUBLICADAS}/${cual}`; return { ficha: `${base}/ficha.json`, descargas: base, clave: process.env.ENIE_CLAVE! }; };
+  await paso("busca la versión nueva y la descarga", async () => {
     assert.deepEqual([["0.10.0", "0.9.9"], ["1.0.0", "0.9.9"], ["0.6.0", "0.6.0"], ["0.5.9", "0.6.0"]].map(([a, b]) => posterior(a, b)), [true, true, false, false]);
-    const nueva = await traerNueva("0.6.0", donde, `${publicadas}/buena`);
+    const nueva = await traerNueva("0.6.0", donde, de("buena"));
     assert.equal(nueva?.version, "9.0.0");
     // Con otra clase de dirección, VS Code la descarga pero no la instala.
     assert.equal(nueva!.archivo.scheme, "file");
     assert.equal(readFileSync(nueva!.archivo.fsPath, "utf8"), "una extensión");
-    assert.equal(await traerNueva("9.0.0", donde, `${publicadas}/buena`), undefined);
-    assert.equal(await traerNueva("0.6.0", donde, `${publicadas}/rara`), undefined);
-    await assert.rejects(() => traerNueva("0.6.0", donde, `${publicadas}/rota`), /no ha llegado bien/);
+    assert.equal(await traerNueva("9.0.0", donde, de("buena")), undefined);
+  });
+  await paso("no instala nada que no lleve la firma de Ñ", async () => {
+    await vscode.workspace.fs.delete(donde.with({ scheme: "file" }), { recursive: true });
+    for (const cual of ["sin_firma", "de_otro", "otra_huella", "otra_version", "fuera"]) await assert.rejects(() => traerNueva("0.6.0", donde, de(cual)), /no lleva la firma de Ñ/, cual);
+    await assert.rejects(() => traerNueva("0.6.0", donde, de("cambiada")), /no es lo que se firmó/);
+    for (const cual of ["larga", "enorme"]) await assert.rejects(() => traerNueva("0.6.0", donde, de(cual)), /mucho más grande/, cual);
+    assert.ok(!existsSync(join(carpeta, "descargas")), "ha guardado algo");
+    // La de verdad tiene su propia clave, que no es la de esta prueba.
+    await assert.rejects(() => traerNueva("0.6.0", donde, { ...de("buena"), clave: ORIGEN.clave }), /no lleva la firma de Ñ/);
   });
 }
 

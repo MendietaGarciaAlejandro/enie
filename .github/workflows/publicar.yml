@@ -107,7 +107,6 @@ jobs:
             instaladores/enie-*.dmg
             instaladores/enie-*.AppImage
             instaladores/enie-vscode.vsix
-            instaladores/enie-vscode.json
           if-no-files-found: error
           # Ya están comprimidos.
           compression-level: 0

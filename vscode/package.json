@@ -13,6 +13,9 @@
   "icon": "dist/icono.png",
   "main": "./dist/extension.cjs",
   "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false, "description": "Ñ ejecuta y toca los programas de la carpeta, así que hace falta fiarse de quien los ha escrito." }
+  },
   "contributes": {
     "languages": [
       {

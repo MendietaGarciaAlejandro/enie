@@ -1,10 +1,11 @@
 import { execFileSync, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync, sign, type KeyObject } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { loFirmado, type Ficha } from "./src/firma.ts";
 
 /**
  * Prueba la extensión en el VS Code instalado, con un perfil vacío: no toca el tuyo.
@@ -31,16 +32,30 @@ cpSync(join(import.meta.dirname, "package.json"), join(instalada, "package.json"
 cpSync(join(import.meta.dirname, "dist", "enie.mjs"), join(instalada, "dist", "enie.mjs"));
 const dicho = execFileSync(process.execPath, [join(instalada, "dist", "enie.mjs"), bases], { encoding: "utf8" });
 if (dicho.split("No se puede conectar").length !== 3) throw new Error(`Las bases de datos no funcionan dentro de la extensión: ${dicho}`);
-// Si esto se lanza desde VS Code, sus variables harían que el nuevo se comportara como Node.
-// Unas versiones publicadas de mentira: una buena, y otra cuya huella no coincide.
-const paquete = Buffer.from("una extensión"), huella = createHash("sha256").update(paquete).digest("hex");
+// Unas versiones publicadas de mentira: una buena, y las que intentaría colar alguien que pudiera cambiar lo que hay en GitHub.
+const suya = generateKeyPairSync("ed25519"), otra = generateKeyPairSync("ed25519");
+const paquete = Buffer.from("una extensión"), malo = Buffer.from("otra cosa"), huella = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+const firmada = (version: string, sha256: string, k: KeyObject): Ficha => ({ version, sha256, firma: sign(null, loFirmado(version, sha256), k).toString("base64") });
+const buena = firmada("9.0.0", huella(paquete), suya.privateKey);
+const FICHAS: Record<string, unknown> = {
+  buena, cambiada: buena, enorme: buena,
+  sin_firma: { version: "9.0.0", sha256: huella(malo) },
+  de_otro: firmada("9.0.0", huella(malo), otra.privateKey),
+  otra_huella: { ...buena, sha256: huella(malo) },
+  otra_version: { ...firmada("0.1.0", huella(paquete), suya.privateKey), version: "9.0.0" },
+  fuera: firmada("9.0.0/../../x", huella(paquete), suya.privateKey),
+  larga: { ...buena, relleno: "x".repeat(20_000) },
+};
 const publicadas = createServer((p, r) => {
-  const [, cual, ...resto] = p.url!.split("/"), que = resto.join("/");
-  if (que === "latest/download/enie-vscode.json") r.end(JSON.stringify({ version: cual === "rara" ? "9.0.0/../../x" : "9.0.0", sha256: cual === "rota" ? "0" : huella }));
-  else if (que === "download/v9.0.0/enie-vscode.vsix") r.end(paquete); else r.writeHead(404).end();
+  const [, cual, que] = /^\/(\w+)\/(.*)$/.exec(p.url!) ?? [];
+  if (que === "ficha.json" && FICHAS[cual]) r.end(JSON.stringify(FICHAS[cual]));
+  else if (que !== "v9.0.0/enie-vscode.vsix") r.writeHead(404).end();
+  else if (cual !== "enorme") r.end(cual === "cambiada" ? malo : paquete);
+  else { const mas = () => { while (!r.destroyed && r.write(Buffer.alloc(2 ** 20))); }; r.on("drain", mas); mas(); }
 }).listen(0, "127.0.0.1");
 await new Promise((r) => publicadas.once("listening", r));
-const env = { ...Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^(VSCODE_|ELECTRON_)/.test(n))), ENIE_CARPETA: carpeta, ENIE_PUBLICADAS: `http://127.0.0.1:${(publicadas.address() as AddressInfo).port}` };
+// Si esto se lanza desde VS Code, sus variables harían que el nuevo se comportara como Node.
+const env = { ...Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^(VSCODE_|ELECTRON_)/.test(n))), ENIE_CARPETA: carpeta, ENIE_PUBLICADAS: `http://127.0.0.1:${(publicadas.address() as AddressInfo).port}`, ENIE_CLAVE: suya.publicKey.export({ type: "spki", format: "der" }).toString("base64") };
 const p = spawn(encontrar(), [
   `--user-data-dir=${join(dir, "perfil")}`, `--extensions-dir=${join(dir, "extensiones")}`,
   `--extensionDevelopmentPath=${import.meta.dirname}`, `--extensionTestsPath=${join(import.meta.dirname, "dist-prueba", "prueba.cjs")}`,

@@ -85,11 +85,11 @@ Es una aproximación. Lo que mejor saca es el tempo, los acordes y la batería. 
 
 **En la app se pueden separar antes los instrumentos**, y entonces el bajo y los acordes salen mucho mejor. Se hace con [Demucs](https://github.com/facebookresearch/demucs), un modelo de Meta que se descarga una sola vez desde el mismo panel (166 MB). La canción se separa en tu equipo, y tarda más o menos lo que dura. Ñ no incluye ese modelo porque su licencia no está clara: el autor lo publica como MIT, pero antes había dicho que era [solo para fines científicos](https://github.com/facebookresearch/demucs/issues/327). Si lo vas a usar para algo comercial, infórmate antes.
 
-Una canción de Ñ Studio no puede usar archivos, bases de datos ni nada del equipo, tampoco en la app.
+Una canción de Ñ Studio no puede usar archivos, bases de datos, JavaScript ni nada del equipo, tampoco en la app. Así se puede abrir la de otra persona sin miedo.
 
 ## VS Code
 
-La extensión está en [Releases](https://github.com/MendietaGarciaAlejandro/enie/releases/latest): descarga `enie-vscode.vsix` y, en VS Code, usa «Instalar desde VSIX…» en el menú de las extensiones. Solo hace falta una vez: después se actualiza sola. Para crearla desde el código:
+La extensión está en [Releases](https://github.com/MendietaGarciaAlejandro/enie/releases/latest): descarga `enie-vscode.vsix` y, en VS Code, usa «Instalar desde VSIX…» en el menú de las extensiones. Solo hace falta una vez: después se actualiza sola, y solo a versiones con la firma de Ñ. Para crearla desde el código:
 
 ```
 npm run vscode
@@ -98,7 +98,7 @@ code --install-extension instaladores/enie-vscode.vsix
 
 Da colores, errores mientras escribes, sugerencias, ayuda al pasar el ratón, ir a la definición, formato y botones para ejecutar y pasar las pruebas. Usa el mismo compilador que la orden `enie`, así que dice siempre lo mismo.
 
-También toca música: `Ctrl + Intro` toca el programa, o cambia lo que suena sin pararlo, y `Ctrl + .` lo para. Mientras, se ilumina en el código lo que se oye. La primera vez en cada ventana hay que pulsar un botón en el panel «Ñ en vivo», porque VS Code no deja sonar a una extensión sin permiso.
+También toca música: `Ctrl + Intro` toca el programa, o cambia lo que suena sin pararlo, y `Ctrl + .` lo para. Mientras, se ilumina en el código lo que se oye. La primera vez en cada ventana hay que pulsar un botón en el panel «Ñ en vivo», porque VS Code no deja sonar a una extensión sin permiso. Si el programa usa JavaScript, antes pregunta si te fías de quien lo ha escrito.
 
 Los bloques son los mismos que en la app de Ñ Studio. Con el botón derecho, «Guardar como bloque» guarda la función donde está el cursor, y «Poner un bloque guardado…» la añade a otro programa.
 
@@ -727,6 +727,14 @@ git push origin v0.6.0
 ```
 
 GitHub crea las apps de los tres sistemas y la extensión de VS Code, prueba las apps y, si todo va bien, las publica en *Releases*. Para crearlas sin publicar, lanza «Publicar» a mano desde la pestaña *Actions*.
+
+Las extensiones de VS Code ya instaladas no se enteran de la versión nueva hasta que se firma. Se hace después de publicarla, en el equipo que tiene la clave:
+
+```
+npm run vscode:firmar
+```
+
+Descarga la extensión publicada, comprueba que es la misma que sale de este código y la firma en `vscode/publicada.json`. Al subir ese archivo a `main`, se actualizan. La clave está en `.enie/firma-extension.pem`, en la carpeta personal, y no se sube nunca: quien la tenga puede instalar lo que quiera a quien use la extensión. Guarda una copia, porque sin ella no se puede actualizar a nadie.
 
 ## Por dentro
 

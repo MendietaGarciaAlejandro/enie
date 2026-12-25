@@ -3,8 +3,8 @@ name: Pruebas
 on:
   push:
     branches: ["**"]
-    # Los minutos de un repositorio privado son limitados: los textos no necesitan pruebas.
-    paths-ignore: ["**.md"]
+    # Ni los textos ni la firma de la extensión cambian lo que se prueba.
+    paths-ignore: ["**.md", "vscode/publicada.json"]
   workflow_dispatch:
 
 permissions:
