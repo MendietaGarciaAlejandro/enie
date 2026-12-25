@@ -333,42 +333,45 @@ test("una página suena: los bucles a su tiempo, los botones al momento y los pa
   await ir(s.url);
   const r = await ev(`
     await hasta(() => boton("Tocar"), "que se vea");
-    const suenan = []; let ctx;
-    const antes = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (t, ...a) { ctx = this.context; suenan.push([t, t - ctx.currentTime]); return antes.call(this, t, ...a); };
     const pulsar = (b) => { b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); b.click(); }, paso = (p, i) => $$("button").find((b) => b.title === p + ", paso " + i);
+    // Un equipo cargado se para a ratos, y en los Mac de GitHub, que son virtuales, el reloj del audio va a tirones. Por eso no se mide con otro
+    // reloj, sino con lo que ve el motor cada vez que mira la hora: qué segundo es, cuál se está oyendo y qué paso dejó encendido la vez anterior.
+    // Lo que suena se oye una décima más tarde, como con unos auriculares sin cable.
+    const miradas = [], suenan = [], hora = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, "currentTime").get, empezar = AudioBufferSourceNode.prototype.start;
+    let es;
+    Object.defineProperty(BaseAudioContext.prototype, "currentTime", { get() { return es = hora.call(this); } });
+    Object.defineProperty(AudioContext.prototype, "outputLatency", { get() {
+      miradas.push({ es, oye: es - 0.1, luce: [...$$(".pista")[0].querySelectorAll("button")].findIndex((b) => b.classList.contains("ahora")) });
+      return 0.1;
+    } });
+    AudioBufferSourceNode.prototype.start = function (t, ...a) {
+      const ahora = this.context.currentTime;
+      suenan.push({ t, falta: t - ahora, sinMirar: ahora - (miradas.at(-2)?.es ?? -Infinity) });
+      return empezar.call(this, t, ...a);
+    };
     const r = { puestos: $$(".puesto").length };
     // Con la caja parada, al poner un golpe se oye ya.
-    pulsar(paso("Palmas", 1)); await ya(); r.alMomento = [suenan.length, suenan[0][1] < 0.06, paso("Palmas", 1).getAttribute("aria-pressed")];
-    // Si el equipo se para o el reloj del audio da un salto, Ñ sigue desde ahí, pero ya no hay ritmo que medir:
-    // entonces, y solo entonces, se mide otra vez.
-    let vistos, hueco;
+    pulsar(paso("Palmas", 1)); await ya(); r.alMomento = [suenan.length, suenan[0].falta < 0.06, paso("Palmas", 1).getAttribute("aria-pressed")];
+    // Si se para más de medio segundo, Ñ sigue desde ahí y ya no hay ritmo que medir: entonces, y solo entonces, se mide otra vez.
+    let huecos;
     for (let vez = 1; ; vez++) {
-      suenan.length = 0; vistos = []; hueco = 0;
-      pulsar(boton("Tocar"));
-      let antesMs = performance.now(), antesSeg = ctx.currentTime;
-      const mirar = setInterval(() => {
-        const ms = performance.now(), seg = ctx.currentTime;
-        hueco = Math.max(hueco, ms - antesMs, Math.abs((seg - antesSeg) * 1000 - (ms - antesMs))); antesMs = ms; antesSeg = seg;
-        const i = $$(".pista")[0].querySelectorAll("button"), n = [...i].findIndex((b) => b.classList.contains("ahora")); if (n >= 0 && vistos.at(-1)?.[0] !== n) vistos.push([n, seg, ctx.outputLatency || 0]);
-      }, 5);
-      await hasta(() => vistos.length >= 8, "que avance"); clearInterval(mirar);
-      if (hueco < 100) break;
-      if (vez === 4) throw new Error("el equipo se para demasiado para medir el ritmo: " + Math.round(hueco) + " ms");
+      suenan.length = miradas.length = 0;
+      pulsar(boton("Tocar")); await hasta(() => miradas.at(-1)?.luce >= 8, "que avance");
+      huecos = miradas.slice(1).map((m, i) => m.es - miradas[i].es).sort((x, y) => x - y);
+      if (huecos.at(-1) < 0.5 && suenan[0].falta > 0) break;
+      if (vez === 4) throw new Error("el equipo se para demasiado para medir el ritmo: " + huecos.at(-1).toFixed(2) + " s");
       pulsar(boton("Parar")); await ya();
     }
-    const t0 = suenan[0][0], uno = 60 / 110 / 4;
-    r.orden = vistos.slice(0, 8).map((v) => v[0]).join();
-    r.aCompas = suenan.every(([t]) => { const x = (t - t0) / uno; return Math.abs(x - Math.round(x)) < 0.01; });
-    // Cada paso se enciende cuando se oye, y no cuando se programa: ninguno antes, y lo normal es que enseguida.
-    // Alguno suelto puede tardar más. En los Mac de GitHub, que son virtuales, los relojes van a tirones de más de una décima.
-    const desfases = vistos.slice(0, 8).map(([n, t, tarda]) => t - tarda - (t0 + n * uno)).sort((x, y) => x - y);
-    r.conLoQueSeOye = (desfases[0] > -0.01 && desfases[4] < 0.12) || desfases;
-    r.tarde = suenan.filter((x) => x[1] < 0).length;
+    r.aMenudo = huecos[huecos.length >> 1] < 0.1;
+    const uno = 60 / 110 / 4, en = (t) => (t - suenan[0].t) / uno, toca = (t) => Math.max(-1, Math.floor(en(t) + 1e-9));
+    // Lo que suena va a compás. Tarde solo puede llegar algo si el equipo se ha parado.
+    r.aDestiempo = suenan.filter((x) => (x.falta > 0 ? Math.abs(en(x.t) - Math.round(en(x.t))) > 0.01 : x.sinMirar < 0.1));
+    // Cada vez que mira, enciende el paso que se está oyendo. Si entre una y otra han pasado dos, el primero no llega a verse; y si estaba parado y aún no lo había programado, lo enciende a la siguiente.
+    r.malEncendidos = miradas.slice(2).map(({ luce }, i) => ({ luce, desde: toca(Math.min(miradas[i].es, miradas[i + 1].oye)), hasta: toca(miradas[i + 1].oye) })).filter((x) => x.luce < x.desde || x.luce > x.hasta);
     pulsar(boton("Parar")); await ya(); const n = suenan.length;
     await new Promise((x) => setTimeout(x, 400)); r.parado = [suenan.length === n, $$(".ahora").length, !!boton("Tocar")];
     return r;`);
-  assert.deepEqual(r, { puestos: 16, alMomento: [1, true, "true"], orden: "0,1,2,3,4,5,6,7", aCompas: true, conLoQueSeOye: true, tarde: 0, parado: [true, 0, true] });
+  assert.deepEqual(r, { puestos: 16, alMomento: [1, true, "true"], aMenudo: true, aDestiempo: [], malEncendidos: [], parado: [true, 0, true] });
   await s.parar();
 });
 
