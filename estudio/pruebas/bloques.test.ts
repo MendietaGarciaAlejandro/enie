@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bloqueNuevo, bloqueVisual, cambiarBloque, instrumentos, llamarFuncion, nombreDeNota } from "../src/nucleo/bloques.ts";
-import { formatear } from "../src/nucleo/formateador.ts";
+import { bloqueNuevo, bloqueVisual, cambiarBloque, instrumentos, llamarFuncion, nombreDeNota } from "../canciones/bloques.ts";
+import { formatear } from "@enie/lenguaje/nucleo/formateador.ts";
 import { errores, escenario } from "./ayuda.ts";
 
 /** Los ritmos y las melodías que se dibujan: el dibujo es el código. */

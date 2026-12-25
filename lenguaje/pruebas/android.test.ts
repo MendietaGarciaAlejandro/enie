@@ -4,14 +4,14 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, test } from "node:test";
-import { buscarSdk } from "../src/app/android.ts";
+import { buscarSdk } from "../app/android.ts";
 
 /** «enie app --android». Aquí se mira el archivo que sale: abrirlo necesita un móvil. */
 
-const raiz = resolve(import.meta.dirname, ".."), dir = mkdtempSync(join(tmpdir(), "enie android ñ-")), sdk = buscarSdk();
+const raiz = resolve(import.meta.dirname, "../.."), dir = mkdtempSync(join(tmpdir(), "enie android ñ-")), sdk = buscarSdk();
 after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
 const correr = (que: string, ...args: string[]) => new Promise<[number, string]>((r) => execFile(que, args, { cwd: dir }, (e, a, b) => r([e ? Number(e.code) || 1 : 0, `${a}${b}`])));
-const enie = (...args: string[]) => correr(process.execPath, join(raiz, "src/cli.ts"), ...args);
+const enie = (...args: string[]) => correr(process.execPath, join(raiz, "lenguaje/enie.ts"), ...args);
 
 test("una página como app de Android, con su nombre, su versión y lo que lleva", { timeout: 120_000, skip: !sdk && "no están las herramientas de Android" }, async () => {
   mkdirSync(join(dir, "publico"));

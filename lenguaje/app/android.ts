@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { Programa } from "../nucleo/compilador.ts";
+import type { Paquete } from "../paquete.ts";
 import { crearSitio } from "../sitio.ts";
 import { iconoDe, llano, tituloDe, type OpcionesApp } from "./crear.ts";
 
@@ -48,7 +49,7 @@ async function buscarJava(): Promise<(n: string) => string> {
 
 const enXml = (s: string) => s.replace(/[\\'"@?]/g, "\\$&").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-export async function crearAppAndroid(p: Programa, salida: string, { nombre, version = "1.0.0", depurar = false }: Pick<OpcionesApp, "nombre" | "version"> & { depurar?: boolean }): Promise<string> {
+export async function crearAppAndroid(p: Programa, paquetes: readonly Paquete[], salida: string, { nombre, version = "1.0.0", depurar = false }: Pick<OpcionesApp, "nombre" | "version"> & { depurar?: boolean }): Promise<string> {
   const numeros = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(version)?.slice(1).map(Number);
   if (!numeros) throw new Error("la versión de una app de Android son tres números, como 1.2.0");
   const sdk = buscarSdk();
@@ -59,7 +60,7 @@ export async function crearAppAndroid(p: Programa, salida: string, { nombre, ver
   const obra = mkdtempSync(join(tmpdir(), "enie-android-")), en = (...r: string[]) => join(obra, ...r);
   try {
     for (const c of ["res/drawable", "res/mipmap-anydpi-v26", "clases", "dentro/assets"]) mkdirSync(en(c), { recursive: true });
-    await crearSitio(p, en("dentro/assets/sitio"), false, true);
+    await crearSitio(p, paquetes, en("dentro/assets/sitio"), false, true);
     cpSync(iconoDe(p), en("res/drawable/icono.png"));
     writeFileSync(en("res/mipmap-anydpi-v26/icono.xml"), `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">

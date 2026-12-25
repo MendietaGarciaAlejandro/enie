@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createSocket } from "node:dgram";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
-import { escribirOsc, leerOsc } from "../src/biblioteca/osc.ts";
+import { escribirOsc, leerOsc } from "../biblioteca/osc.ts";
 import { escenario } from "./ayuda.ts";
 
 // ── OSC ──

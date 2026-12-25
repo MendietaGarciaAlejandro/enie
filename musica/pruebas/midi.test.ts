@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { wav } from "../web/grabar.ts";
+import { wav } from "../sonido/grabar.ts";
 import { escenario } from "./ayuda.ts";
 
 const USAR = 'usar "ñ/midi"\n';

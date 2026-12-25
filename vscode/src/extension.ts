@@ -1,13 +1,14 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { dirname } from "node:path";
 import * as vscode from "vscode";
-import { leerFuente, rutaDeFuente } from "../../src/fuentes.ts";
-import { analizar, buscar, completar, explicar, type Analisis } from "../../src/nucleo/asistente.ts";
-import type { Sugerencia } from "../../src/nucleo/comprobador.ts";
-import type { Entorno } from "../../src/nucleo/compilador.ts";
-import type { ErrorEnie } from "../../src/nucleo/errores.ts";
-import { formatear } from "../../src/nucleo/formateador.ts";
-import { BIBLIOTECAS } from "../../src/terminal.ts";
+import { PAQUETES } from "@enie/estudio/paquete.ts";
+import { leerFuente, rutaDeFuente } from "@enie/lenguaje/fuentes.ts";
+import { analizar, buscar, completar, explicar, type Analisis } from "@enie/lenguaje/nucleo/asistente.ts";
+import type { Sugerencia } from "@enie/lenguaje/nucleo/comprobador.ts";
+import type { Entorno } from "@enie/lenguaje/nucleo/compilador.ts";
+import type { ErrorEnie } from "@enie/lenguaje/nucleo/errores.ts";
+import { formatear } from "@enie/lenguaje/nucleo/formateador.ts";
+import { conocer } from "@enie/lenguaje/terminal.ts";
 import { actualizar, posterior, traerNueva } from "./actualizar.ts";
 import { guardarBloque, ponerBloque } from "./bloques.ts";
 import { EnVivo } from "./musica.ts";
@@ -15,7 +16,6 @@ import { EnVivo } from "./musica.ts";
 /** La extensión usa el propio compilador de Ñ: lo que enseña es exactamente lo que dirá al ejecutar. */
 
 const ESPERA_MS = 200;
-const firmas = Object.fromEntries(Object.entries(BIBLIOTECAS).map(([n, b]) => [n, b.firmas]));
 
 /** Un archivo se identifica por su ruta; uno sin guardar, por su dirección en VS Code. */
 const idDe = (d: vscode.TextDocument) => (d.uri.scheme === "file" ? d.uri.fsPath : d.uri.toString());
@@ -25,7 +25,7 @@ const leer = (id: string) => {
   const abierto = vscode.workspace.textDocuments.find((d) => idDe(d) === id);
   return abierto ? abierto.getText() : leerFuente(id);
 };
-const entorno: Entorno = { leer, firmas, resolver: (desde, ruta) => rutaDeFuente(dirname(desde), ruta) };
+const entorno: Entorno = { leer, resolver: (desde, ruta) => rutaDeFuente(dirname(desde), ruta), ...conocer(PAQUETES) };
 
 const CLASES: Record<Sugerencia["clase"], vscode.CompletionItemKind> = {
   funcion: vscode.CompletionItemKind.Function, metodo: vscode.CompletionItemKind.Method, campo: vscode.CompletionItemKind.Field,

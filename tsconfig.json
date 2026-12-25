@@ -12,5 +12,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src", "web", "escritorio", "vscode", "pruebas", "rendimiento"]
+  "include": ["enie.ts", "lenguaje", "musica", "estudio", "escritorio", "vscode", "pruebas"]
 }

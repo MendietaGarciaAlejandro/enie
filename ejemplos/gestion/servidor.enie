@@ -1,5 +1,5 @@
 // Un programa de gestión: clientes y facturas con IVA.
-// Para probarlo: node src/cli.ts ejemplos/gestion/servidor.enie
+// Para probarlo: node enie.ts ejemplos/gestion/servidor.enie
 // Es un ejemplo: no cumple lo que la ley pide a los programas de facturación.
 usar "ñ/servidor"
 usar "ñ/usuarios"

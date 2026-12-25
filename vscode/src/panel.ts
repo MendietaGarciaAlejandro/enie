@@ -1,16 +1,16 @@
-import { Audio } from "../../web/audio.ts";
-import { tramosDe, type ConTramos } from "../../web/luces.ts";
-import { PuertoWeb } from "../../web/midi.ts";
-import { arrancarReloj } from "../../web/reloj.ts";
-import { matematicas, tiempo } from "../../src/biblioteca/comun.ts";
-import { crearMidi } from "../../src/biblioteca/midi.ts";
-import { crearMusica, MotorMusical } from "../../src/biblioteca/musica.ts";
-import { correrPruebas, crearPruebas, type Prueba } from "../../src/biblioteca/pruebas.ts";
-import { red } from "../../src/biblioteca/red.ts";
-import { cargar, ejecutarModulos, localizar, type Biblioteca } from "../../src/ejecucion/ejecutor.ts";
-import { Hilo } from "../../src/ejecucion/hilos.ts";
-import { crearRuntime } from "../../src/ejecucion/runtime.ts";
-import type { Programa } from "../../src/nucleo/compilador.ts";
+import { Audio } from "@enie/musica/sonido/audio.ts";
+import { tramosDe, type ConTramos } from "@enie/musica/sonido/luces.ts";
+import { PuertoWeb } from "@enie/musica/sonido/midi.ts";
+import { arrancarReloj } from "@enie/musica/sonido/reloj.ts";
+import { matematicas, tiempo } from "@enie/lenguaje/biblioteca/comun.ts";
+import { crearMidi } from "@enie/musica/biblioteca/midi.ts";
+import { crearMusica, MotorMusical } from "@enie/musica/biblioteca/musica.ts";
+import { correrPruebas, crearPruebas, type Prueba } from "@enie/lenguaje/biblioteca/pruebas.ts";
+import { red } from "@enie/lenguaje/biblioteca/red.ts";
+import { cargar, ejecutarModulos, localizar, type Biblioteca } from "@enie/lenguaje/ejecucion/ejecutor.ts";
+import { Hilo } from "@enie/lenguaje/ejecucion/hilos.ts";
+import { crearRuntime } from "@enie/lenguaje/ejecucion/runtime.ts";
+import type { Programa } from "@enie/lenguaje/nucleo/compilador.ts";
 import type { AlPanel, DelPanel, Estado } from "./mensajes.ts";
 
 /** El panel «Ñ en vivo» de VS Code: el mismo motor y los mismos sonidos que la app, dentro de una vista web. */

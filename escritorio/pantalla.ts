@@ -3,18 +3,18 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { ipcRenderer } from "electron";
-import { crearOsc } from "../src/biblioteca/osc.ts";
-import { archivos, datos } from "../src/biblioteca/servidor.ts";
-import type { Udp } from "../src/biblioteca/udp.ts";
-import type { CuerpoModulo } from "../src/ejecucion/ejecutor.ts";
-import { leerFuente, rutaDeFuente } from "../src/fuentes.ts";
-import { crearEnie } from "../src/navegador-enie.ts";
-import { iniciarWeb } from "../src/navegador.ts";
+import { crearOsc } from "@enie/musica/biblioteca/osc.ts";
+import { archivos, datos } from "@enie/lenguaje/biblioteca/servidor.ts";
+import type { Udp } from "@enie/musica/biblioteca/udp.ts";
+import type { CuerpoModulo } from "@enie/lenguaje/ejecucion/ejecutor.ts";
+import { leerFuente, rutaDeFuente } from "@enie/lenguaje/fuentes.ts";
+import { crearEnie } from "@enie/estudio/navegador.ts";
+import { iniciarWeb } from "@enie/lenguaje/navegador.ts";
 import { darPorBueno, vieneDeFuera } from "./procedencia.ts";
 import { abierto, crearEscritorio, grabarPendiente, type Inicio, type MenuPropio } from "./biblioteca.ts";
 import type { Aviso, Orden } from "./red.ts";
 
-/** La ventana de la app: la interfaz está escrita en Ñ (interfaz/escritorio.enie), y los programas que se ejecutan en ella pueden usar Node. */
+/** La ventana de la app: la interfaz está escrita en Ñ (estudio/paginas/editor/escritorio.enie), y los programas que se ejecutan en ella pueden usar Node. */
 
 const SIN_NOMBRE = "sin título.enie";
 
@@ -73,5 +73,5 @@ export async function abrirVentana(modulos: [string, CuerpoModulo][]): Promise<v
       return true;
     },
   });
-  await iniciarWeb(modulos, {}, undefined, undefined, { "ñ/enie": enie, "ñ/escritorio": crearEscritorio({ ...inicio, menus }) });
+  await iniciarWeb(modulos, {}, { mas: { "ñ/enie": enie, "ñ/escritorio": crearEscritorio({ ...inicio, menus }) } });
 }

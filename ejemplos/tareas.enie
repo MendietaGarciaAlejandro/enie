@@ -1,4 +1,4 @@
-// Una lista de tareas en una página. Para verla: node src/cli.ts web ejemplos/tareas.enie
+// Una lista de tareas en una página. Para verla: node enie.ts web ejemplos/tareas.enie
 usar "ñ/web"
 
 estructura Tarea {

@@ -1,5 +1,5 @@
 // Ñ Studio, en pruebas: una canción que se monta con bloques y que es, a la vez, el programa de abajo.
-// Va en la web y en la app. Para probar los cambios: node src/cli.ts web estudio/estudio.enie
+// Va en la web y en la app. Para probar los cambios: node enie.ts web estudio/paginas/estudio/estudio.enie
 usar "ñ/web"
 usar "ñ/enie"
 usar "ñ/matemáticas" como mate

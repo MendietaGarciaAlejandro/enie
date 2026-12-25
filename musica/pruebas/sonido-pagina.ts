@@ -1,5 +1,5 @@
-import { EFECTOS_DISPONIBLES, MUESTRAS, SINTES, type Ajuste, type Cambiable, type CambioEfecto, type Efecto, type Golpe, type Timbre } from "../src/biblioteca/musica.ts";
-import { Audio } from "../web/audio.ts";
+import { EFECTOS_DISPONIBLES, MUESTRAS, SINTES, type Ajuste, type Cambiable, type CambioEfecto, type Efecto, type Golpe, type Timbre } from "../biblioteca/musica.ts";
+import { Audio } from "../sonido/audio.ts";
 import { fabricarBanco } from "./banco.ts";
 import type { Medida } from "./sonido.ts";
 

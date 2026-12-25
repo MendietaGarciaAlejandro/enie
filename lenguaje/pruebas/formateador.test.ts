@@ -1,16 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { FECHAS } from "../src/biblioteca/fechas.ts";
-import { MUSICA } from "../src/biblioteca/musica-enie.ts";
-import { PATRONES } from "../src/biblioteca/patrones.ts";
-import { formatear } from "../src/nucleo/formateador.ts";
-import { EJEMPLOS } from "../web/ejemplos.ts";
+import { formatear } from "../nucleo/formateador.ts";
 
-const raiz = join(import.meta.dirname, "..");
 const da = (nombre: string, antes: string, despues: string) => test(nombre, () => {
   assert.equal(formatear(antes), despues);
   assert.equal(formatear(despues), despues);
@@ -172,15 +167,8 @@ variable Segun = 1
 da("vacío", "\n\n", "");
 test("con un error de sintaxis no hace nada", () => assert.throws(() => formatear("si a {"), /Falta cerrar el «si»/));
 
-test("los ejemplos y las bibliotecas en Ñ están en orden", () => {
-  const todos: [string, string][] = [["ñ/fechas", FECHAS.trimStart()], ["ñ/música", MUSICA.trimStart()], ["ñ/patrones", PATRONES.trimStart()], ...Object.entries(EJEMPLOS),
-    ...readdirSync(join(raiz, "interfaz")).filter((f) => f.endsWith(".enie")).map((f): [string, string] => [f, readFileSync(join(raiz, "interfaz", f), "utf8").replaceAll("\r\n", "\n")]),
-    ...readdirSync(join(raiz, "ejemplos"), { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".enie")).map((f): [string, string] => [f, readFileSync(join(raiz, "ejemplos", f), "utf8").replaceAll("\r\n", "\n")])];
-  for (const [nombre, codigo] of todos) assert.equal(formatear(codigo), codigo, nombre);
-});
-
 test("enie formatear conserva los saltos de línea, y --comprobar no escribe", () => {
-  const dir = mkdtempSync(join(tmpdir(), "enie-")), cli = join(raiz, "src/cli.ts"), a = join(dir, "a.enie"), b = join(dir, "b.enie"), c = join(dir, "c.enie");
+  const dir = mkdtempSync(join(tmpdir(), "enie-")), cli = join(import.meta.dirname, "../enie.ts"), a = join(dir, "a.enie"), b = join(dir, "b.enie"), c = join(dir, "c.enie");
   try {
     writeFileSync(a, "si a{\r\nb()\r\n}\r\n");
     writeFileSync(b, "b()\n");

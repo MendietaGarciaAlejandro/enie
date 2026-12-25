@@ -9,10 +9,10 @@ import { after, test } from "node:test";
 
 /** Las apps que crea «enie app», abiertas y usadas de verdad. */
 
-const raiz = resolve(import.meta.dirname, ".."), dir = mkdtempSync(join(tmpdir(), "enie apps ñ-")), procesos: ChildProcess[] = [];
+const raiz = resolve(import.meta.dirname, "../.."), dir = mkdtempSync(join(tmpdir(), "enie apps ñ-")), procesos: ChildProcess[] = [];
 after(() => { for (const p of procesos) p.kill("SIGKILL"); rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); });
 
-const enie = (...args: string[]) => new Promise<[number, string]>((r) => execFile(process.execPath, [join(raiz, "src/cli.ts"), ...args], { cwd: dir }, (e, a, b) => r([e ? Number(e.code) || 1 : 0, `${a}${b}`.trim()])));
+const enie = (...args: string[]) => new Promise<[number, string]>((r) => execFile(process.execPath, [join(raiz, "lenguaje/enie.ts"), ...args], { cwd: dir }, (e, a, b) => r([e ? Number(e.code) || 1 : 0, `${a}${b}`.trim()])));
 const puertoLibre = () => new Promise<number>((r) => { const s = createServer().listen(0, "127.0.0.1", () => { const { port } = s.address() as AddressInfo; s.close(() => r(port)); }); });
 async function hasta<T>(f: () => T | Promise<T>, que: string, max = 30_000): Promise<NonNullable<T>> {
   let ultimo: unknown;

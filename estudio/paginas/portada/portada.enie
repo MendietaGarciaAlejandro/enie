@@ -1,4 +1,4 @@
-// La portada de la web de Ñ. Para verla: node src/cli.ts web portada/portada.enie
+// La portada de la web de Ñ. Para verla: node enie.ts web estudio/paginas/portada/portada.enie
 usar "ñ/web"
 usar "ñ/enie"
 

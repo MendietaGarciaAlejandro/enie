@@ -35,14 +35,14 @@ Necesitas Node 24 o posterior.
 ```
 npm install
 npm run web                                   editor musical en http://localhost:4321
-node src/cli.ts ejemplos/hola.enie            ejecutar un programa
-node src/cli.ts revisar ejemplos/hola.enie    buscar errores sin ejecutar
-node src/cli.ts probar ejemplos               pasar las pruebas que haya en una carpeta
-node src/cli.ts formatear ejemplos            ordenar el código; con --comprobar no cambia nada
-node src/cli.ts compilar ejemplos/hola.enie   crear un .mjs que funciona con Node, sin Ñ
-node src/cli.ts app ejemplos/tareas.enie      hacer una app de escritorio con una página o un servidor
-node src/cli.ts contraseña gestion.db         poner otra contraseña a quien la haya olvidado
-node src/cli.ts web ejemplos/tareas.enie      ver una página hecha en Ñ; con una carpeta detrás, crearla para publicarla
+node enie.ts ejemplos/hola.enie               ejecutar un programa
+node enie.ts revisar ejemplos/hola.enie       buscar errores sin ejecutar
+node enie.ts probar ejemplos                  pasar las pruebas que haya en una carpeta
+node enie.ts formatear ejemplos               ordenar el código; con --comprobar no cambia nada
+node enie.ts compilar ejemplos/hola.enie      crear un .mjs que funciona con Node, sin Ñ
+node enie.ts app ejemplos/tareas.enie         hacer una app de escritorio con una página o un servidor
+node enie.ts contraseña gestion.db            poner otra contraseña a quien la haya olvidado
+node enie.ts web ejemplos/tareas.enie         ver una página hecha en Ñ; con una carpeta detrás, crearla para publicarla
 npm run escritorio                            app de escritorio
 npm run escritorio:instalador                 la app para este sistema, en instaladores/
 npm run vscode                                extensión de VS Code, en instaladores/
@@ -401,7 +401,7 @@ en_vivo "ritmo" {
 }
 ```
 
-Las listas tienen también `espejo`, `girada`, `estirada`, `barajada` y `circular`. Están escritas en Ñ, en [musica-enie.ts](src/biblioteca/musica-enie.ts).
+Las listas tienen también `espejo`, `girada`, `estirada`, `barajada` y `circular`. Están escritas en Ñ, en [musica-enie.ts](musica/biblioteca/musica-enie.ts).
 
 ### Patrones
 
@@ -579,8 +579,8 @@ página("Saludos") {
 El bloque de `página` dice qué se ve, con los `si` y `para` de siempre. No hay que actualizar nada: cuando cambia una variable, Ñ lo repite y toca en la pantalla solo lo que es distinto.
 
 ```
-node src/cli.ts web ejemplos/tareas.enie            la abre en http://localhost:4300 y la recarga al guardar
-node src/cli.ts web ejemplos/tareas.enie sitio      la crea en una carpeta, para subirla a cualquier alojamiento
+node enie.ts web ejemplos/tareas.enie               la abre en http://localhost:4300 y la recarga al guardar
+node enie.ts web ejemplos/tareas.enie sitio         la crea en una carpeta, para subirla a cualquier alojamiento
 ```
 
 Mientras la haces, los errores se ven en la propia página, con su línea. Todos los elementos están en la [referencia](REFERENCIA.md#ñweb), y [tareas.enie](ejemplos/tareas.enie) es una aplicación completa.
@@ -620,13 +620,13 @@ Con `enie compilar`, las páginas van dentro del archivo, si su ruta y su progra
 Lo que devuelve el bloque es la respuesta. En la página, `constante ts: Lista<Tarea> = pedir("/tareas")` la recibe con su tipo. El servidor y la página pueden usar el mismo archivo para las estructuras que comparten, como en la [pizarra](ejemplos/pizarra/servidor.enie), que se prueba con:
 
 ```
-node src/cli.ts ejemplos/pizarra/servidor.enie
+node enie.ts ejemplos/pizarra/servidor.enie
 ```
 
 El [programa de gestión](ejemplos/gestion/servidor.enie) es el ejemplo más completo: usuarios con contraseña, clientes, borradores, facturas numeradas con su IVA, cobros, vencimientos y la factura lista para imprimir o guardar en PDF. Cada cosa está en su archivo: las cuentas ([modelo.enie](ejemplos/gestion/modelo.enie)), la base de datos ([datos.enie](ejemplos/gestion/datos.enie)), lo que se ve ([pagina.enie](ejemplos/gestion/pagina.enie)) y sus [pruebas](ejemplos/gestion/pruebas.enie). Es una muestra de lo que se puede hacer, no un programa para facturar de verdad: no cumple lo que la ley pide a los programas de facturación.
 
 ```
-node src/cli.ts ejemplos/gestion/servidor.enie
+node enie.ts ejemplos/gestion/servidor.enie
 ```
 
 Solo atiende a tu equipo; a toda la red, con `escuchar(8080, red: verdadero)`.
@@ -655,7 +655,7 @@ Así todo está cerrado menos lo que se nombra, también lo que añadas después
 **Si alguien olvida su contraseña**, quien administra puede ponerle otra con `cuentas.cambiar_contraseña`. Si la olvida quien administra, se cambia en el equipo donde está la base de datos, aunque el servidor esté en marcha:
 
 ```
-node src/cli.ts contraseña datos.db
+node enie.ts contraseña datos.db
 ```
 
 No pide la de antes, porque quien puede tocar ese archivo ya puede hacer lo que quiera con él: guárdalo donde solo llegues tú. Con un servidor, en vez del archivo va su dirección, entre comillas: `"postgres://usuario:contraseña@servidor/base"`.
@@ -667,8 +667,8 @@ No pide la de antes, porque quien puede tocar ese archivo ya puede hacer lo que 
 Una página o un servidor hechos en Ñ pueden ser también una app, con su ventana y sin navegador:
 
 ```
-node src/cli.ts app ejemplos/tareas.enie apps --nombre="Mis tareas"
-node src/cli.ts app ejemplos/gestion/servidor.enie apps --nombre="Gestión" --version=1.2.0 --instalador
+node enie.ts app ejemplos/tareas.enie apps --nombre="Mis tareas"
+node enie.ts app ejemplos/gestion/servidor.enie apps --nombre="Gestión" --version=1.2.0 --instalador
 ```
 
 Sin `--instalador` deja la app suelta en esa carpeta, lista para abrir; con él, un instalador para Windows, un `.dmg` para Mac o un `.AppImage` para Linux. Siempre es para el sistema en que se crea, y ocupa unos 300 MB, porque lleva dentro un navegador entero.
@@ -685,7 +685,7 @@ No van firmadas, así que Windows y Mac avisan al abrirlas la primera vez. Los p
 Una página de Ñ puede ser también una app de Android 8 o posterior. La de Ñ en vivo, por ejemplo:
 
 ```
-node src/cli.ts app interfaz/principal.enie apps --android --nombre="Ñ en vivo" --version=0.7.0
+node enie.ts app estudio/paginas/editor/principal.enie apps --android --nombre="Ñ en vivo" --version=0.7.0
 ```
 
 Deja un archivo `.apk`, que se copia al móvil y se abre allí; Android pide permiso para instalar apps que no vienen de Google Play. Hacen falta Java 17 o posterior y las herramientas de Android, que vienen con Android Studio.
@@ -719,11 +719,17 @@ Si encuentras un fallo en Ñ, en [SECURITY.md](SECURITY.md) pone cómo contarlo.
 
 ## Publicar una versión
 
-GitHub pasa las pruebas en Windows, Mac y Linux con cada cambio que se sube. Para publicar, cambia `version` en `package.json` y en `vscode/package.json`, cuenta lo nuevo en [CAMBIOS.md](CAMBIOS.md), guarda el commit, une `dev` a `main` y sube una etiqueta con el mismo número:
+GitHub pasa las pruebas en Windows, Mac y Linux con cada cambio que se sube. Para publicar, cambia `version` en `vscode/package.json`, y en los demás con esta orden:
 
 ```
-git tag v0.7.0
-git push origin v0.7.0
+npm version 0.8.0 --no-git-tag-version --workspaces --include-workspace-root
+```
+
+Después cuenta lo nuevo en [CAMBIOS.md](CAMBIOS.md), guarda el commit, une `dev` a `main` y sube una etiqueta con el mismo número:
+
+```
+git tag v0.8.0
+git push origin v0.8.0
 ```
 
 GitHub crea las apps de los tres sistemas y la extensión de VS Code, prueba las apps y, si todo va bien, las publica en *Releases*. Para crearlas sin publicar, lanza «Publicar» a mano desde la pestaña *Actions*.
@@ -738,18 +744,14 @@ Descarga la extensión publicada, comprueba que es la misma que sale de este có
 
 ## Por dentro
 
-```
-src/nucleo       léxico → sintaxis → comprobador de tipos → generador de JavaScript
-src/ejecucion    lo que necesita un programa en marcha: hilos, Decimal, operaciones
-src/biblioteca   los módulos ñ/…: sus firmas se escriben en Ñ y su código en TypeScript
-src/cli.ts       la orden enie
-vscode           la extensión de VS Code; lo que sabe del código está en src/nucleo/asistente.ts
-rendimiento      los mismos programas en Ñ y en JavaScript, para comparar: node rendimiento/medir.ts
-web              el sonido (audio.ts), el campo donde se escribe (campo.ts) y los ejemplos
-portada          la portada de la web, escrita en Ñ
-estudio          Ñ Studio, en pruebas: node src/cli.ts web estudio/estudio.enie
-interfaz         la interfaz, escrita en Ñ: editor.enie (la ventana), escritorio.enie (la app) y principal.enie (la web)
-escritorio       lo que la app necesita del sistema: principal.ts (ventana, menús y diálogos) y biblioteca.ts (archivos)
-```
+Ñ está repartido en paquetes. Cada uno tiene su carpeta y un README que cuenta qué hay en ella:
 
-Las funciones que pueden pausarse se traducen a generadores; las demás, a funciones normales, que son más rápidas.
+| Carpeta | Qué es |
+|---|---|
+| [lenguaje](lenguaje/README.md) | El compilador, las bibliotecas que no son de música, las páginas, los servidores, las apps y la orden `enie`. No necesita nada de los demás |
+| [musica](musica/README.md) | `ñ/música`, `ñ/patrones`, `ñ/midi` y `ñ/osc`, y cómo suenan |
+| [estudio](estudio/README.md) | Ñ en vivo y Ñ Studio, con sus pantallas escritas en Ñ, y la portada de la web |
+| [escritorio](escritorio/README.md) | La app de escritorio |
+| [vscode](vscode/README.md) | La extensión de VS Code |
+
+`enie.ts` es la orden con todo. Para usar el lenguaje solo, sin la música, está `node lenguaje/enie.ts`. Si al traer cambios de GitHub no encuentra `@enie/lenguaje`, falta un `npm install`: es lo que enlaza las carpetas.

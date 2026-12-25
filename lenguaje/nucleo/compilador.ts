@@ -1,11 +1,6 @@
 import type { Sent } from "./arbol.ts";
-import { ESTUDIO } from "../biblioteca/estudio-enie.ts";
 import { FECHAS } from "../biblioteca/fechas.ts";
-import { MIDI } from "../biblioteca/midi-enie.ts";
-import { MUSICA } from "../biblioteca/musica-enie.ts";
-import { OSC } from "../biblioteca/osc-enie.ts";
 import { USUARIOS } from "../biblioteca/usuarios-enie.ts";
-import { PATRONES } from "../biblioteca/patrones.ts";
 import { Comprobador, propagar, type Ayuda, type Exportados } from "./comprobador.ts";
 import { ErroresCompilacion, ErrorEnie, parecido } from "./errores.ts";
 import { generar, type CodigoModulo, type Opciones } from "./generador.ts";
@@ -19,16 +14,22 @@ export interface Entorno {
   resolver(desde: string, ruta: string): string;
   /** Firmas de cada biblioteca hecha en JavaScript: "ñ/tiempo" → "función dormir(…)". */
   firmas: Record<string, string>;
+  /** Bibliotecas escritas en Ñ, además de las del lenguaje: "ñ/música" → su código. Se compilan con el programa, como un archivo más. */
+  escritas?: Record<string, string>;
   /** Bibliotecas que existen, pero no en este entorno. */
   ausentes?: Record<string, string>;
+  /** Textos que valen en un parámetro, para sugerirlos: "acorde.tipo" → mayor, menor… Con «*», en el de cualquier función. */
+  valores?: Record<string, readonly string[]>;
 }
 export interface Modulo extends CodigoModulo { id: string }
 export interface Programa { modulos: Modulo[]; entrada: string; externos: string[]; bibliotecas: string[] }
 
-/** Bibliotecas escritas en Ñ: se compilan con el programa, como un archivo más. */
-const ESCRITAS: Record<string, string> = { "ñ/estudio": ESTUDIO, "ñ/fechas": FECHAS, "ñ/musica": MUSICA, "ñ/patrones": PATRONES, "ñ/midi": MIDI, "ñ/osc": OSC, "ñ/usuarios": USUARIOS };
-/** La parte de una biblioteca que está en JavaScript. Se puede usar, pero no se anuncia. */
-const INTERNAS = new Set(["ñ/motor", "ñ/motor_midi", "ñ/motor_osc", "ñ/motor_usuarios"]);
+/** Las del lenguaje que están escritas en Ñ. */
+const PROPIAS = { "ñ/fechas": FECHAS, "ñ/usuarios": USUARIOS };
+/** Todas las escritas en Ñ, por su nombre sin tildes. */
+const escritasDe = (e: Entorno) => new Map(Object.entries({ ...PROPIAS, ...e.escritas }).map(([nombre, codigo]) => [sinTildes(nombre), { nombre, codigo }]));
+/** La parte en JavaScript de una biblioteca escrita en Ñ, como «ñ/motor_usuarios». Se puede usar, pero no se anuncia. */
+const esInterna = (n: string) => /^ñ\/motor(_|$)/.test(n);
 
 const firmasListas = new Map<string, Exportados>();
 function exportaBiblioteca(id: string, firmas: string): Exportados {
@@ -37,9 +38,10 @@ function exportaBiblioteca(id: string, firmas: string): Exportados {
   return e;
 }
 
-/** Los nombres que admite `usar`, sin contar los archivos propios ni JavaScript. */
+/** Los nombres que admite `usar`, como se escriben. Sin contar los archivos propios ni JavaScript. */
 export function modulosDisponibles(entorno: Entorno): string[] {
-  return [...Object.keys(entorno.firmas), ...Object.keys(ESCRITAS)].filter((n) => !entorno.ausentes?.[n] && !INTERNAS.has(n)).sort();
+  const escritas = escritasDe(entorno);
+  return [...Object.keys(entorno.firmas), ...escritas.keys()].filter((n) => !entorno.ausentes?.[n] && !esInterna(n)).sort().map((n) => escritas.get(n)?.nombre ?? (n === "ñ/matematicas" ? "ñ/matemáticas" : n));
 }
 
 export interface Revision {
@@ -56,7 +58,7 @@ export function revisar(entrada: string, entorno: Entorno, ayuda: Ayuda = {}): R
   const hechos = new Map<string, Exportados>();
   const arboles: { id: string; arbol: Sent[] }[] = [];
   const enCurso: string[] = [];
-  const externos = new Set<string>(), bibliotecas = new Set<string>();
+  const externos = new Set<string>(), bibliotecas = new Set<string>(), escritas = escritasDe(entorno);
   const comprobadores: Comprobador[] = [];
   /** Un error que no deja seguir. */
   const fallo = (modulo: string, e: ErrorEnie): never => {
@@ -81,15 +83,16 @@ export function revisar(entrada: string, entorno: Entorno, ayuda: Ayuda = {}): R
         hechos.set(nombre, exportaBiblioteca(nombre, entorno.firmas[nombre]));
         continue;
       }
-      if (Object.hasOwn(ESCRITAS, nombre) && !entorno.ausentes?.[nombre]) {
+      const escrita = escritas.get(nombre);
+      if (escrita && !entorno.ausentes?.[nombre]) {
         s.id = nombre;
-        if (!hechos.has(nombre)) modulo(nombre, ESCRITAS[nombre]);
+        if (!hechos.has(nombre)) modulo(nombre, escrita.codigo);
         continue;
       }
       const ausente = entorno.ausentes?.[nombre];
       if (ausente) fallo(id, new ErrorEnie(`"${s.modulo}" no está disponible aquí`, s.pos, ausente));
       if (!s.modulo.startsWith(".")) {
-        const p = parecido(nombre, [...Object.keys(entorno.firmas), ...Object.keys(ESCRITAS)]);
+        const p = parecido(nombre, [...Object.keys(entorno.firmas), ...escritas.keys()]);
         fallo(id, new ErrorEnie(`No existe el módulo "${s.modulo}"`, s.pos, p ? `¿Querías decir "${p}"?` : `Para usar un archivo tuyo: usar "./${s.modulo}"`));
       }
       s.id = entorno.resolver(id, s.modulo);
@@ -125,6 +128,6 @@ export function compilar(entrada: string, entorno: Entorno, opciones: Opciones =
   if (errores.length) throw new ErroresCompilacion(errores);
   return {
     entrada, externos: [...externos], bibliotecas: [...bibliotecas],
-    modulos: arboles.map(({ id, arbol }) => ({ id, ...generar(arbol, { ...opciones, origen: opciones.origen && id === entrada }) })),
+    modulos: arboles.map(({ id, arbol }) => ({ id, ...generar(arbol, { ...opciones, origen: id === entrada ? opciones.origen : undefined }) })),
   };
 }

@@ -1,9 +1,9 @@
-import { MUESTRAS, type Cambiable, type CambioEfecto, type Efecto, type Golpe, type Salida, type Timbre } from "../src/biblioteca/musica.ts";
+import { MUESTRAS, type Cambiable, type CambioEfecto, type Efecto, type Golpe, type Salida, type Timbre } from "../biblioteca/musica.ts";
 import { crearEfecto, type Cadena } from "./efectos.ts";
 import { estirar as estirarMuestras } from "./estirar.ts";
 import { abrirBanco, deGrabaciones, notaEnNombre, tocarInstrumento, type Instrumento } from "./instrumentos.ts";
 import { DURACION, fabricar } from "./percusion.ts";
-import { ErrorEjecucion } from "../src/ejecucion/errores.ts";
+import { ErrorEjecucion } from "@enie/lenguaje/ejecucion/errores.ts";
 import { esSf2 } from "./sf2.ts";
 import { sintetizar, Taller } from "./sintes.ts";
 import { Deslizador, Voz } from "./voz.ts";

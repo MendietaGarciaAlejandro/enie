@@ -1,6 +1,6 @@
-import type { Biblioteca } from "../ejecucion/ejecutor.ts";
-import { ErrorEjecucion } from "../ejecucion/errores.ts";
-import { origen } from "../ejecucion/hilos.ts";
+import type { Biblioteca } from "@enie/lenguaje/ejecucion/ejecutor.ts";
+import { ErrorEjecucion } from "@enie/lenguaje/ejecucion/errores.ts";
+import { origen } from "@enie/lenguaje/ejecucion/hilos.ts";
 import type { MotorMusical } from "./musica.ts";
 
 /** Los aparatos MIDI del equipo. */

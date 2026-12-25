@@ -1,4 +1,4 @@
-import { sinTildes } from "../src/nucleo/lexico.ts";
+import { sinTildes } from "@enie/lenguaje/nucleo/lexico.ts";
 
 /** Sonidos propios, guardados en este navegador (IndexedDB). No se envían a ningún sitio. */
 

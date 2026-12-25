@@ -1,8 +1,8 @@
-import type { Biblioteca } from "../ejecucion/ejecutor.ts";
-import { ErrorEjecucion } from "../ejecucion/errores.ts";
-import { alAzar, AZAR, Azar, Hilo, origen, sembrar, type Espera, type Gen } from "../ejecucion/hilos.ts";
-import { llamar, recibe } from "../ejecucion/runtime.ts";
-import { sinTildes } from "../nucleo/lexico.ts";
+import type { Biblioteca } from "@enie/lenguaje/ejecucion/ejecutor.ts";
+import { ErrorEjecucion } from "@enie/lenguaje/ejecucion/errores.ts";
+import { alAzar, AZAR, Azar, Hilo, origen, sembrar, type Espera, type Gen } from "@enie/lenguaje/ejecucion/hilos.ts";
+import { llamar, recibe } from "@enie/lenguaje/ejecucion/runtime.ts";
+import { sinTildes } from "@enie/lenguaje/nucleo/lexico.ts";
 
 /** `mezcla`, `cantidad` y `resonancia` van de 0 a 1; `segundos` es el tiempo del eco o del trémolo; `corte`, en hercios. */
 export interface Efecto {

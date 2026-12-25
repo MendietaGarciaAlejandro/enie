@@ -1,7 +1,7 @@
-import type { Audio } from "./audio.ts";
-import { notaEnNombre } from "./instrumentos.ts";
-import { esSf2 } from "./sf2.ts";
-import { borrar, guardados, guardar, nombreDe, problema } from "./sonidos.ts";
+import type { Audio } from "@enie/musica/sonido/audio.ts";
+import { notaEnNombre } from "@enie/musica/sonido/instrumentos.ts";
+import { esSf2 } from "@enie/musica/sonido/sf2.ts";
+import { borrar, guardados, guardar, nombreDe, problema } from "@enie/musica/sonido/sonidos.ts";
 
 /** Los sonidos y bancos que añade cada persona: suenan por su nombre y se recuerdan en su navegador. */
 

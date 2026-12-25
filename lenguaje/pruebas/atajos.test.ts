@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Decimal } from "../src/ejecucion/decimal.ts";
+import { Decimal } from "../ejecucion/decimal.ts";
 import { correr } from "./ayuda.ts";
 
 /** Los atajos que hacen rápido el código generado no pueden cambiar lo que da un programa. */

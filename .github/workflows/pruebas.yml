@@ -62,7 +62,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node --test pruebas/bases.test.ts
+      - run: node --test lenguaje/pruebas/bases.test.ts
         env:
           ENIE_POSTGRES: postgres://postgres:pruebas@127.0.0.1:5432/postgres
           ENIE_MYSQL: mysql://root:pruebas@127.0.0.1:3306/pruebas

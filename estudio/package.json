@@ -1,0 +1,22 @@
+{
+  "name": "@enie/estudio",
+  "version": "0.7.0",
+  "private": true,
+  "description": "Ñ en vivo y Ñ Studio: los editores, las canciones con bloques y sus páginas",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    "./*": "./*"
+  },
+  "scripts": {
+    "pruebas": "node --test \"pruebas/*.test.ts\""
+  },
+  "dependencies": {
+    "@enie/lenguaje": "*",
+    "@enie/musica": "*"
+  },
+  "author": "Proyecto Ñ",
+  "license": "AGPL-3.0-only"
+}

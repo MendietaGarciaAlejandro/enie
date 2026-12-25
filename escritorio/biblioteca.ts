@@ -2,10 +2,10 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { ipcRenderer, webUtils } from "electron";
-import { archivoReal, piezas } from "../src/biblioteca/web.ts";
-import type { Biblioteca } from "../src/ejecucion/ejecutor.ts";
-import { ErrorEjecucion } from "../src/ejecucion/errores.ts";
-import { Hilo } from "../src/ejecucion/hilos.ts";
+import { archivoReal, piezas } from "@enie/lenguaje/biblioteca/web.ts";
+import type { Biblioteca } from "@enie/lenguaje/ejecucion/ejecutor.ts";
+import { ErrorEjecucion } from "@enie/lenguaje/ejecucion/errores.ts";
+import { Hilo } from "@enie/lenguaje/ejecucion/hilos.ts";
 import { FIRMAS_ESCRITORIO } from "./firmas.ts";
 
 /** ñ/escritorio: lo que la interfaz, escrita en Ñ, necesita del sistema. Es solo para esta app. */

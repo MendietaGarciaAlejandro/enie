@@ -10,8 +10,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { after, test } from "node:test";
-import { fabricarBanco } from "./banco.ts";
-import { cancionDePrueba, enWav } from "./cancion-de-prueba.ts";
+import { fabricarBanco } from "@enie/musica/pruebas/banco.ts";
+import { cancionDePrueba, enWav } from "@enie/estudio/pruebas/cancion-de-prueba.ts";
 import { modeloDePrueba } from "./modelo-de-prueba.ts";
 
 /**
@@ -19,7 +19,7 @@ import { modeloDePrueba } from "./modelo-de-prueba.ts";
  * Con ENIE_APP se prueba una app ya empaquetada en vez de la de desarrollo.
  */
 
-const raiz = resolve(import.meta.dirname, "..");
+const raiz = resolve(import.meta.dirname, "../..");
 const empaquetada = process.env.ENIE_APP;
 const [ejecutable, base] = empaquetada
   ? [resolve(empaquetada), [] as string[]]

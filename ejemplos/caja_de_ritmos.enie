@@ -1,4 +1,4 @@
-// Una caja de ritmos en una página. Para abrirla: node src/cli.ts web ejemplos/caja_de_ritmos.enie
+// Una caja de ritmos en una página. Para abrirla: node enie.ts web ejemplos/caja_de_ritmos.enie
 usar "ñ/web"
 usar "ñ/música"
 

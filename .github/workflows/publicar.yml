@@ -52,14 +52,14 @@ jobs:
       - name: Crear la extensión de VS Code
         if: runner.os == 'Linux'
         run: npm run vscode
-      # Mac guarda la «Ñ» de los archivos como «N» más tilde. Si el nombre de la app (extendInfo, en package.json)
+      # Mac guarda la «Ñ» de los archivos como «N» más tilde. Si el nombre de la app (extendInfo, en escritorio/instalador.json)
       # no está escrito igual, no encuentra sus programas auxiliares y se cierra al abrirse.
       - name: Probar la app creada
         timeout-minutes: 10
         run: |
           app=(${{ matrix.app }})
           export ENIE_APP="${app[0]}"
-          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node --test pruebas/escritorio.ts
+          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node --test escritorio/pruebas/escritorio.ts
       - name: Mirar por qué no va en Mac
         if: failure() && runner.os == 'macOS'
         run: |

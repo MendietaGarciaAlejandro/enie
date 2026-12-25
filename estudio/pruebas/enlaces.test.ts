@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EJEMPLOS } from "../web/ejemplos.ts";
-import { desempaquetar, empaquetar } from "../web/enlaces.ts";
+import { EJEMPLOS } from "../editor/ejemplos.ts";
+import { desempaquetar, empaquetar } from "../editor/enlaces.ts";
 
 test("un programa va y vuelve en un enlace", async () => {
   for (const x of ["", "ñ", `mostrar("¡Olé! 🎵 {1 + 1}")\r\n\tfin`, ...Object.values(EJEMPLOS)]) {

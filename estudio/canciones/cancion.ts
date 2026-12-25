@@ -1,4 +1,4 @@
-import { analizarLexico, normalizar, sinTildes, type Token } from "./lexico.ts";
+import { analizarLexico, normalizar, sinTildes, type Token } from "@enie/lenguaje/nucleo/lexico.ts";
 
 /**
  * La canción que hay escrita en un programa, para verla y moverla como una línea de tiempo.

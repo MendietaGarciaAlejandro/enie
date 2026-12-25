@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, systemPreferences, utilityProcess, type MenuItemConstructorOptions } from "electron";
 import type { MenuPropio } from "./biblioteca.ts";
-import { CARPETA } from "./estanteria.ts";
+import { CARPETA } from "@enie/estudio/estanteria.ts";
 import { abrirEstudio, esEstudio, registrarEstudio } from "./estudio.ts";
 import { DEMUCS, Separador } from "./separador.ts";
 
@@ -161,7 +161,7 @@ const menu: MenuItemConstructorOptions[] = [
   },
 ];
 
-// Fuera de Mac la ventana no tiene marco del sistema: la página dibuja estos mismos menús (interfaz/marco.enie).
+// Fuera de Mac la ventana no tiene marco del sistema: la página dibuja estos mismos menús (estudio/paginas/editor/marco.enie).
 const entradas = () => (Menu.getApplicationMenu()?.items ?? []).map((m) => ({ etiqueta: m.label.replace("&", ""), items: m.submenu!.items }));
 const TECLAS: [string, string][] = [["CmdOrCtrl", "Ctrl"], ["Shift", "Mayús"], ["Enter", "Intro"], ["Plus", "más"]];
 const atajo = (a: unknown) => (typeof a === "string" ? TECLAS.reduce((s, [de, por]) => s.replace(de, por), a) : "");

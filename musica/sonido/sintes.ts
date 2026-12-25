@@ -1,4 +1,4 @@
-import type { Cambiable, Timbre } from "../src/biblioteca/musica.ts";
+import type { Cambiable, Timbre } from "../biblioteca/musica.ts";
 import { Deslizador, Voz } from "./voz.ts";
 
 /** Los sintetizadores: cada uno es una receta, y `sintetizar` sabe tocarlas todas. */

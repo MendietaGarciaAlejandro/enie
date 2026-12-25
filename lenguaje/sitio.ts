@@ -4,15 +4,27 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { archivoDe, trocear } from "./biblioteca/http.ts";
 import { construir } from "./construir.ts";
-import type { Programa } from "./nucleo/compilador.ts";
+import type { Entorno, Programa } from "./nucleo/compilador.ts";
+import { enPagina, enTerminal, SOLO_FUERA, type Paquete } from "./paquete.ts";
 
 /** La orden «enie web»: enseña una página escrita en Ñ mientras se hace, o la crea para publicarla. */
 
-/** Lo que no hay en un navegador. */
-const SOLO_FUERA = "No se puede usar en una página";
-export const AUSENTES_WEB: Record<string, string> = {
-  "ñ/archivos": SOLO_FUERA, "ñ/datos": SOLO_FUERA, "ñ/osc": SOLO_FUERA, "ñ/servidor": SOLO_FUERA, "ñ/usuarios": SOLO_FUERA, "ñ/pruebas": "Las pruebas se pasan con «enie probar»",
+const AUSENTES: Record<string, string> = {
+  "ñ/archivos": SOLO_FUERA, "ñ/datos": SOLO_FUERA, "ñ/servidor": SOLO_FUERA, "ñ/usuarios": SOLO_FUERA, "ñ/pruebas": "Las pruebas se pasan con «enie probar»",
 };
+/** Las del lenguaje que están en JavaScript y sí se pueden usar en una página. */
+const EN_PAGINA = ["ñ/matematicas", "ñ/tiempo", "ñ/red", "ñ/web"];
+/** Lo que una página solo puede usar dentro de una app. */
+const SOLO_EN_APP = ["ñ/archivos", "ñ/datos"];
+
+/** De lo que hay en la terminal, lo que se puede usar en una página. La de una app llega también a los archivos del equipo. */
+export function entornoDePagina(terminal: Entorno, paquetes: readonly Paquete[], enApp = false): Entorno {
+  const hay = [...EN_PAGINA, ...paquetes.flatMap((q) => q.enPagina ?? []), ...(enApp ? SOLO_EN_APP : [])];
+  return {
+    ...terminal, firmas: Object.fromEntries(hay.map((n) => [n, terminal.firmas[n]])),
+    ausentes: Object.fromEntries(Object.entries(Object.assign({}, AUSENTES, ...paquetes.map((q) => q.ausentes)) as Record<string, string>).filter(([n]) => !hay.includes(n))),
+  };
+}
 
 const escapar = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
 const html = (dentro: string, cabecera = "<title>Ñ</title>") => `<!doctype html>
@@ -38,42 +50,41 @@ const RECARGAR = `new EventSource("/cambios").onmessage = () => location.reload(
 /** Los módulos de un programa como código de JavaScript, para ponerlos dentro de otro. */
 export const comoCodigo = (p: Programa): string => `[${sinRutas(p).modulos.map((m) => `[${JSON.stringify(m.id)}, function* ($, $m) {\n${m.codigo}\n}]`).join(",\n")}]`;
 
-/** Lo que una página solo puede usar dentro de una app. */
-export const SOLO_EN_APP = ["ñ/archivos", "ñ/datos"];
 export const necesitaNode = (p: Programa): boolean => p.bibliotecas.some((b) => SOLO_EN_APP.includes(b)) || p.externos.some((x) => x !== "js");
 
+const importar = (nombre: string, archivo: string) => `import { preparar as ${nombre} } from ${JSON.stringify(archivo)};\n`;
+
 /** `enApp`: es para la ventana de una app, que puede llegar a los archivos del equipo. */
-async function empaquetar(p: Programa, desarrollo: boolean, recargar = desarrollo, enApp = false): Promise<string> {
+async function empaquetar(p: Programa, paquetes: readonly Paquete[], desarrollo: boolean, recargar = desarrollo, enApp = false): Promise<string> {
   const externos = p.externos.filter((x) => x !== "js"), aqui = fileURLToPath(new URL(".", import.meta.url));
-  const importar = externos.map((x, i) => `import * as x${i} from ${JSON.stringify(x.slice(3))};`).join("\n"), suyos = `{ ${externos.map((x, i) => `${JSON.stringify(x)}: x${i}`).join(", ")} }`;
-  // El sonido ocupa lo suyo: solo va en las páginas que lo usan.
-  const suena = p.bibliotecas.includes("ñ/motor"), musica = suena ? `(f) => prepararMusica(f, ${p.bibliotecas.includes("ñ/motor_midi")})` : "undefined";
-  const propia = p.bibliotecas.includes("ñ/enie"), node = enApp && necesitaNode(p);
-  const mas = `{ ${[...(propia ? ['"ñ/enie": crearEnie()'] : []), ...(node ? ['"ñ/archivos": archivos', '"ñ/datos": datos'] : [])].join(", ")} }`;
+  const ajenos = externos.map((x, i) => `import * as x${i} from ${JSON.stringify(x.slice(3))};`).join("\n"), suyos = `{ ${externos.map((x, i) => `${JSON.stringify(x)}: x${i}`).join(", ")} }`;
+  // La música, por ejemplo, ocupa lo suyo: solo va en las páginas que la usan.
+  const usados = enPagina(paquetes, p.bibliotecas), node = enApp && necesitaNode(p);
+  const opciones = `{ ${[`partes: [${usados.map((_, i) => `p${i}`).join(", ")}]`, `usadas: ${JSON.stringify(p.bibliotecas)}`, ...(node ? ['mas: { "ñ/archivos": archivos, "ñ/datos": datos }'] : []), ...(desarrollo ? ["programa: p"] : [])].join(", ")} }`;
   // Los archivos que nombra el programa se cuentan desde la carpeta de datos de la app.
   const enSusDatos = node ? `import { archivos, datos } from ${JSON.stringify(join(aqui, "biblioteca/servidor.ts"))};\nprocess.chdir(process.argv.find((a) => a.startsWith("--enie-datos=")).slice(13));\n` : "";
   const codigo = desarrollo
     // Como texto, para que un error pueda decir en qué línea de Ñ está.
-    ? `import { cargar } from ${JSON.stringify(join(aqui, "ejecucion/ejecutor.ts"))};\nconst p = ${JSON.stringify(p)};\niniciarWeb(cargar(p), ${suyos}, p, ${musica}, ${mas});\n${recargar ? RECARGAR : ""}`
-    : `iniciarWeb(${comoCodigo(p)}, ${suyos}, undefined, ${musica}, ${mas});`;
+    ? `import { cargar } from ${JSON.stringify(join(aqui, "ejecucion/ejecutor.ts"))};\nconst p = ${JSON.stringify(p)};\niniciarWeb(cargar(p), ${suyos}, ${opciones});\n${recargar ? RECARGAR : ""}`
+    : `iniciarWeb(${comoCodigo(p)}, ${suyos}, ${opciones});`;
   const r = await construir({
-    stdin: { contents: `import { iniciarWeb } from ${JSON.stringify(join(aqui, "navegador.ts"))};\n${suena ? `import { prepararMusica } from ${JSON.stringify(join(aqui, "navegador-musica.ts"))};\n` : ""}${propia ? `import { crearEnie } from ${JSON.stringify(join(aqui, "navegador-enie.ts"))};\n` : ""}${importar}\n${enSusDatos}${codigo}`, resolveDir: dirname(p.entrada), loader: "js" },
+    stdin: { contents: `import { iniciarWeb } from ${JSON.stringify(join(aqui, "navegador.ts"))};\n${usados.map((q, i) => importar(`p${i}`, join(q.carpeta, "navegador.ts"))).join("")}${ajenos}\n${enSusDatos}${codigo}`, resolveDir: dirname(p.entrada), loader: "js" },
     bundle: true, format: "iife", platform: node ? "node" : "browser", external: node ? ["electron", "pg-native"] : [], target: "es2024", minify: !desarrollo, charset: "utf8", write: false, logLevel: "silent",
   });
   return r.outputFiles[0].text;
 }
 
-/** Crea una carpeta que funciona en cualquier alojamiento de páginas. */
 /** Una app solo ejecuta lo que lleva dentro. El editor y algunas librerías sí necesitan crear código sobre la marcha. */
-const soloLoSuyo = (p: Programa) => `<meta http-equiv="Content-Security-Policy" content="script-src 'self' blob:${p.bibliotecas.includes("ñ/enie") || p.externos.some((x) => x !== "js") ? " 'unsafe-eval'" : ""}; object-src 'none'; base-uri 'none'">`;
-export async function crearSitio(p: Programa, carpeta: string, enApp = false, cerrada = enApp): Promise<void> {
-  const app = await empaquetar(p, false, false, enApp);
+const soloLoSuyo = (p: Programa, paquetes: readonly Paquete[]) => `<meta http-equiv="Content-Security-Policy" content="script-src 'self' blob:${enPagina(paquetes, p.bibliotecas).some((q) => q.creaCodigo) || p.externos.some((x) => x !== "js") ? " 'unsafe-eval'" : ""}; object-src 'none'; base-uri 'none'">`;
+/** Crea una carpeta que funciona en cualquier alojamiento de páginas. */
+export async function crearSitio(p: Programa, paquetes: readonly Paquete[], carpeta: string, enApp = false, cerrada = enApp): Promise<void> {
+  const app = await empaquetar(p, paquetes, false, false, enApp);
   mkdirSync(carpeta, { recursive: true });
   const publico = join(dirname(p.entrada), PUBLICO);
   if (existsSync(publico)) cpSync(publico, carpeta, { recursive: true, filter: (r) => r !== join(publico, CABECERA) });
   const suya = join(publico, CABECERA);
   const cabecera = existsSync(suya) ? readFileSync(suya, "utf8") : "<title>Ñ</title>";
-  writeFileSync(join(carpeta, "index.html"), pagina("app.js", cerrada ? `${soloLoSuyo(p)}\n${cabecera}` : cabecera));
+  writeFileSync(join(carpeta, "index.html"), pagina("app.js", cerrada ? `${soloLoSuyo(p, paquetes)}\n${cabecera}` : cabecera));
   writeFileSync(join(carpeta, "app.js"), app);
 }
 /** Lo publicado no debe contar en qué carpetas de este equipo estaba el programa. */
@@ -86,50 +97,51 @@ function sinRutas(p: Programa): Programa {
 /** Las páginas que sirve un programa, ya hechas, y las carpetas con archivos. */
 export interface PaginasHechas { paginas: Record<string, { html: string; js: string }>; carpetas: string[] }
 /** Busca los servir_página("/", "pagina.enie") de un programa y las crea. `compilar` hace una, dada su ruta. */
-export async function hacerPaginas(p: Programa, leer: (id: string) => string | undefined, compilar: (programa: string) => Programa): Promise<PaginasHechas> {
+export async function hacerPaginas(p: Programa, paquetes: readonly Paquete[], leer: (id: string) => string | undefined, compilar: (programa: string) => Programa): Promise<PaginasHechas> {
   const r: PaginasHechas = { paginas: {}, carpetas: [] };
   for (const { id } of p.modulos) {
     if (id.startsWith("ñ/")) continue;
     const fuente = leer(id) ?? "";
     for (const [, ruta, programa] of fuente.matchAll(/servir_p[aá]gina\(\s*"([^"{]*)"\s*,\s*"([^"{]*)"/g)) {
-      r.paginas[`${ruta} ${programa}`] = { html: pagina(`/${[...trocear(ruta), "app.js"].join("/")}`), js: await empaquetar(compilar(join(dirname(p.entrada), programa)), false) };
+      r.paginas[`${ruta} ${programa}`] = { html: pagina(`/${[...trocear(ruta), "app.js"].join("/")}`), js: await empaquetar(compilar(join(dirname(p.entrada), programa)), paquetes, false) };
     }
     for (const [, carpeta] of fuente.matchAll(/servir_carpeta\(\s*"[^"{]*"\s*,\s*"([^"{]*)"/g)) r.carpetas.push(carpeta);
   }
   return r;
 }
 /** Un programa de Node como código de JavaScript: lo que necesita para funcionar, y él. */
-export function codigoDePrograma(p: Programa, { paginas }: PaginasHechas, enApp = false): string {
+export function codigoDePrograma(p: Programa, paquetes: readonly Paquete[], { paginas }: PaginasHechas, enApp = false): string {
   const externos = p.externos.filter((x) => x !== "js"), aqui = fileURLToPath(new URL(".", import.meta.url));
   const suyo = [...(Object.keys(paginas).length ? [`paginas: ${JSON.stringify(paginas)}`] : []), ...(enApp ? ["carpeta: import.meta.dirname", "app: { puerto: Number(process.env.ENIE_APP_PUERTO), clave: process.env.ENIE_APP_CLAVE, abierto: (puerto) => process.parentPort.postMessage({ puerto }) }"] : [])];
+  const usados = enTerminal(paquetes, p.bibliotecas);
   return `import { iniciar${suyo.length ? ", servidor" : ""} } from ${JSON.stringify(join(aqui, "terminal.ts"))};
-${externos.map((x, i) => `import * as x${i} from ${JSON.stringify(x.slice(3))};`).join("\n")}
+${usados.map((q, i) => importar(`p${i}`, join(q.carpeta, "terminal.ts"))).join("")}${externos.map((x, i) => `import * as x${i} from ${JSON.stringify(x.slice(3))};`).join("\n")}
 ${suyo.length ? `Object.assign(servidor, { ${suyo.join(", ")} });` : ""}
-await iniciar(${comoCodigo(p)}, { ${externos.map((x, i) => `${JSON.stringify(x)}: x${i}`).join(", ")} }, ${p.bibliotecas.includes("ñ/motor")});
+await iniciar(${comoCodigo(p)}, { ${externos.map((x, i) => `${JSON.stringify(x)}: x${i}`).join(", ")} }, [${usados.map((_, i) => `p${i}`).join(", ")}]);
 `;
 }
 
 export type Compilar = () => { programa?: Programa; errores?: string };
 /** La página lista para enseñarla, o una que cuenta los errores que tiene. */
-export async function prepararPagina(compilar: Compilar, app: string, recargar: boolean): Promise<{ html: string; js: string }> {
+export async function prepararPagina(compilar: Compilar, paquetes: readonly Paquete[], app: string, recargar: boolean): Promise<{ html: string; js: string }> {
   const fallo = (s: string) => ({ html: html(`<pre id="enie-error" role="alert" style="white-space:pre-wrap;font:1rem/1.5 ui-monospace,monospace">${escapar(s)}</pre>${recargar ? `<script>${RECARGAR}</script>` : ""}`), js: "" });
   try {
     const { programa, errores } = compilar();
     if (!programa) return fallo(errores!);
-    return { html: pagina(app), js: await empaquetar(programa, true, recargar) };
+    return { html: pagina(app), js: await empaquetar(programa, paquetes, true, recargar) };
     // El programa puede faltar un momento, por ejemplo al cambiar de rama: se dice, y al volver se recarga.
   } catch (e) { return fallo(`No se ha podido crear la página: ${(e as Error).message}`); }
 }
 
 /** Sirve la página en este equipo y la recarga al guardar. `errores` son los de compilación, ya escritos para leer. */
-export async function servirSitio(compilar: Compilar, carpeta: string, puerto: number): Promise<{ servidor: Server; puerto: number }> {
+export async function servirSitio(compilar: Compilar, paquetes: readonly Paquete[], carpeta: string, puerto: number): Promise<{ servidor: Server; puerto: number }> {
   const abiertas = new Set<ServerResponse>();
   let app: ReturnType<typeof prepararPagina> | undefined;
   /** Lo que se enseña es un error; y ha habido cambios desde que se preparó. */
   let fallida = false, cambiada = false;
   const preparar = async () => {
     cambiada = false;
-    const a = await prepararPagina(compilar, "app.js", true);
+    const a = await prepararPagina(compilar, paquetes, "app.js", true);
     fallida = !a.js;
     return a;
   };

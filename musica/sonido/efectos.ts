@@ -1,4 +1,4 @@
-import type { CambioEfecto, Efecto } from "../src/biblioteca/musica.ts";
+import type { CambioEfecto, Efecto } from "../biblioteca/musica.ts";
 import { Deslizador } from "./voz.ts";
 
 /** Un efecto en marcha: el sonido entra por `entrada`. */

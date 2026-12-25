@@ -1,6 +1,6 @@
-import { MUESTRAS, NOTAS, SINTES } from "../biblioteca/musica.ts";
+import { MUESTRAS, NOTAS, SINTES } from "@enie/musica/biblioteca/musica.ts";
 import { funcionesDe } from "./cancion.ts";
-import { analizarLexico, normalizar, sinTildes, type Token } from "./lexico.ts";
+import { analizarLexico, normalizar, sinTildes, type Token } from "@enie/lenguaje/nucleo/lexico.ts";
 
 /**
  * Los bloques que se pueden dibujar: una función que solo tiene una `rejilla({ … })` o unas `notas([ … ])`.

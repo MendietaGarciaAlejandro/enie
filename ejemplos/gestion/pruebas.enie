@@ -1,4 +1,4 @@
-// Para pasarlas: node src/cli.ts probar ejemplos/gestion/pruebas.enie
+// Para pasarlas: node enie.ts probar ejemplos/gestion/pruebas.enie
 usar "ñ/pruebas"
 usar "./modelo"
 usar "./datos"

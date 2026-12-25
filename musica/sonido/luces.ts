@@ -1,9 +1,12 @@
-import type { Sonado } from "../src/biblioteca/musica.ts";
+import type { Sonado } from "../biblioteca/musica.ts";
 
 /** De qué parte del código sale lo que suena, para iluminarla. */
 
 /** Un golpe dura poco: se ilumina al menos esto, para que se vea. */
 const DESTELLO = 0.12;
+
+/** Las funciones que se iluminan: las que suenan y las que ponen en marcha un bucle. Es lo que se le da al compilador en `origen`. */
+export const SE_ILUMINAN: ReadonlySet<string> = new Set(["nota", "tocar", "midi", "en_vivo", "sonar"]);
 
 export type Tramo = [desde: number, hasta: number];
 

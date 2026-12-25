@@ -1,34 +1,37 @@
-import { Audio } from "../web/audio.ts";
-import { Ayudante } from "../web/ayudante.ts";
-import { bloqueNuevo, bloqueVisual, cambiarBloque, instrumentos, llamarFuncion, nombreDeNota, percusiones, type BloqueVisual } from "./nucleo/bloques.ts";
-import { cambiarCancion, cambiarPulsos, pulsosDe, funcionesDe, meterFuncion, pistaNueva, pistasDe, soloFuncion, soloPista, type PistaPuesta } from "./nucleo/cancion.ts";
-import { desempaquetar, empaquetar } from "../web/enlaces.ts";
-import { ayudarAEscribir, colorear, irA, moverCursor, numerar, reemplazar, teclear } from "../web/campo.ts";
-import { EJEMPLOS } from "../web/ejemplos.ts";
-import { LECCIONES } from "../web/lecciones.ts";
-import { Grabadora, nombreDeGrabacion } from "../web/grabar.ts";
-import { PuertoWeb } from "../web/midi.ts";
-import { SonidosPropios, type Propio } from "../web/propios.ts";
-import { arrancarReloj } from "../web/reloj.ts";
-import { escuchar, HZ, MAX_SEGUNDOS, type Partes } from "../web/oido.ts";
-import { Luces, tramosDe, type ConTramos } from "../web/luces.ts";
-import { matematicas, tiempo } from "./biblioteca/comun.ts";
+import { Audio } from "@enie/musica/sonido/audio.ts";
+import { Ayudante } from "./editor/ayudante.ts";
+import { bloqueNuevo, bloqueVisual, cambiarBloque, instrumentos, llamarFuncion, nombreDeNota, percusiones, type BloqueVisual } from "./canciones/bloques.ts";
+import { cambiarCancion, cambiarPulsos, pulsosDe, funcionesDe, meterFuncion, pistaNueva, pistasDe, soloFuncion, soloPista, type PistaPuesta } from "./canciones/cancion.ts";
+import { desempaquetar, empaquetar } from "./editor/enlaces.ts";
+import { ayudarAEscribir, colorear, irA, moverCursor, numerar, reemplazar, teclear } from "./editor/campo.ts";
+import { EJEMPLOS } from "./editor/ejemplos.ts";
+import { LECCIONES } from "./editor/lecciones.ts";
+import { Grabadora, nombreDeGrabacion } from "@enie/musica/sonido/grabar.ts";
+import { PuertoWeb } from "@enie/musica/sonido/midi.ts";
+import { SonidosPropios, type Propio } from "./editor/propios.ts";
+import { arrancarReloj } from "@enie/musica/sonido/reloj.ts";
+import { escuchar, HZ, MAX_SEGUNDOS, type Partes } from "./canciones/oido.ts";
+import { Luces, SE_ILUMINAN, tramosDe, type ConTramos } from "@enie/musica/sonido/luces.ts";
+import { matematicas, tiempo } from "@enie/lenguaje/biblioteca/comun.ts";
 import { FIRMAS_ENIE } from "./biblioteca/enie.ts";
-import { crearMidi } from "./biblioteca/midi.ts";
-import { crearMusica, MotorMusical } from "./biblioteca/musica.ts";
-import { correrPruebas, crearPruebas, type Prueba } from "./biblioteca/pruebas.ts";
-import { red } from "./biblioteca/red.ts";
-import { archivoReal, descargar, piezas } from "./biblioteca/web.ts";
-import { cargar, ejecutarModulos, localizar, type Biblioteca } from "./ejecucion/ejecutor.ts";
-import { ErrorEjecucion } from "./ejecucion/errores.ts";
-import { Hilo } from "./ejecucion/hilos.ts";
-import { crearRuntime } from "./ejecucion/runtime.ts";
-import { completar, explicar } from "./nucleo/asistente.ts";
-import { compilar, type Entorno, type Programa } from "./nucleo/compilador.ts";
-import { ErroresCompilacion, ErrorEnie } from "./nucleo/errores.ts";
-import { formatear } from "./nucleo/formateador.ts";
-import { normalizar } from "./nucleo/lexico.ts";
-import { cancionDe } from "./nucleo/transcripcion.ts";
+import { ESTUDIO } from "./biblioteca/estudio-enie.ts";
+import { ESCRITAS, VALORES } from "@enie/musica/escritas.ts";
+import { crearMidi } from "@enie/musica/biblioteca/midi.ts";
+import { crearMusica, MotorMusical } from "@enie/musica/biblioteca/musica.ts";
+import { correrPruebas, crearPruebas, type Prueba } from "@enie/lenguaje/biblioteca/pruebas.ts";
+import { red } from "@enie/lenguaje/biblioteca/red.ts";
+import { archivoReal, descargar, piezas } from "@enie/lenguaje/biblioteca/web.ts";
+import { cargar, ejecutarModulos, localizar, type Biblioteca } from "@enie/lenguaje/ejecucion/ejecutor.ts";
+import { ErrorEjecucion } from "@enie/lenguaje/ejecucion/errores.ts";
+import { Hilo } from "@enie/lenguaje/ejecucion/hilos.ts";
+import { crearRuntime } from "@enie/lenguaje/ejecucion/runtime.ts";
+import { completar, explicar } from "@enie/lenguaje/nucleo/asistente.ts";
+import { compilar, type Entorno, type Programa } from "@enie/lenguaje/nucleo/compilador.ts";
+import { ErroresCompilacion, ErrorEnie } from "@enie/lenguaje/nucleo/errores.ts";
+import { formatear } from "@enie/lenguaje/nucleo/formateador.ts";
+import { normalizar } from "@enie/lenguaje/nucleo/lexico.ts";
+import type { PrepararPagina } from "@enie/lenguaje/paquete.ts";
+import { cancionDe } from "./canciones/transcripcion.ts";
 
 /** La parte de ñ/enie que hay detrás de una página: el compilador, el sonido y el campo donde se escribe. */
 
@@ -106,9 +109,9 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
       const bibliotecas: Record<string, Biblioteca> = {
         "ñ/pruebas": crearPruebas((x) => pruebas.push(x)), "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/red": red, "ñ/motor": crearMusica(() => motor), "ñ/motor_midi": crearMidi(() => motor, puerto), ...plataforma.bibliotecas(() => motor),
       };
-      const firmas = Object.fromEntries(Object.entries(bibliotecas).map(([n, b]) => [n, b.firmas]));
+      const deTodos = { firmas: Object.fromEntries(Object.entries(bibliotecas).map(([n, b]) => [n, b.firmas])), escritas: { ...ESCRITAS, "ñ/estudio": ESTUDIO }, valores: VALORES, ausentes: { ...AUSENTES, ...plataforma.ausentes } };
 
-      const entorno = (codigo: string, entrada = plataforma.entrada()): Entorno => ({ leer: (id) => (id === entrada ? codigo : plataforma.leer(id)), resolver: plataforma.resolver, firmas, ausentes: { ...AUSENTES, ...plataforma.ausentes } });
+      const entorno = (codigo: string, entrada = plataforma.entrada()): Entorno => ({ leer: (id) => (id === entrada ? codigo : plataforma.leer(id)), resolver: plataforma.resolver, ...deTodos });
 
       /** El segundo que se está oyendo, que va un poco por detrás del que se programa. */
       const oido = () => audio.ahora() - audio.retraso();
@@ -231,7 +234,7 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
           const entrada = ejecutado = plataforma.entrada();
           let p: Programa;
           try {
-            p = compilar(entrada, entorno(codigo), { vigilar: true, origen: true });
+            p = compilar(entrada, entorno(codigo), { vigilar: true, origen: SE_ILUMINAN });
           } catch (e) {
             if (!(e instanceof ErroresCompilacion)) throw e;
             for (const x of e.errores) decir(fallar, fallo(x.message, x.modulo, x.posicion.linea, x.posicion.columna, x.pista));
@@ -409,3 +412,6 @@ export function crearEnie(plataforma: PlataformaEnie = EN_PAGINA): Biblioteca {
     },
   };
 }
+
+/** En una página. La app de escritorio llama a crearEnie con lo suyo. */
+export const preparar: PrepararPagina = () => ({ bibliotecas: { "ñ/enie": crearEnie() } });

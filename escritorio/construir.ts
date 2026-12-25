@@ -2,20 +2,21 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, type BuildOptions } from "esbuild";
-import { matematicas, tiempo } from "../src/biblioteca/comun.ts";
-import { FIRMAS_ENIE } from "../src/biblioteca/enie.ts";
-import { crearWeb } from "../src/biblioteca/web.ts";
-import { compilar } from "../src/nucleo/compilador.ts";
-import { dibujarError, ErroresCompilacion } from "../src/nucleo/errores.ts";
-import type { Programa } from "../src/nucleo/compilador.ts";
-import { comoCodigo, crearSitio } from "../src/sitio.ts";
+import { matematicas, tiempo } from "@enie/lenguaje/biblioteca/comun.ts";
+import { FIRMAS_ENIE } from "@enie/estudio/biblioteca/enie.ts";
+import { PAQUETES } from "@enie/estudio/paquete.ts";
+import { crearWeb } from "@enie/lenguaje/biblioteca/web.ts";
+import { compilar } from "@enie/lenguaje/nucleo/compilador.ts";
+import { dibujarError, ErroresCompilacion } from "@enie/lenguaje/nucleo/errores.ts";
+import type { Programa } from "@enie/lenguaje/nucleo/compilador.ts";
+import { comoCodigo, crearSitio } from "@enie/lenguaje/sitio.ts";
 import { FIRMAS_ESCRITORIO } from "./firmas.ts";
 
 const raiz = fileURLToPath(new URL("..", import.meta.url)), salida = `${raiz}construido/`;
 
 rmSync(salida, { recursive: true, force: true });
 mkdirSync(salida, { recursive: true });
-cpSync(`${raiz}interfaz/publico/estilo.css`, `${salida}estilo.css`);
+cpSync(`${raiz}estudio/paginas/editor/publico/estilo.css`, `${salida}estilo.css`);
 cpSync(`${raiz}escritorio/icono.png`, `${salida}icono.png`);
 // El motor con el que se separan los instrumentos de un audio. Es de Microsoft, con licencia MIT.
 for (const f of ["mjs", "wasm"]) cpSync(`${raiz}node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.${f}`, `${salida}motor/ort-wasm-simd-threaded.${f}`);
@@ -58,13 +59,13 @@ await Promise.all([
   build({ ...comun, entryPoints: [`${raiz}escritorio/principal.ts`], outfile: `${salida}principal.cjs`, format: "cjs" }),
   build({ ...comun, entryPoints: [`${raiz}escritorio/puente.ts`], outfile: `${salida}puente.cjs`, format: "cjs" }),
   // La misma página que en la web, sin nada que venga de fuera.
-  crearSitio(compilada("estudio/estudio.enie"), `${salida}estudio`, false, true),
+  crearSitio(compilada("estudio/paginas/estudio/estudio.enie"), PAQUETES, `${salida}estudio`, false, true),
   // Una página que solo sabe leer los sonidos añadidos en el editor, para Ñ Studio.
-  build({ ...comun, platform: "browser", outfile: `${salida}sonidos.js`, format: "iife", stdin: { contents: 'import { guardados } from "./sonidos.ts"; globalThis.guardados = guardados;', resolveDir: `${raiz}web`, loader: "ts" } }),
+  build({ ...comun, platform: "browser", outfile: `${salida}sonidos.js`, format: "iife", stdin: { contents: 'import { guardados } from "@enie/musica/sonido/sonidos.ts"; globalThis.guardados = guardados;', resolveDir: `${raiz}escritorio`, loader: "ts" } }),
   build({ ...comun, entryPoints: [`${raiz}escritorio/separar.ts`], outfile: `${salida}separar.mjs`, format: "esm" }),
   build({ ...comun, entryPoints: [`${raiz}escritorio/red.ts`], outfile: `${salida}red.cjs`, format: "cjs" }),
   build({
     ...comun, outfile: `${salida}pantalla.js`, format: "iife",
-    stdin: { contents: `import { abrirVentana } from "./pantalla.ts";\nabrirVentana(${comoCodigo(compilada("interfaz/escritorio.enie"))});`, resolveDir: `${raiz}escritorio`, loader: "js" },
+    stdin: { contents: `import { abrirVentana } from "./pantalla.ts";\nabrirVentana(${comoCodigo(compilada("estudio/paginas/editor/escritorio.enie"))});`, resolveDir: `${raiz}escritorio`, loader: "js" },
   }),
 ]);

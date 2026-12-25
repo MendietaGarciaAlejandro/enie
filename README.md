@@ -2,7 +2,7 @@
 
 Un lenguaje de programación en español. Puedes [probarlo en el navegador](https://mendietagarciaalejandro.github.io/enie/), sin instalar nada.
 
-![El editor de Ñ con una canción sonando](portada/publico/editor.png)
+![El editor de Ñ con una canción sonando](estudio/paginas/portada/publico/editor.png)
 
 Programo en Kotlin y en C#, y a las variables y a las funciones les pongo nombres en español. El resto del código sigue en inglés, claro. Ñ empezó como un reto personal: hacer un lenguaje en el que también el resto estuviera en español.
 
@@ -65,7 +65,7 @@ El editor también va en el móvil, con una fila de teclas para los signos que e
 
 <img src="capturas/caja-de-ritmos.png" width="640" alt="Una caja de ritmos en una página, con cuatro pistas de dieciséis pasos">
 
-Esta caja de ritmos es una página escrita en Ñ, [en menos de cien líneas](ejemplos/caja_de_ritmos.enie). El editor también está hecho en Ñ, y [la portada de la web](portada/portada.enie).
+Esta caja de ritmos es una página escrita en Ñ, [en menos de cien líneas](ejemplos/caja_de_ritmos.enie). El editor también está hecho en Ñ, y [la portada de la web](estudio/paginas/portada/portada.enie).
 
 Además se pueden hacer servidores con su base de datos (SQLite, PostgreSQL, MySQL o MariaDB). Hay un [programa de gestión](ejemplos/gestion) de ejemplo, con usuarios, clientes y facturas. Y con `enie app` cualquiera de esos programas se convierte en una app de Windows, Mac o Linux. Las páginas, también en una de Android.
 
@@ -79,7 +79,7 @@ Para ejecutar tus programas desde la terminal hace falta Node 24 o posterior:
 git clone https://github.com/MendietaGarciaAlejandro/enie
 cd enie
 npm install
-node src/cli.ts ejemplos/hola.enie
+node enie.ts ejemplos/hola.enie
 ```
 
 La [guía](GUIA.md) explica todo lo que se puede hacer y la [referencia](REFERENCIA.md) tiene cada función.

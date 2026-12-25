@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { correr, errores, escenario } from "./ayuda.ts";
+import { correr, errores } from "./ayuda.ts";
 
 const N = `función desde(n: Número): Secuencia<Número> { mientras verdadero { producir n\n n += 1 } }\n`;
 const da = (nombre: string, fuente: string, sale: string[], otros?: Record<string, string>) =>
@@ -68,13 +68,6 @@ para f en [A(), B()] { mostrar(f.dar().a_lista()) }`, ["[1]", "[2]"]);
 
 test("el editor corta una secuencia que no acaba", async () => {
   assert.match((await correr(`${N}mostrar(desde(1).filtrar(n => n < 0).primero())`, {}, true))[0], /Este bucle lleva demasiado tiempo/);
-});
-
-test("una melodía infinita en un en_vivo", async () => {
-  const e = escenario();
-  e.evaluar(`constante sig = [Do4, Re4, Mi4].secuencia().repetida().lector()\nen_vivo "a" { nota(sig())\n esperar(0.5) }`);
-  assert.deepEqual(await e.hasta(0.8), ["0 60", "0.25 62", "0.5 64", "0.75 60"]);
-  assert.deepEqual(e.fallos, []);
 });
 
 falla("esperar dentro", `usar "ñ/tiempo"\nfunción lento() { dormir(1) }\nfunción s() { producir 1\n lento() }\nfunción t() { [1].secuencia().mapear(x => { dormir(1)\n devolver x }) }`,

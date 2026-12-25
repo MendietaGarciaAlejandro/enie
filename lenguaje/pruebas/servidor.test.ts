@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import { after, test } from "node:test";
-import { preguntador } from "../src/contrasena.ts";
+import { preguntador } from "../contrasena.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "enie servidor-")), procesos: ChildProcess[] = [];
 after(() => { for (const p of procesos) p.kill("SIGKILL"); rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); });
@@ -15,7 +15,7 @@ after(() => { for (const p of procesos) p.kill("SIGKILL"); rmSync(dir, { recursi
 async function arrancar(nombre: string, codigo: string) {
   writeFileSync(join(dir, nombre), `usar "ñ/servidor"\n${codigo}\nescuchar(0)\n`);
   // Desde otra carpeta: las rutas se cuentan desde la del programa.
-  const p = spawn(process.execPath, [resolve(import.meta.dirname, "../src/cli.ts"), join(dir, nombre)], { cwd: tmpdir(), stdio: ["ignore", "pipe", "pipe"] });
+  const p = spawn(process.execPath, [resolve(import.meta.dirname, "../enie.ts"), join(dir, nombre)], { cwd: tmpdir(), stdio: ["ignore", "pipe", "pipe"] });
   procesos.push(p);
   let salida = "";
   for (const s of [p.stdout, p.stderr]) s.on("data", (d) => { salida += d; });
@@ -271,7 +271,7 @@ mostrar("»", c.todas().mapear(u => u.nombre).unir())`);
 // ── enie contraseña ──
 
 const cambiar = (args: string[], escribe: string[] = []) => {
-  const r = spawnSync(process.execPath, [resolve(import.meta.dirname, "../src/cli.ts"), "contraseña", ...args], { cwd: dir, encoding: "utf8", input: escribe.map((l) => `${l}\n`).join("") });
+  const r = spawnSync(process.execPath, [resolve(import.meta.dirname, "../enie.ts"), "contraseña", ...args], { cwd: dir, encoding: "utf8", input: escribe.map((l) => `${l}\n`).join("") });
   return [r.status, (r.stdout + r.stderr).trim()] as [number, string];
 };
 test("enie contraseña: quien la ha olvidado vuelve a entrar, con el servidor en marcha", async () => {
@@ -322,7 +322,7 @@ test("en una terminal, la contraseña no se ve al escribirla", async () => {
 test("un servidor compilado lleva dentro sus páginas", async () => {
   writeFileSync(join(dir, "pag.enie"), 'usar "ñ/web"\npágina("Hola") { título("Desde dentro") }\n');
   writeFileSync(join(dir, "con_pag.enie"), 'usar "ñ/servidor"\nservir_página("/", "pag.enie")\nservir_página("/otra", "pag.enie")\nescuchar(0)\n');
-  const cli = resolve(import.meta.dirname, "../src/cli.ts"), salida = join(dir, "con_pag.mjs"), r = spawnSync(process.execPath, [cli, "compilar", "con_pag.enie", salida], { cwd: dir, encoding: "utf8" });
+  const cli = resolve(import.meta.dirname, "../enie.ts"), salida = join(dir, "con_pag.mjs"), r = spawnSync(process.execPath, [cli, "compilar", "con_pag.enie", salida], { cwd: dir, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   rmSync(join(dir, "pag.enie"));
   const p = spawn(process.execPath, [salida], { stdio: ["ignore", "pipe", "inherit"] });

@@ -5,10 +5,10 @@ import { request, type IncomingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
-import { red } from "../src/biblioteca/red.ts";
-import { sitioDe, usuarios } from "../src/biblioteca/usuarios.ts";
-import type { Runtime } from "../src/ejecucion/runtime.ts";
-import { leerFuente, rutaDeFuente } from "../src/fuentes.ts";
+import { red } from "../biblioteca/red.ts";
+import { sitioDe, usuarios } from "../biblioteca/usuarios.ts";
+import type { Runtime } from "../ejecucion/runtime.ts";
+import { leerFuente, rutaDeFuente } from "../fuentes.ts";
 import { correr, errores } from "./ayuda.ts";
 
 /** Cada ataque, intentado de verdad contra un servidor de prueba. Si alguno vuelve a funcionar, aquí se ve. */
@@ -45,7 +45,7 @@ servir_carpeta("/f", "publico")
 servir_página("/pagina", "p.enie")
 escuchar(0)
 `);
-  p = spawn(process.execPath, [resolve(import.meta.dirname, "../src/cli.ts"), join(dir, "v.enie")], { stdio: ["ignore", "pipe", "pipe"] });
+  p = spawn(process.execPath, [resolve(import.meta.dirname, "../enie.ts"), join(dir, "v.enie")], { stdio: ["ignore", "pipe", "pipe"] });
   for (const s of [p.stdout!, p.stderr!]) s.on("data", (d) => { dicho += d; });
   await new Promise<void>((bien, mal) => { p.stdout!.on("data", () => { const m = /localhost:(\d+)/.exec(dicho); if (m) { puerto = Number(m[1]); bien(); } }); p.on("exit", () => mal(new Error(dicho))); });
 });

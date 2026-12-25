@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { BrowserWindow, ipcMain, protocol, shell, WebContentsView } from "electron";
-import { Estanteria, type Estante } from "./estanteria.ts";
+import { Estanteria, type Estante } from "@enie/estudio/estanteria.ts";
 import type { Separador } from "./separador.ts";
 
 /**

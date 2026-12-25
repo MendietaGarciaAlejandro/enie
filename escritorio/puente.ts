@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { CarpetaDeMusica } from "../src/navegador-enie.ts";
+import type { CarpetaDeMusica } from "@enie/estudio/navegador.ts";
 
 /** Lo único que la ventana de Ñ Studio puede pedirle al equipo: su carpeta, los sonidos añadidos en el editor y separar un audio. Lo demás es como en un navegador. */
 

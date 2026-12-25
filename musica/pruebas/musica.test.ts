@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Hilo } from "../src/ejecucion/hilos.ts";
-import { llamar } from "../src/ejecucion/runtime.ts";
-import { EJEMPLOS } from "../web/ejemplos.ts";
+import { Hilo } from "@enie/lenguaje/ejecucion/hilos.ts";
+import { llamar } from "@enie/lenguaje/ejecucion/runtime.ts";
 import { escenario } from "./ayuda.ts";
 
 // A 120 pulsos por minuto, un pulso dura 0.5 s. `hasta(t)` oye lo que empieza antes o en t.
@@ -144,15 +143,6 @@ test("las tildes tampoco importan en los nombres de escalas y sintetizadores", a
   e.evaluar(`nota(escala(La4, "pentatónica_menor")[1], sinte: "triángulo")`);
   assert.deepEqual(await e.hasta(0.1), ["0 72"]);
 });
-
-for (const [nombre, codigo] of Object.entries(EJEMPLOS).filter(([, c]) => /ñ\/(música|patrones)/.test(c))) {
-  test(`ejemplo del editor: ${nombre}`, async () => {
-    const e = escenario();
-    e.evaluar(codigo.replace('usar "ñ/música"', ""));
-    assert.ok((await e.hasta(20)).length > 20);
-    assert.deepEqual(e.fallos, []);
-  });
-}
 
 // ── Azar ──
 

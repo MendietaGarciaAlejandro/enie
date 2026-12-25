@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { build } from "esbuild";
-import { EFECTOS_DISPONIBLES, MUESTRAS, SINTES } from "../src/biblioteca/musica.ts";
+import { EFECTOS_DISPONIBLES, MUESTRAS, SINTES } from "../biblioteca/musica.ts";
 
 /**
  * Calcula cada sonido sin tocarlo y lo mide, porque nadie va a escucharlos todos en cada cambio.

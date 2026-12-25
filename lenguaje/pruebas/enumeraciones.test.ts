@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { correr, errores, escenario } from "./ayuda.ts";
+import { correr, errores } from "./ayuda.ts";
 
 const PAGO = `enumeración Pago { Efectivo\n Tarjeta(número: Texto)\n Plazos(meses: Número, interés: Decimal) }\n`;
 const COLOR = `enumeracion Color { Rojo, Verde, Azul }\n`;
@@ -82,13 +82,6 @@ mostrar(fs)
 constante mal: P = js.JSON.parse("\\{\\"pago\\": \\"Cheque\\"\\}")`,
 [`[{"pago":"Efectivo"},{"pago":{"caso":"Plazos","meses":2,"interés":"1.5"}}]`, "[P(pago: Efectivo), P(pago: Plazos(meses: 2, interés: 1.5))]", "[P(pago: Efectivo)]",
   `! 16: En «pago» de P: Esperaba Pago, pero el valor es Texto ("Cheque")`]);
-
-test("según con pausas lleva el ritmo en un en_vivo", async () => {
-  const e = escenario();
-  e.evaluar(`en_vivo "a" { según vuelta() % 2 { 0 => { nota(Do4)\n esperar(1) }\n sino => { nota(Re4)\n esperar(0.5) } } }`);
-  assert.deepEqual(await e.hasta(0.8), ["0 60", "0.5 62", "0.75 60"]);
-  assert.deepEqual(e.fallos, []);
-});
 
 falla("falta un caso", `${COLOR}según Color.Rojo { Rojo => mostrar(1)\n Verde => mostrar(2) }`, /2: Este «según» no trata «Azul» \| Añade esos casos/);
 falla("una condición no basta para cubrir un caso", `${COLOR}constante x = según Color.Rojo { Rojo si 1 > 2 => 1\n Verde, Azul => 2 }`, /no trata «Rojo»/);

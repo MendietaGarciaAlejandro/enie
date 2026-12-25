@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cambiarCancion, cambiarPulsos, funcionesDe, meterFuncion, pistaNueva, pistasDe, pulsosDe, soloFuncion, soloPista } from "../src/nucleo/cancion.ts";
-import { formatear } from "../src/nucleo/formateador.ts";
+import { cambiarCancion, cambiarPulsos, funcionesDe, meterFuncion, pistaNueva, pistasDe, pulsosDe, soloFuncion, soloPista } from "../canciones/cancion.ts";
+import { formatear } from "@enie/lenguaje/nucleo/formateador.ts";
 import { correr, errores, escenario } from "./ayuda.ts";
 
 /** Ñ Studio: la canción es el código, y la línea de tiempo solo otra forma de verlo. */

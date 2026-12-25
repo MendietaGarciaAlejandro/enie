@@ -52,7 +52,7 @@ test("error: comprobar necesita una condición", () => {
 test("enie probar recorre carpetas y avisa con su código de salida", async () => {
   const dir = mkdtempSync(join(tmpdir(), "enie (ñ) "));
   const enie = (...args: string[]) => new Promise<{ codigo: number; sale: string }>((r) => {
-    execFile(process.execPath, [join(import.meta.dirname, "../src/cli.ts"), ...args], { cwd: dir }, (e, out, err) => r({ codigo: e ? Number(e.code) : 0, sale: out + err }));
+    execFile(process.execPath, [join(import.meta.dirname, "../enie.ts"), ...args], { cwd: dir }, (e, out, err) => r({ codigo: e ? Number(e.code) : 0, sale: out + err }));
   });
   try {
     mkdirSync(join(dir, "sub"));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { correr, errores, escenario } from "./ayuda.ts";
+import { correr, errores } from "./ayuda.ts";
 
 const da = (nombre: string, fuente: string, sale: string[], otros?: Record<string, string>) =>
   test(nombre, async () => assert.deepEqual(await correr(fuente, otros), sale));
@@ -65,15 +65,6 @@ falla("exportar un módulo con nombre", `exportar usar "ñ/tiempo" como t`, /ús
 
 test("error: los métodos sin exportar no salen del módulo", () => {
   assert.match(errores(`usar "./m"\nmostrar("b".privado())`, MODULO)[0], /Texto no tiene «privado»/);
-});
-
-test("encadenar transformaciones de una melodía", async () => {
-  const e = escenario();
-  e.evaluar(`en_vivo "a" { [Do4, Mi4].subir(1).sonar() }
-ampliar Lista<Número> { función subir(n: Número) { devolver este.mapear(x => x + n) }
- función sonar() { para n en este { nota(n)\n esperar(1) } } }`);
-  assert.deepEqual(await e.hasta(1.05), ["0 61", "0.5 65", "1 61"]);
-  assert.deepEqual(e.fallos, []);
 });
 
 falla("solo vale para su tipo", `ampliar Lista<Número> { función media() { devolver 1 } }\nmostrar(["a"].media())`, /Lista<Texto> no tiene «media»/);

@@ -1,5 +1,5 @@
 // Una pizarra compartida: quien abra la página ve lo que escriben los demás.
-// Para probarla: node src/cli.ts ejemplos/pizarra/servidor.enie
+// Para probarla: node enie.ts ejemplos/pizarra/servidor.enie
 usar "ñ/servidor"
 usar "ñ/datos"
 usar "./nota"

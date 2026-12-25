@@ -1,0 +1,25 @@
+{
+  "name": "@enie/musica",
+  "version": "0.7.0",
+  "private": true,
+  "description": "La música de Ñ: ñ/música, ñ/patrones, ñ/midi y ñ/osc, y el sonido en una página",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    "./*": "./*"
+  },
+  "scripts": {
+    "pruebas": "node --test \"pruebas/*.test.ts\""
+  },
+  "dependencies": {
+    "@enie/lenguaje": "*"
+  },
+  "devDependencies": {
+    "electron": "*",
+    "esbuild": "*"
+  },
+  "author": "Proyecto Ñ",
+  "license": "AGPL-3.0-only"
+}

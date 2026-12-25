@@ -51,7 +51,7 @@ async function copiar(texto: string): Promise<void> {
   antes?.focus();
   if (!bien) throw new ErrorEjecucion("Este navegador no deja copiar");
 }
-/** En una app de Android no hay un navegador que descargue: lo guarda la app (src/app/android/Principal.java). */
+/** En una app de Android no hay un navegador que descargue: lo guarda la app (lenguaje/app/android/Principal.java). */
 interface GuardadorAndroid { abrir(nombre: string, tipo: string): number; escribir(cual: number, base64: string): boolean; cerrar(cual: number, bien: boolean): void }
 async function guardarEnAndroid(app: GuardadorAndroid, nombre: string, contenido: Blob): Promise<void> {
   const cual = app.abrir(nombre, contenido.type.split(";")[0]);

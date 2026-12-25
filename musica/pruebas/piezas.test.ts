@@ -6,7 +6,7 @@ import { escenario } from "./ayuda.ts";
 /** Toca una pieza entera, y un poco más, y cuenta lo que suena en cada compás: `{ bombo: 4, nota: 3 }`. */
 async function compases(nombre: string, pulsosPorMinuto: number, cuantos: number): Promise<Record<string, number>[]> {
   const e = escenario();
-  e.evaluar(readFileSync(new URL(`../ejemplos/${nombre}.enie`, import.meta.url), "utf8"));
+  e.evaluar(readFileSync(new URL(`../../ejemplos/${nombre}.enie`, import.meta.url), "utf8"));
   const compas = 240 / pulsosPorMinuto;
   await e.hasta(cuantos * compas + 0.05);
   assert.deepEqual(e.fallos, []);

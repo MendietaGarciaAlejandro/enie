@@ -15,7 +15,7 @@ import { correr } from "./ayuda.ts";
 const puertoLibre = () => new Promise<number>((r) => { const s = createServer().listen(0, "127.0.0.1", () => { const { port } = s.address() as AddressInfo; s.close(() => r(port)); }); });
 /** La orden, sin bloquear: el servidor de bolsillo está en este mismo proceso. */
 const enie = (args: string[], escribe = "") => new Promise<[number | null, string]>((r) => {
-  const p = spawn(process.execPath, [resolve(import.meta.dirname, "../src/cli.ts"), ...args], { stdio: ["pipe", "pipe", "pipe"] });
+  const p = spawn(process.execPath, [resolve(import.meta.dirname, "../enie.ts"), ...args], { stdio: ["pipe", "pipe", "pipe"] });
   let s = "";
   for (const x of [p.stdout, p.stderr]) x.on("data", (d) => { s += d; });
   p.on("close", (c) => r([c, s.trim()]));

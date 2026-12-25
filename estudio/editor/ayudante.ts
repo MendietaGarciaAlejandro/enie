@@ -1,6 +1,6 @@
-import type { Explicacion } from "../src/nucleo/asistente.ts";
-import type { Sugerencia } from "../src/nucleo/comprobador.ts";
-import { sinTildes } from "../src/nucleo/lexico.ts";
+import type { Explicacion } from "@enie/lenguaje/nucleo/asistente.ts";
+import type { Sugerencia } from "@enie/lenguaje/nucleo/comprobador.ts";
+import { sinTildes } from "@enie/lenguaje/nucleo/lexico.ts";
 import { colorear, insertar } from "./campo.ts";
 
 /** La ayuda mientras se escribe: qué se puede poner donde está el cursor, y qué hace cada cosa. */

@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { vigilado } from "../src/ejecucion/hilos.ts";
-import { compilar } from "../src/nucleo/compilador.ts";
-import { cargar, ejecutarModulos } from "../src/ejecucion/ejecutor.ts";
-import { crearRuntime, ya } from "../src/ejecucion/runtime.ts";
+import { vigilado } from "../ejecucion/hilos.ts";
+import { compilar } from "../nucleo/compilador.ts";
+import { cargar, ejecutarModulos } from "../ejecucion/ejecutor.ts";
+import { crearRuntime, ya } from "../ejecucion/runtime.ts";
 import { CASOS, type Caso } from "./casos.ts";
 
-/** Cuánto tarda cada caso en Ñ y en JavaScript: node rendimiento/medir.ts [nombre] */
+/** Cuánto tarda cada caso en Ñ y en JavaScript: node lenguaje/rendimiento/medir.ts [nombre] */
 
 export interface Medida { enie: number; js: number; veces: number }
 

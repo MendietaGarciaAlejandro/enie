@@ -1069,7 +1069,7 @@ mostrar((pasos_de([1, 2]) * 10 + onda_sierra).eventos()) // → [(0, 0.5, 10), (
 
 En todos, `x` puede ser un valor, una lista o un patrón: `.volumen([0.8, 0.4])`, `.volumen(onda_seno)`.
 
-**Por dentro.** `Patrón` tiene un solo campo, `consultar`: una función que recibe un trozo de tiempo y devuelve una lista de `Evento`. Con ella se pueden escribir transformaciones nuevas en un `ampliar`; las de la biblioteca están en [patrones.ts](src/biblioteca/patrones.ts).
+**Por dentro.** `Patrón` tiene un solo campo, `consultar`: una función que recibe un trozo de tiempo y devuelve una lista de `Evento`. Con ella se pueden escribir transformaciones nuevas en un `ampliar`; las de la biblioteca están en [patrones.ts](musica/biblioteca/patrones.ts).
 
 ### ñ/estudio
 
@@ -1180,7 +1180,7 @@ El `Pincel` tiene `ancho` y `alto`, y estos métodos:
 
 ### ñ/enie
 
-Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [interfaz de Ñ en vivo](interfaz/principal.enie). Solo funciona con `ñ/web`.
+Escribe y ejecuta programas de Ñ desde una página: con ella está hecha la [interfaz de Ñ en vivo](estudio/paginas/editor/principal.enie). Solo funciona con `ñ/web`.
 
 | Función | Qué hace |
 |---|---|

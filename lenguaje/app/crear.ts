@@ -5,6 +5,7 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { construir } from "../construir.ts";
 import type { Programa } from "../nucleo/compilador.ts";
+import type { Paquete } from "../paquete.ts";
 import { sinTildes } from "../nucleo/lexico.ts";
 import { codigoDePrograma, crearSitio, necesitaNode, type PaginasHechas } from "../sitio.ts";
 
@@ -23,7 +24,7 @@ export function tituloDe(p: Programa, nombre?: string): string {
 /** Su dibujo, en publico/icono.png, o el de Ñ. */
 export function iconoDe(p: Programa): string {
   const suyo = join(dirname(p.entrada), "publico", "icono.png");
-  return existsSync(suyo) ? suyo : join(aqui, "../../escritorio/icono.png");
+  return existsSync(suyo) ? suyo : join(aqui, "icono.png");
 }
 /** Un puerto propio para cada app, siempre el mismo. */
 const puertoDe = (s: string) => 20_000 + [...s].reduce((h, c) => (h * 31 + c.codePointAt(0)!) % 20_000, 7);
@@ -32,27 +33,27 @@ const puertoDe = (s: string) => 20_000 + [...s].reduce((h, c) => (h * 31 + c.cod
 const esApp = (ruta: string) => existsSync(join(ruta, "resources", "app.asar")) || existsSync(join(ruta, "Contents", "Resources", "app.asar"));
 
 /** Prepara en `carpeta` lo que Electron necesita. Aparte, para poder abrirla sin empaquetar. */
-export async function prepararApp(p: Programa, paginas: PaginasHechas, carpeta: string, { nombre, version = "1.0.0" }: Pick<OpcionesApp, "nombre" | "version"> = {}): Promise<{ titulo: string; id: string }> {
+export async function prepararApp(p: Programa, paquetes: readonly Paquete[], paginas: PaginasHechas, carpeta: string, { nombre, version = "1.0.0" }: Pick<OpcionesApp, "nombre" | "version"> = {}): Promise<{ titulo: string; id: string }> {
   const servidor = p.bibliotecas.includes("ñ/servidor"), titulo = tituloDe(p, nombre), id = llano(titulo), origen = dirname(p.entrada);
   mkdirSync(carpeta, { recursive: true });
   const APP = { titulo, node: !servidor && necesitaNode(p), servidor, puerto: puertoDe(id) };
   await construir({ entryPoints: [join(aqui, "principal.ts")], outfile: join(carpeta, "principal.cjs"), bundle: true, format: "cjs", platform: "node", external: ["electron"], charset: "utf8", define: { APP: JSON.stringify(APP) }, logLevel: "error" });
   if (servidor) {
     await construir({
-      stdin: { contents: codigoDePrograma(p, paginas, true), resolveDir: origen, loader: "js" },
+      stdin: { contents: codigoDePrograma(p, paquetes, paginas, true), resolveDir: origen, loader: "js" },
       bundle: true, format: "esm", platform: "node", external: ["electron", "pg-native"], charset: "utf8", outfile: join(carpeta, "programa.mjs"), logLevel: "error",
       // Muchas librerías usan «require», que en un módulo no existe.
       banner: { js: 'import { createRequire as $requerir } from "node:module"; const require = $requerir(import.meta.url);' },
     });
     for (const c of paginas.carpetas) if (existsSync(join(origen, c))) cpSync(join(origen, c), join(carpeta, c), { recursive: true });
-  } else await crearSitio(p, join(carpeta, "pagina"), true);
+  } else await crearSitio(p, paquetes, join(carpeta, "pagina"), true);
   cpSync(iconoDe(p), join(carpeta, "icono.png"));
   writeFileSync(join(carpeta, "package.json"), JSON.stringify({ name: id, productName: titulo, version, description: titulo, author: titulo, main: "principal.cjs" }, null, 2));
   return { titulo, id };
 }
 
 /** Crea la app en `salida` y devuelve dónde ha quedado cada cosa. */
-export async function crearApp(p: Programa, paginas: PaginasHechas, salida: string, opciones: OpcionesApp): Promise<string[]> {
+export async function crearApp(p: Programa, paquetes: readonly Paquete[], paginas: PaginasHechas, salida: string, opciones: OpcionesApp): Promise<string[]> {
   let cli: string, electron: string;
   try { cli = requerir.resolve("electron-builder/cli.js"); electron = dirname(requerir.resolve("electron/package.json")); } catch { throw new Error("para crear apps hacen falta Electron y electron-builder: hazlo desde la carpeta del proyecto de Ñ, tras «npm install»"); }
   const dist = join(electron, "dist");
@@ -62,7 +63,7 @@ export async function crearApp(p: Programa, paginas: PaginasHechas, salida: stri
   // En la misma carpeta, para que al acabar baste con cambiarlo de sitio.
   const obra = mkdtempSync(join(salida, ".creando-"));
   try {
-    const carpeta = join(obra, "app"), hecho = join(obra, "hecho"), { titulo, id } = await prepararApp(p, paginas, carpeta, opciones);
+    const carpeta = join(obra, "app"), hecho = join(obra, "hecho"), { titulo, id } = await prepararApp(p, paquetes, paginas, carpeta, opciones);
     const { version } = requerir("electron/package.json") as { version: string }, destino = process.platform === "win32" ? "nsis" : process.platform === "darwin" ? "dmg" : "AppImage";
     const config = {
       appId: `es.enie.app.${id.replaceAll("-", "")}`, productName: titulo, artifactName: `${id}-\${version}-\${os}-\${arch}.\${ext}`, electronVersion: version, electronDist: dist, electronLanguages: ["es", "en-US", "en"],

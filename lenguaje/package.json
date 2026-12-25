@@ -1,0 +1,30 @@
+{
+  "name": "@enie/lenguaje",
+  "version": "0.7.0",
+  "private": true,
+  "description": "Ñ: el compilador, las bibliotecas generales, las páginas, los servidores, las apps y la orden «enie»",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    "./*": "./*"
+  },
+  "scripts": {
+    "enie": "node enie.ts",
+    "pruebas": "node --test \"pruebas/*.test.ts\""
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "mysql2": "^3.27.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
+    "electron": "*",
+    "electron-builder": "*"
+  },
+  "author": "Proyecto Ñ",
+  "license": "AGPL-3.0-only"
+}

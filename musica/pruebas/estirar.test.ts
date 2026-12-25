@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { estirar } from "../web/estirar.ts";
+import { estirar } from "../sonido/estirar.ts";
 
 const HZ = 44100, seno = (hz: number, s: number) => Float32Array.from({ length: HZ * s }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / HZ));
 /** Cuántas veces por segundo cruza el cero hacia arriba, sin contar los bordes. */

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatear } from "../src/nucleo/formateador.ts";
-import { LECCIONES } from "../web/lecciones.ts";
+import { formatear } from "@enie/lenguaje/nucleo/formateador.ts";
+import { LECCIONES } from "../editor/lecciones.ts";
 import { correr, errores, escenario } from "./ayuda.ts";
 
 async function suena(codigo: string, hasta: number) {

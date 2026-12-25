@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
-import { CARPETA, Estanteria } from "../../escritorio/estanteria.ts";
-import { funcionesDe, meterFuncion } from "../../src/nucleo/cancion.ts";
-import { normalizar } from "../../src/nucleo/lexico.ts";
+import { CARPETA, Estanteria } from "@enie/estudio/estanteria.ts";
+import { funcionesDe, meterFuncion } from "@enie/estudio/canciones/cancion.ts";
+import { normalizar } from "@enie/lenguaje/nucleo/lexico.ts";
 
 /** Los bloques guardados, que son los mismos que en la app de Ñ Studio: están en su carpeta. */
 

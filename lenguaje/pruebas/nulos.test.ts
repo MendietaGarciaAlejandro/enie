@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatear } from "../src/nucleo/formateador.ts";
+import { formatear } from "../nucleo/formateador.ts";
 import { correr, errores } from "./ayuda.ts";
 
 const da = (nombre: string, fuente: string, sale: string[]) => test(nombre, async () => assert.deepEqual(await correr(fuente), sale));

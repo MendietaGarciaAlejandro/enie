@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { Estanteria, nombreValido } from "../escritorio/estanteria.ts";
+import { Estanteria, nombreValido } from "../estanteria.ts";
 
 /** La carpeta de Ñ Studio, con las canciones y los bloques en archivos. */
 

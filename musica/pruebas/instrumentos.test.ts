@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deGrabaciones, notaEnNombre } from "../web/instrumentos.ts";
-import { esSf2, leerSf2 } from "../web/sf2.ts";
-import { nombreDe } from "../web/sonidos.ts";
+import { deGrabaciones, notaEnNombre } from "../sonido/instrumentos.ts";
+import { esSf2, leerSf2 } from "../sonido/sf2.ts";
+import { nombreDe } from "../sonido/sonidos.ts";
 import { escenario } from "./ayuda.ts";
 import { fabricarBanco } from "./banco.ts";
 

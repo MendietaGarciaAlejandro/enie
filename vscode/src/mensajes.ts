@@ -1,5 +1,5 @@
-import type { Programa } from "../../src/nucleo/compilador.ts";
-import type { Tramo } from "../../web/luces.ts";
+import type { Programa } from "@enie/lenguaje/nucleo/compilador.ts";
+import type { Tramo } from "@enie/musica/sonido/luces.ts";
 
 /** Lo que se dicen la extensión, que conoce los archivos, y el panel, que es el que puede sonar. */
 

@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
-import { compilar, type Entorno } from "../../src/nucleo/compilador.ts";
-import { ErroresCompilacion } from "../../src/nucleo/errores.ts";
-import { normalizar } from "../../src/nucleo/lexico.ts";
-import { situar, type Tramo } from "../../web/luces.ts";
+import { compilar, type Entorno } from "@enie/lenguaje/nucleo/compilador.ts";
+import { ErroresCompilacion } from "@enie/lenguaje/nucleo/errores.ts";
+import { normalizar } from "@enie/lenguaje/nucleo/lexico.ts";
+import { SE_ILUMINAN, situar, type Tramo } from "@enie/musica/sonido/luces.ts";
 import type { AlPanel, DelPanel, Estado } from "./mensajes.ts";
 
 /** La música desde VS Code: aquí se compila, porque aquí están los archivos, y suena en el panel «Ñ en vivo». */
@@ -56,7 +56,7 @@ export class EnVivo implements vscode.WebviewViewProvider, vscode.Disposable {
     const id = this.idDe(d), codigo = normalizar(d.getText());
     this.fallos.clear();
     try {
-      const programa = compilar(id, this.entorno, { vigilar: true, origen: true });
+      const programa = compilar(id, this.entorno, { vigilar: true, origen: SE_ILUMINAN });
       if (programa.externos.length && !this.deFiar.has(id)) {
         if (!(await this.preguntar())) return;
         this.deFiar.add(id);

@@ -12,7 +12,7 @@ for (const f of ["LICENSE", "EXCEPCION.md"]) cpSync(`${aqui}/../${f}`, `${dist}/
 await Promise.all([
   build({ ...comun, entryPoints: [`${aqui}/src/extension.ts`], outfile: `${dist}/extension.cjs`, format: "cjs", minify: true, external: ["vscode"] }),
   // La orden «enie», para ejecutar programas. Compilar a un archivo necesita esbuild, que no va incluido.
-  build({ ...comun, entryPoints: [`${aqui}/../src/cli.ts`], outfile: `${dist}/enie.mjs`, format: "esm", minify: true, external: ["esbuild", "pg-native"],
+  build({ ...comun, entryPoints: [`${aqui}/../enie.ts`], outfile: `${dist}/enie.mjs`, format: "esm", minify: true, external: ["esbuild", "pg-native"],
     // Las librerías de bases de datos usan «require», que en un módulo no existe.
     banner: { js: 'import { createRequire as $requerir } from "node:module"; const require = $requerir(import.meta.url);' } }),
   // El panel donde suena la música, que es una página.

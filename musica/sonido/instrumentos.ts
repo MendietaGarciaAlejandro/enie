@@ -1,4 +1,4 @@
-import type { Cambiable, Timbre } from "../src/biblioteca/musica.ts";
+import type { Cambiable, Timbre } from "../biblioteca/musica.ts";
 import { leerSf2 } from "./sf2.ts";
 import { nombreLimpio } from "./sonidos.ts";
 import { Deslizador, Voz } from "./voz.ts";

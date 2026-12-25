@@ -4,10 +4,21 @@ import { crearWeb } from "./biblioteca/web.ts";
 import { ejecutarModulos, localizar, type Biblioteca, type CuerpoModulo } from "./ejecucion/ejecutor.ts";
 import { Hilo } from "./ejecucion/hilos.ts";
 import { crearRuntime } from "./ejecucion/runtime.ts";
-import type { Musica } from "./navegador-musica.ts";
 import type { Programa } from "./nucleo/compilador.ts";
+import type { PrepararPagina } from "./paquete.ts";
 
 /** Todo lo que necesita una página escrita en Ñ. Va dentro de lo que crea «enie web». */
+
+export interface OpcionesPagina {
+  /** Los «preparar» de los paquetes que usa, además del lenguaje. */
+  partes?: PrepararPagina[];
+  /** Las bibliotecas de JavaScript que usa. */
+  usadas?: string[];
+  /** Más bibliotecas, que solo hay donde se va a abrir. */
+  mas?: Record<string, Biblioteca>;
+  /** El programa del que sale, si se está desarrollando: los errores se ven en la página. */
+  programa?: Programa;
+}
 
 let aviso: HTMLElement | undefined;
 function mostrarFallo(e: unknown, p?: Programa) {
@@ -25,11 +36,10 @@ function mostrarFallo(e: unknown, p?: Programa) {
   document.body.append(aviso);
 }
 
-/** Con `programa`, se está desarrollando: los errores se ven en la página. */
-export async function iniciarWeb(modulos: [string, CuerpoModulo][], externos: Record<string, unknown>, programa?: Programa, preparar?: (fallar: (e: unknown) => void) => Promise<Musica>, mas: Record<string, Biblioteca> = {}): Promise<void> {
-  const fallar = (e: unknown) => mostrarFallo(e, programa), musica = await preparar?.(fallar);
-  const bibliotecas: Record<string, Biblioteca> = { "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/red": red, "ñ/web": crearWeb({ fallar, bien: () => aviso?.remove(), datos: musica?.datos }), ...musica?.bibliotecas, ...mas };
+export async function iniciarWeb(modulos: [string, CuerpoModulo][], externos: Record<string, unknown>, { partes = [], usadas = [], mas = {}, programa }: OpcionesPagina = {}): Promise<void> {
+  const fallar = (e: unknown) => mostrarFallo(e, programa), suyas = await Promise.all(partes.map((f) => f(fallar, usadas))), quien = suyas.find((x) => x.ejecutar);
+  const bibliotecas: Record<string, Biblioteca> = Object.assign({ "ñ/matematicas": matematicas, "ñ/tiempo": tiempo, "ñ/red": red, "ñ/web": crearWeb({ fallar, bien: () => aviso?.remove(), datos: suyas.find((x) => x.datos)?.datos }) }, ...suyas.map((x) => x.bibliotecas), mas);
   const $ = crearRuntime({ escribir: (l) => console.log(l), fallar });
   const gen = ejecutarModulos($, modulos, bibliotecas, { ...externos, js: globalThis });
-  try { await (musica ? musica.ejecutar(gen) : new Hilo(gen).iniciar().fin); } catch (e) { fallar(e); }
+  try { await (quien ? quien.ejecutar!(gen) : new Hilo(gen).iniciar().fin); } catch (e) { fallar(e); }
 }

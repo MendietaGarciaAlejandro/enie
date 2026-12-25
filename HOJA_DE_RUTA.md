@@ -174,7 +174,7 @@ Lo que hace falta para pasar de proyecto de aficionado a uno en el que se pueda 
 Hacer música con Ñ de forma más intuitiva y visual, no solo escribiendo código, y con la calidad de una herramienta profesional. Serán dos programas: Ñ Studio, que crece a partir de Ñ en vivo, y la extensión de VS Code.
 
 ### Ñ Studio
-- [x] Un prototipo (`estudio/`) que demuestra lo más difícil: la canción es el código, y la línea de tiempo lo lee y lo cambia
+- [x] Un prototipo que demuestra lo más difícil: la canción es el código, y la línea de tiempo lo lee y lo cambia
 - [x] Guardar bloques de código musical, con su nombre, para usarlos en otras canciones
 - [x] Reutilizarlos de forma visual: verlos, escucharlos y colocarlos en una línea de tiempo, al estilo de Suno Studio
 - [x] Abrirlo desde la app y desde la web, con las canciones y los bloques en archivos cuando es la app
@@ -215,6 +215,7 @@ Sistemas operativos, controladores y videojuegos muy exigentes. Intentar cubrirl
 |---|---|
 | Compilar a JavaScript, en vez de .NET, Rust o C | Un solo código para web, escritorio y móvil, con el audio ya resuelto |
 | La música es una biblioteca, no parte del lenguaje | Ñ sirve igual para gestión, datos o web |
+| El lenguaje, la música, el estudio y la app, en paquetes dentro del mismo repositorio | El lenguaje se puede usar solo, y un cambio que toca a varios sigue siendo un solo commit |
 | Las tildes no distinguen nombres; la ñ, sí | Evita errores al escribir sin confundir `año` y `ano` |
 | Electron en lugar de Tauri | El mismo motor de audio en los tres sistemas, y Node para las bases de datos |
 | Extensión `.enie` | La `ñ` da problemas en algunas herramientas |

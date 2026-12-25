@@ -2,7 +2,6 @@ import { type Anotacion, type Sugerencia } from "./comprobador.ts";
 import { modulosDisponibles, revisar, type Entorno } from "./compilador.ts";
 import type { ErrorEnie } from "./errores.ts";
 import { normalizar, sinTildes } from "./lexico.ts";
-import { ACORDES, EFECTOS_DISPONIBLES, ESCALAS, MUESTRAS, SINTES } from "../biblioteca/musica.ts";
 
 /** Lo que un editor necesita saber de un programa mientras se escribe. No ejecuta nada. */
 
@@ -53,15 +52,6 @@ const CLAVES: Record<string, [ejemplo: string, que: string]> = {
   este: ["este.nombre", "La estructura sobre la que se llama la función"],
 };
 
-/** Lo que se sabe que vale en el texto de un parámetro. Con `*`, en el de cualquier función. */
-const VALORES: Record<string, readonly string[]> = {
-  "*.sinte": SINTES, "sinte.x": SINTES, "con_efecto.efecto": Object.keys(EFECTOS_DISPONIBLES), "efecto.nombre": Object.keys(EFECTOS_DISPONIBLES),
-  "escala.tipo": Object.keys(ESCALAS), "acorde.tipo": Object.keys(ACORDES), "golpes.muestras": MUESTRAS, "tocar.muestra": MUESTRAS, "pulsos_de.muestra": MUESTRAS,
-};
-const CON_TILDE: Record<string, string> = Object.fromEntries(["triángulo", "ácido", "órgano", "colchón", "eléctrico", "reverberación", "distorsión", "trémolo", "vaivén", "séptima", "pentatónica", "pentatónica_menor", "dórica",
-  "menor_armónica", "menor_melódica", "cromática", "húngara", "batería_120", "ñ/música", "ñ/matemáticas"].map((x) => [sinTildes(x), x]));
-const conTilde = (n: string) => CON_TILDE[n] ?? n;
-
 export interface Explicacion { texto: string; doc?: string }
 /** Qué es lo que hay en una posición y qué hace. */
 export function explicar(id: string, entorno: Entorno, linea: number, columna: number): Explicacion | undefined {
@@ -109,13 +99,13 @@ const MARCA = "marca_del_cursor";
 
 /**
  * Qué se puede escribir donde está el cursor. Pone un nombre inventado en su lugar, revisa el
- * programa y mira qué habría valido allí. `propios`: más textos para un parámetro, como los de VALORES.
+ * programa y mira qué habría valido allí. `propios`: más textos para un parámetro, como los `valores` del entorno.
  */
 export function completar(id: string, entorno: Entorno, linea: number, columna: number, propios: Record<string, readonly string[]> = {}): Sugerencia[] {
   const s = normalizar(entorno.leer(id) ?? "");
   const cursor = s.split("\n").slice(0, linea - 1).reduce((n, l) => n + l.length + 1, 0) + columna - 1;
   const antes = s.slice(0, cursor), enLinea = antes.slice(antes.lastIndexOf("\n") + 1);
-  if (/^\s*usar\b[^"]*"[^"]*$/.test(enLinea)) return modulosDisponibles(entorno).map((nombre) => ({ nombre: conTilde(nombre), clase: "modulo", detalle: "" }));
+  if (/^\s*usar\b[^"]*"[^"]*$/.test(enLinea)) return modulosDisponibles(entorno).map((nombre) => ({ nombre, clase: "modulo", detalle: "" }));
 
   const escrito = /[\p{L}\p{N}_]*$/u.exec(antes)![0], inicio = antes.slice(0, cursor - escrito.length);
   if (/^\d/.test(escrito) || /\d\.$/.test(inicio)) return [];
@@ -134,9 +124,9 @@ export function completar(id: string, entorno: Entorno, linea: number, columna: 
     for (const resto of ["", '"', '") {}', '" {}']) {
       let valen: readonly string[] | undefined;
       const { sintaxisCorrecta } = revisar(id, { ...entorno, leer: (x) => (x === id ? conMarca(resto) : entorno.leer(x)) }, {
-        marca: MARCA, enTexto: (f, p) => { const n = sinTildes(p), v = (t: typeof VALORES) => t[`${sinTildes(f)}.${n}`] ?? t[`*.${n}`] ?? []; valen ??= [...v(propios), ...v(VALORES)]; },
+        marca: MARCA, enTexto: (f, p) => { const n = sinTildes(p), v = (t: typeof propios) => t[`${sinTildes(f)}.${n}`] ?? t[`*.${n}`] ?? []; valen ??= [...v(propios), ...v(entorno.valores ?? {})]; },
       });
-      if (sintaxisCorrecta) return (valen ?? []).map((n) => ({ nombre: conTilde(n), clase: "texto", detalle: "" }));
+      if (sintaxisCorrecta) return (valen ?? []).map((nombre) => ({ nombre, clase: "texto", detalle: "" }));
     }
     return [];
   }

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bloqueVisual } from "../src/nucleo/bloques.ts";
-import { pistasDe, pulsosDe } from "../src/nucleo/cancion.ts";
-import { formatear } from "../src/nucleo/formateador.ts";
-import { cancionDe } from "../src/nucleo/transcripcion.ts";
-import { escuchar, HZ, PARTES, type NotaOida, type Oida } from "../web/oido.ts";
+import { bloqueVisual } from "../canciones/bloques.ts";
+import { pistasDe, pulsosDe } from "../canciones/cancion.ts";
+import { formatear } from "@enie/lenguaje/nucleo/formateador.ts";
+import { cancionDe } from "../canciones/transcripcion.ts";
+import { escuchar, HZ, PARTES, type NotaOida, type Oida } from "../canciones/oido.ts";
 import { errores } from "./ayuda.ts";
 import { ACORDES_DEMBOW, BAJO, cancionDePrueba, COMPASES, dembowDePrueba, MELODIA, RAICES } from "./cancion-de-prueba.ts";
 

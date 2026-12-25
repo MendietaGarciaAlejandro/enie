@@ -1,4 +1,4 @@
-import { CLAVES, sinTildes } from "../src/nucleo/lexico.ts";
+import { CLAVES, sinTildes } from "@enie/lenguaje/nucleo/lexico.ts";
 
 /** Dónde se escribe el código: un campo transparente sobre el mismo texto con colores. */
 

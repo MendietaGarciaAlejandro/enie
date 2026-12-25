@@ -1,4 +1,4 @@
-import { crearUdp } from "../src/biblioteca/udp.ts";
+import { crearUdp } from "@enie/musica/biblioteca/udp.ts";
 
 /**
  * Proceso aparte para la red de OSC: abrir un puerto puede quedarse esperando al sistema (en Windows,

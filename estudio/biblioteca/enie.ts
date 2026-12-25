@@ -1,6 +1,3 @@
-import type { Biblioteca } from "../ejecucion/ejecutor.ts";
-import { ErrorEjecucion } from "../ejecucion/errores.ts";
-
 /** ñ/enie: escribir y ejecutar programas de Ñ desde una página. Con ella está hecha la interfaz de Ñ en vivo. */
 export const FIRMAS_ENIE = `
 /* Algo que ha fallado en un programa, y dónde. */
@@ -228,9 +225,3 @@ función teclado_a_la_vista(): Lógico
 /* Pone el cursor en un sitio del editor. */
 función ir_a(línea: Número, columna: Número = 1)
 `;
-
-/** Fuera de una página solo sirve para comprobar los programas que la usan. */
-export const enie: Biblioteca = {
-  firmas: FIRMAS_ENIE,
-  crear: () => { throw new ErrorEjecucion("Este programa es una página: se abre con «enie web»"); },
-};

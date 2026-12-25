@@ -1,4 +1,4 @@
-import { PARTES, type NotaOida, type Oida } from "../../web/oido.ts";
+import { PARTES, type NotaOida, type Oida } from "./oido.ts";
 import { funcionDibujada, type FilaDeRitmo, type NotaPuesta } from "./bloques.ts";
 import { cambiarCancion, pistaNueva, type BloquePuesto, type PistaPuesta } from "./cancion.ts";
 

@@ -5,9 +5,9 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, test } from "node:test";
-import { fabricarBanco } from "./banco.ts";
-import { cancionDePrueba, enWav } from "./cancion-de-prueba.ts";
-import { desempaquetar, empaquetar } from "../web/enlaces.ts";
+import { fabricarBanco } from "@enie/musica/pruebas/banco.ts";
+import { cancionDePrueba, enWav } from "@enie/estudio/pruebas/cancion-de-prueba.ts";
+import { desempaquetar, empaquetar } from "@enie/estudio/editor/enlaces.ts";
 
 /** Abre páginas hechas con ñ/web en una ventana oculta y las usa como una persona. */
 
@@ -21,7 +21,7 @@ function lanzar(orden: string, args: string[], env = {}) {
   for (const s of [p.stdout!, p.stderr!]) s.on("data", (d) => { todo += d; });
   return { p, salida: () => todo, fin: new Promise<number | null>((r) => p.on("exit", r)) };
 }
-const enie = (...args: string[]) => lanzar(process.execPath, [join(raiz, "src/cli.ts"), ...args], { PORT: "4390" });
+const enie = (...args: string[]) => lanzar(process.execPath, [join(raiz, "enie.ts"), ...args], { PORT: "4390" });
 
 // Una ventana que recibe órdenes : ir a una dirección o ejecutar algo en la página.
 writeFileSync(join(dir, "ventana.cjs"), `
@@ -442,7 +442,7 @@ página("D") {
 });
 
 test("la interfaz de Ñ en vivo, escrita en Ñ", { timeout: 120_000 }, async () => {
-  const s = await servir(join(raiz, "interfaz/principal.enie"));
+  const s = await servir(join(raiz, "estudio/paginas/editor/principal.enie"));
   await ir(s.url);
   const r = await ev(`
     localStorage.clear(); const c = () => document.getElementById("codigo"), salida = () => document.getElementById("salida").innerText, r = {};
@@ -488,7 +488,7 @@ test("la interfaz de Ñ en vivo, escrita en Ñ", { timeout: 120_000 }, async () 
 });
 
 test("el tutorial: se sigue paso a paso, y el programa de quien lo usa no se toca", { timeout: 60_000 }, async () => {
-  const s = await servir(join(raiz, "interfaz/principal.enie"));
+  const s = await servir(join(raiz, "estudio/paginas/editor/principal.enie"));
   await ir(s.url);
   assert.deepEqual(await ev(`
     localStorage.clear(); const r = {}, c = () => document.getElementById("codigo"), salida = () => document.getElementById("salida").innerText, id = (i) => document.getElementById(i);
@@ -520,7 +520,7 @@ test("el tutorial: se sigue paso a paso, y el programa de quien lo usa no se toc
 });
 
 test("la ayuda al escribir: sugiere, completa y explica, y no estorba", { timeout: 60_000 }, async () => {
-  const s = await servir(join(raiz, "interfaz/principal.enie"));
+  const s = await servir(join(raiz, "estudio/paginas/editor/principal.enie"));
   await ir(s.url);
   assert.deepEqual(await ev(`
     localStorage.clear(); const r = {}, c = () => document.getElementById("codigo"), caja = () => document.querySelector(".sugerencias"), nota = () => document.querySelector(".nota-ayuda"), ve = () => !caja().hidden;
@@ -569,7 +569,7 @@ test("la ayuda al escribir: sugiere, completa y explica, y no estorba", { timeou
 });
 
 test("en un móvil: cabe todo, y al escribir quedan el código, las teclas que faltan y los errores", { timeout: 120_000 }, async () => {
-  const s = await servir(join(raiz, "interfaz/principal.enie"));
+  const s = await servir(join(raiz, "estudio/paginas/editor/principal.enie"));
   const pon = `const c = document.getElementById("codigo"); const pon = async (t, en = t.length) => { c.value = t; c.dispatchEvent(new Event("input", { bubbles: true })); c.setSelectionRange(en, en); await ya(); };`;
   const tocar = async (que: string) => { await pedir({ dedo: await ev(`const r = (${que}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2];`) }); await ev("await ya();"); };
   const tecla = async (n: string) => { const q = `document.querySelector('.teclas [aria-label="${n}"]')`; await ev(`${q}.scrollIntoView({ inline: "nearest", block: "nearest" }); await ya();`); await tocar(q); };
@@ -665,7 +665,7 @@ página("Segura") {
 });
 
 test("compartir un programa: va en el enlace, no pisa el de quien lo abre y avisa si puede ser peligroso", { timeout: 120_000 }, async () => {
-  const s = await servir(join(raiz, "interfaz/principal.enie"));
+  const s = await servir(join(raiz, "estudio/paginas/editor/principal.enie"));
   await ir(s.url);
   const pon = `const c = () => document.getElementById("codigo"); const pon = async (t) => { c().value = t; c().dispatchEvent(new Event("input", { bubbles: true })); await ya(); }; const salida = () => document.getElementById("salida").innerText, mio = () => JSON.parse(localStorage.getItem("enie:código")); const tocar = () => document.getElementById("tocar").click();`;
   const r = await ev(`${pon} await hasta(() => c()?.value, "que se abra"); localStorage.clear();
@@ -702,7 +702,7 @@ test("compartir un programa: va en el enlace, no pisa el de quien lo abre y avis
 });
 
 test("la portada: suena, lleva al editor con lo escrito y sus ejemplos valen", { timeout: 60_000 }, async () => {
-  const s = await servir(join(raiz, "portada/portada.enie"));
+  const s = await servir(join(raiz, "estudio/paginas/portada/portada.enie"));
   await ir(s.url);
   const r = await ev(`await hasta(() => boton("Tocar"), "que se vea"); const c = document.getElementById("codigo"), r = { foco: document.activeElement.id, vacia: c.value[0] }, seguir = () => $$("a").find((a) => a.textContent === "Seguir en el editor").getAttribute("href");
     r.antes = seguir();
@@ -720,7 +720,7 @@ test("la portada: suena, lleva al editor con lo escrito y sus ejemplos valen", {
 });
 
 test("Ñ Studio: mover un bloque cambia el código, y cambiar el código mueve el bloque", { timeout: 120_000 }, async () => {
-  const s = await servir(join(raiz, "estudio/estudio.enie"));
+  const s = await servir(join(raiz, "estudio/paginas/estudio/estudio.enie"));
   const AQUI = `const c = () => document.getElementById("codigo"), bloques = () => $$(".bloque").map((b) => b.getAttribute("aria-label")), dice = () => document.querySelector(".dice").textContent, cual = (t) => $$(".bloque").find((b) => b.getAttribute("aria-label").startsWith(t));
     const canta = (t) => c().value.includes(t);`;
   const donde = (que: string) => ev(`${AQUI} const r = (${que}).getBoundingClientRect(); return [r.x, r.y, r.width, r.height];`) as Promise<[number, number, number, number]>;
@@ -805,7 +805,7 @@ test("Ñ Studio: mover un bloque cambia el código, y cambiar el código mueve e
 });
 
 test("Ñ Studio: dibujar un ritmo y una melodía escribe su código", { timeout: 120_000 }, async () => {
-  const s = await servir(join(raiz, "estudio/estudio.enie"));
+  const s = await servir(join(raiz, "estudio/paginas/estudio/estudio.enie"));
   const AQUI = `const c = () => document.getElementById("codigo"), cuerpo = (n) => new RegExp("función " + n + "\\\\(\\\\) \\\\{\\\\n([\\\\s\\\\S]*?)\\\\n\\\\}").exec(c().value)?.[1].replace(/\\s+/g, " ").trim(), casillas = (m) => $$(".fila-ritmo").find((f) => f.textContent.startsWith(m))?.querySelectorAll("button:not(.quitar)"), notas = () => $$("button.nota").map((n) => n.getAttribute("aria-label")), elige = (t, v) => { elegir(t, v); };`;
   /** Pulsa en el dibujo de la melodía: la columna son cuartos de pulso, y la fila, alturas desde la de arriba. */
   const raton = async (col: number, fila: number, aCol = col, aFila = fila) => {
@@ -873,7 +873,7 @@ test("Ñ Studio: dibujar un ritmo y una melodía escribe su código", { timeout:
 });
 
 test("Ñ Studio: un audio o el micrófono se convierten en una canción con bloques", { timeout: 120_000 }, async () => {
-  const s = await servir(join(raiz, "estudio/estudio.enie")), audio = enWav(cancionDePrueba()).toString("base64");
+  const s = await servir(join(raiz, "estudio/paginas/estudio/estudio.enie")), audio = enWav(cancionDePrueba()).toString("base64");
   const AQUI = `const codigo = () => document.getElementById("codigo").value, dice = () => document.querySelector(".dice").textContent, cual = () => document.querySelector(".cuál").textContent, bytes = () => Uint8Array.from(atob(window.audio), (c) => c.charCodeAt(0));
     const soltar = (...fs) => { const d = new DataTransfer(); for (const f of fs) d.items.add(f); dispatchEvent(new DragEvent("drop", { dataTransfer: d, cancelable: true })); };`;
   await ir(s.url);
@@ -941,7 +941,7 @@ página("A") {
 });
 
 test("la interfaz en Ñ: tus sonidos y la grabación", { timeout: 120_000 }, async () => {
-  const s = await servir(join(raiz, "interfaz/principal.enie")), banco = Buffer.from(fabricarBanco()).toString("base64");
+  const s = await servir(join(raiz, "estudio/paginas/editor/principal.enie")), banco = Buffer.from(fabricarBanco()).toString("base64");
   await ir(s.url);
   const r = await ev(`
     localStorage.clear(); const salida = () => document.getElementById("salida").innerText, lista = () => document.getElementById("sonidos").innerText, r = {};

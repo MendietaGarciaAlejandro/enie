@@ -1,0 +1,26 @@
+{
+  "name": "@enie/escritorio",
+  "version": "0.7.0",
+  "private": true,
+  "description": "La app de escritorio de Ñ en vivo y Ñ Studio",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@enie/estudio": "*",
+    "@enie/lenguaje": "*",
+    "@enie/musica": "*"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "onnxruntime-web": "^1.31.1"
+  },
+  "author": "Proyecto Ñ",
+  "license": "AGPL-3.0-only"
+}
