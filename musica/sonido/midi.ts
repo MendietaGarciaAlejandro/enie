@@ -13,7 +13,10 @@ export class PuertoWeb implements PuertoMidi {
   async preparar(): Promise<void> {
     if (this.acceso) return;
     if (!navigator.requestMIDIAccess) throw new Error("este navegador no tiene MIDI: usa Chrome, Edge o la app de escritorio");
-    try { this.acceso = await navigator.requestMIDIAccess(); } catch { throw new Error("el navegador no ha dado permiso para usar MIDI"); }
+    try { this.acceso = await navigator.requestMIDIAccess(); } catch (e) {
+      // Con permiso también puede fallar, si el sistema no tiene MIDI: pasa en algunos Linux.
+      throw new Error(/^(NotAllowed|Security)Error$/.test((e as Error).name) ? "el navegador no ha dado permiso para usar MIDI" : "el sistema no tiene MIDI, o no responde");
+    }
     const escuchar = () => { for (const e of this.acceso!.inputs.values()) e.onmidimessage = ({ data, timeStamp }) => { if (data) this.recibir(data, e.name ?? "", timeStamp ? (timeStamp - this.desfase()) / 1000 : undefined); }; };
     this.acceso.onstatechange = escuchar;
     escuchar();

@@ -392,8 +392,9 @@ paso("Ñ Studio se abre en su ventana y guarda en su carpeta", async () => {
     assert.equal(await micro(app.pagina), "NotAllowedError");
     assert.equal(await micro(p), "bien");
   }
-  // Para mandar una pista a otro programa.
-  assert.equal(await p.ev(`navigator.requestMIDIAccess().then(() => "bien", (e) => e.name)`), "bien");
+  // Para mandar una pista a otro programa. El Linux de GitHub no tiene MIDI: allí se da el permiso, pero no hay a qué conectarse.
+  const midi = await p.ev(`navigator.requestMIDIAccess().then(() => "bien", (e) => e.name)`);
+  assert.ok(midi === "bien" || (process.platform === "linux" && midi === "InvalidStateError"), midi);
   await p.ev(`EnieEstudio.guardar("bloques", "../fuera", "x")`);
   await hasta(() => p.ev(`document.querySelector(".dice").textContent.includes("no vale como nombre")`), "que lo impida");
   assert.ok(!existsSync(en("fuera.enie")));
