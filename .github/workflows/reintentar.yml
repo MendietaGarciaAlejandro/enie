@@ -19,8 +19,8 @@ jobs:
     steps:
       - name: Volver a pedir la máquina que faltó
         run: |
-          # Un trabajo que no ha llegado a tener máquina no tiene quién lo haga, ni ningún paso.
-          faltan=$(gh api "repos/$GH_REPO/actions/runs/$PASADA/attempts/$INTENTO/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "failure")] | length > 0 and all(.[]; (.runner_id // 0) == 0 or (.steps | length) == 0)')
+          # Un trabajo que no ha llegado a tener máquina no tiene quién lo haga, ni ningún paso. GitHub lo da por cancelado, no por fallido.
+          faltan=$(gh api "repos/$GH_REPO/actions/runs/$PASADA/attempts/$INTENTO/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled")] | length > 0 and all(.[]; (.runner_id // 0) == 0 and (.steps | length) == 0)')
           if [ "$faltan" = true ]; then gh run rerun "$PASADA" --failed; else echo "Ha fallado algo de verdad, y no se repite"; fi
         env:
           GH_TOKEN: ${{ github.token }}
