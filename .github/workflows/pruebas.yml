@@ -15,8 +15,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Al unir una rama, el commit es el mismo que ya ha pasado en ella. Repetirlo solo sirve para esperar otra vez a que haya un Mac libre.
+  antes:
+    name: ¿Ya ha pasado?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      ya: ${{ steps.mirar.outputs.ya }}
+    steps:
+      - id: mirar
+        run: |
+          ya=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pruebas.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq '.total_count > 0') || ya=false
+          echo "ya=$ya" | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   bases:
     name: PostgreSQL, MySQL y MariaDB
+    needs: antes
+    if: needs.antes.outputs.ya != 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Solo existen mientras duran las pruebas, así que sus contraseñas no protegen nada.
@@ -37,8 +56,8 @@ jobs:
         ports: ["3307:3306"]
         options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-retries 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -51,6 +70,8 @@ jobs:
 
   probar:
     name: ${{ matrix.sistema }}
+    needs: antes
+    if: needs.antes.outputs.ya != 'true' || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -58,8 +79,8 @@ jobs:
     runs-on: ${{ matrix.sistema }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm

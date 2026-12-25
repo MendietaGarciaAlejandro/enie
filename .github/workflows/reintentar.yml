@@ -1,0 +1,29 @@
+name: Reintentar
+
+# A veces GitHub no tiene una máquina libre, sobre todo Mac: a los 15 minutos se rinde y da la pasada por fallida.
+# Si ha sido por eso, se vuelve a pedir. Lo que falla de verdad se queda como está.
+# Solo funciona desde «main»: es de donde GitHub coge este archivo.
+on:
+  workflow_run:
+    workflows: [Pruebas, Publicar]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  reintentar:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Volver a pedir la máquina que faltó
+        run: |
+          # Un trabajo que no ha llegado a tener máquina no tiene quién lo haga, ni ningún paso.
+          faltan=$(gh api "repos/$GH_REPO/actions/runs/$PASADA/attempts/$INTENTO/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "failure")] | length > 0 and all(.[]; (.runner_id // 0) == 0 or (.steps | length) == 0)')
+          if [ "$faltan" = true ]; then gh run rerun "$PASADA" --failed; else echo "Ha fallado algo de verdad, y no se repite"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PASADA: ${{ github.event.workflow_run.id }}
+          INTENTO: ${{ github.event.workflow_run.run_attempt }}
